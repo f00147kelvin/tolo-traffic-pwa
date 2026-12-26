@@ -156,16 +156,20 @@ jobs:
               }
 
               det_matches = {}  # did -> list of (cid, seg_id, road_tc, meta_dir)
+              det_meta_all = {}
               for row in csv.DictReader(io.StringIO(info_csv)):
                   did = (row.get("Device_ID") or row.get("AID_ID_Number") or "").strip()
                   road_tc = (row.get("Road_TC") or row.get("Road_EN") or "").strip()
                   direction = (row.get("Direction") or "").strip().lower()
                   try:
+                      lat = float(row.get("Latitude") or 0)
                       lng = float(row.get("Longitude") or 0)
                   except ValueError:
-                      lng = 0.0
+                      lat, lng = 0.0, 0.0
                   if not did or not road_tc:
                       continue
+                  if any(k in road_tc for k in ("呈祥", "大埔", "琵琶", "沙田嶺")):
+                      det_meta_all[did] = (road_tc, direction, round(lat, 5), round(lng, 5))
                   hits = []
                   for cid, segs in ROUTE_SEGMENTS.items():
                       for seg in segs:
@@ -182,9 +186,10 @@ jobs:
 
               # Store samples per (cid, seg_id)
               seg_samples = {cid: {seg["id"]: [] for seg in segs} for cid, segs in ROUTE_SEGMENTS.items()}
+              diag_rows = []
               for det in root_s.findall(".//detector"):
                   did = (det.findtext("detector_id") or "").strip()
-                  if did not in det_matches:
+                  if did not in det_matches and did not in det_meta_all:
                       continue
                   xml_dir = (det.findtext("direction") or "").strip().lower()
                   lane_speeds = []
@@ -197,12 +202,20 @@ jobs:
                               lane_speeds.append(sp)
                       except ValueError:
                           pass
-                  if not lane_speeds:
+                  if did in det_meta_all:
+                      r_tc, m_dir, la, lo = det_meta_all[did]
+                      matched_tags = [f"{c}:{s}" for c, s, _, _ in det_matches.get(did, [])]
+                      diag_rows.append(f"{did} | {r_tc} | xml={xml_dir} csv={m_dir} | ({la},{lo}) | lanes={lane_speeds} | matched={matched_tags}")
+                  if did not in det_matches or not lane_speeds:
                       continue
                   lane_speeds.sort()
                   rep_speed = lane_speeds[-1] if len(lane_speeds) >= 2 else lane_speeds[0]
                   for cid, seg_id, road_tc, meta_dir in det_matches[did]:
                       seg_samples[cid][seg_id].append((rep_speed, road_tc, xml_dir or meta_dir))
+              print("=== DIAG_TPR_CC_BEGIN ===")
+              for dr in sorted(diag_rows):
+                  print(dr)
+              print("=== DIAG_TPR_CC_END ===")
 
               BASELINES = {
                   "tolo": {"min": 29, "free_kmh": 72.0},
