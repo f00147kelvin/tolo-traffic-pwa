@@ -66,24 +66,51 @@
     },
   ];
 
-  // 100% live-verified working HK Transport Dept cameras (new AID/TDS/TDSTPR/FH/ST series; legacy THxxxF currently return 5892B no-signal placeholder)
-  const VERIFIED_WORKING_CAMERAS = [
-    { key: "TDS90083", label: "新田公路近米埔隴（北行）", corridor: "tolo" },
-    { key: "AID09156", label: "粉嶺公路近港鐵粉嶺站（東行）", corridor: "tolo" },
-    { key: "FH708F", label: "粉嶺公路轉車站", corridor: "tolo" },
-    { key: "TDSTPR10001", label: "大埔公路元洲仔段近廣宏街（南行）", corridor: "tolo" },
-    { key: "TDSTPR10012", label: "大埔公路馬料水段近赤泥坪（南行）", corridor: "tolo" },
-    { key: "TDS90001", label: "吐露港近凱悅酒店／馬料水（南行）", corridor: "tolo" },
-    { key: "TDS90002", label: "吐露港近沙田馬場馬房（南行）", corridor: "tolo" },
-    { key: "AID09123", label: "吐露港近馬料水秤車站（北行）", corridor: "tolo" },
-    { key: "AID09122", label: "吐露港近沙田污水處理廠（北行）", corridor: "tolo" },
-    { key: "ST750F", label: "大埔公路沙田段近連城廣場（南行）", corridor: "tolo" },
-    { key: "TDS30002", label: "大欖隧道青朗公路近八鄉（南行）", corridor: "tailam_shingmun" },
-    { key: "AID03201", label: "大欖隧道九龍出口（南行）", corridor: "tailam_shingmun" },
-    { key: "TDS91019", label: "屯門公路近大欖（東行）", corridor: "tailam_shingmun" },
-    { key: "AID09110", label: "城門隧道公路近沙田入口（東行）", corridor: "tailam_shingmun" },
-    { key: "AID09112", label: "城門隧道公路近美田路大圍（東行）", corridor: "tailam_shingmun" },
-  ];
+  // 100% live-verified working HK Transport Dept cameras grouped by exact route
+  const ROUTE_CAMERAS = {
+    tolo: [
+      { key: "TDS90083", label: "新田公路近米埔隴（北行）" },
+      { key: "AID09156", label: "粉嶺公路近港鐵粉嶺站" },
+      { key: "FH708F", label: "粉嶺公路轉車站" },
+      { key: "TDSTPR10001", label: "元洲仔段（近吐露港）" },
+      { key: "TDSTPR10012", label: "馬料水段（赤泥坪）" },
+      { key: "TDS90001", label: "吐露港近凱悅酒店（南行）" },
+      { key: "TDS90002", label: "吐露港近沙田馬場馬房" },
+      { key: "AID09122", label: "吐露港近沙田污水處理廠" },
+      { key: "ST750F", label: "大埔公路沙田段（連城）" },
+    ],
+    tailam_shingmun: [
+      { key: "TDS30006", label: "青朗公路近凹頭（往大欖）" },
+      { key: "TDS30002", label: "青朗公路近八鄉車廠" },
+      { key: "AID03201", label: "大欖隧道九龍出口" },
+      { key: "TDS91004", label: "屯門公路近汀九（東行）" },
+      { key: "AID09110", label: "城門隧道沙田入口" },
+      { key: "AID09112", label: "城門隧道公路近美田路大圍" },
+    ],
+    tailam_taiporoad: [
+      { key: "TDS30002", label: "青朗公路近八鄉車廠" },
+      { key: "AID03201", label: "大欖隧道九龍出口" },
+      { key: "AID03115", label: "青朗公路近帝景軒（汀九）" },
+      { key: "AID09112", label: "美田路（近大圍培僑）" },
+      { key: "ST750F", label: "大埔公路沙田段（連城）" },
+    ],
+  };
+
+  function buildRouteCameras(routeId, bust, demoMeta) {
+    const list = ROUTE_CAMERAS[routeId] || [];
+    return list.map((c) => {
+      if (demoMeta) {
+        const uri = placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]);
+        return { ...c, corridor: routeId, img_url: uri, alt_url: "" };
+      }
+      return {
+        ...c,
+        corridor: routeId,
+        img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
+        alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
+      };
+    });
+  }
 
   const QUICK_LINKS = [
     { id: "threads", label: "Threads 吐露港實況", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF&serp_type=recent" },
@@ -636,19 +663,17 @@
       clear: ["模擬畫面：路面暢順行車正常", "#22c55e"],
     }[mode];
 
-    const cameras = VERIFIED_WORKING_CAMERAS.slice(0, 6).map((c) => ({
-      ...c,
-      img_url: placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]),
-      alt_url: "",
+    const routesWithCams = routes.map((r) => ({
+      ...r,
+      cameras: buildRouteCameras(r.id, 0, demoMeta),
     }));
 
     return {
       is_demo: true,
       checked_at_display: formatHms(hktDate),
-      routes,
+      routes: routesWithCams,
       incidents,
-      cameras,
-      decision: ruleEngine(routes, incidents, ""),
+      decision: ruleEngine(routesWithCams, incidents, ""),
       sources_status: [
         { name: "模擬運輸署特別消息", ok: true, ms: 90 },
         { name: "模擬 Google Maps 延誤", ok: true, ms: 160 },
@@ -698,6 +723,27 @@
             : extra > 0
             ? `比平時慢 +${extra} 分`
             : "暢順 (+0 分)";
+        const cams = r.cameras || [];
+        const cctvHtml = cams.length
+          ? `<div class="route-cctv-block">
+               <div class="route-cctv-label">
+                 <span>📷 本線沿線 CCTV（${cams.length} 個）</span>
+                 <span>左右滑動・撳圖放大</span>
+               </div>
+               <div class="cctv-strip">
+                 ${cams
+                   .map(
+                     (cam) => `
+                   <div class="cctv-card" data-img="${escapeHtml(cam.img_url)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-label="${escapeHtml(cam.label)}">
+                     <img src="${escapeHtml(cam.img_url)}" alt="${escapeHtml(cam.label)}" referrerpolicy="no-referrer" loading="lazy"
+                          data-key="${escapeHtml(cam.key)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-step="0" />
+                     <div class="cctv-caption">${escapeHtml(cam.label)}</div>
+                   </div>`
+                   )
+                   .join("")}
+               </div>
+             </div>`
+          : "";
         return `
           <article class="route-card ${isRec ? "recommended" : ""}">
             <div class="route-card-head">
@@ -720,9 +766,39 @@
                 <a class="nav-link" href="${escapeHtml(r.nav_links.waze)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🚗 Waze</a>
               </div>
             </div>
+            ${cctvHtml}
           </article>`;
       })
       .join("");
+
+    // Wire up error fallbacks & zoom modal for all embedded CCTV cards
+    els.routesList.querySelectorAll(".cctv-card img").forEach((img) => {
+      img.addEventListener("error", () => {
+        const step = Number(img.dataset.step || "0");
+        const key = img.dataset.key || "";
+        const altUrl = img.dataset.alt || "";
+        if (step === 0 && altUrl) {
+          img.dataset.step = "1";
+          img.src = altUrl;
+        } else if (step <= 1 && key) {
+          img.dataset.step = "2";
+          img.src = `https://tdcctv.data.one.gov.hk/${encodeURIComponent(key)}.JPG`;
+        } else {
+          img.dataset.step = "3";
+          img.src = placeholderSvgDataUri(key, "鏡頭暫無訊號", "#64748b");
+        }
+      });
+    });
+
+    els.routesList.querySelectorAll(".cctv-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        els.cctvModalTitle.textContent = card.dataset.label || "CCTV 快拍";
+        const imgEl = card.querySelector("img");
+        els.cctvModalImg.referrerPolicy = "no-referrer";
+        els.cctvModalImg.src = (imgEl && imgEl.src) || card.dataset.img;
+        els.cctvModal.classList.add("open");
+      });
+    });
 
     const incidents = data.incidents || [];
     els.incidentCountLabel.textContent = `${incidents.length} 則`;
@@ -743,45 +819,6 @@
                 </article>`;
             })
             .join("");
-
-    els.cctvStrip.innerHTML = (data.cameras || [])
-      .map(
-        (cam) => `
-          <div class="cctv-card" data-img="${escapeHtml(cam.img_url)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-label="${escapeHtml(cam.label)}">
-            <img src="${escapeHtml(cam.img_url)}" alt="${escapeHtml(cam.label)}" referrerpolicy="no-referrer" loading="eager"
-                 data-key="${escapeHtml(cam.key)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-step="0" />
-            <div class="cctv-caption">${escapeHtml(cam.label)}</div>
-          </div>`
-      )
-      .join("");
-
-    els.cctvStrip.querySelectorAll(".cctv-card img").forEach((img) => {
-      img.addEventListener("error", () => {
-        const step = Number(img.dataset.step || "0");
-        const key = img.dataset.key || "";
-        const altUrl = img.dataset.alt || "";
-        if (step === 0 && altUrl) {
-          img.dataset.step = "1";
-          img.src = altUrl;
-        } else if (step <= 1 && key) {
-          img.dataset.step = "2";
-          img.src = `https://tdcctv.data.one.gov.hk/${encodeURIComponent(key)}.JPG`;
-        } else {
-          img.dataset.step = "3";
-          img.src = placeholderSvgDataUri(key, "鏡頭暫無訊號", "#64748b");
-        }
-      });
-    });
-
-    els.cctvStrip.querySelectorAll(".cctv-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        els.cctvModalTitle.textContent = card.dataset.label || "CCTV 快拍";
-        const imgEl = card.querySelector("img");
-        els.cctvModalImg.referrerPolicy = "no-referrer";
-        els.cctvModalImg.src = (imgEl && imgEl.src) || card.dataset.img;
-        els.cctvModal.classList.add("open");
-      });
-    });
 
     els.quickLinksGrid.innerHTML = QUICK_LINKS.map(
       (lnk) => `<a class="quick-link" href="${lnk.url}" target="_blank" rel="noopener"><span>${lnk.label}</span><span>↗</span></a>`
@@ -823,7 +860,10 @@
         const resp = await fetch(`${base}/api/check?${qs.toString()}`, { cache: "no-store" });
         if (!resp.ok) throw new Error(`Backend HTTP ${resp.status}`);
         const data = await resp.json();
-        data.cameras = (data.cameras || []).map((c) => ({ ...c, img_url: `${base}${c.proxy_url}?t=${Date.now()}` }));
+        data.routes = (data.routes || []).map((r) => ({
+          ...r,
+          cameras: buildRouteCameras(r.id, Date.now(), null),
+        }));
         renderResult(data);
         return;
       }
@@ -838,18 +878,17 @@
       const mergedIncidents = [...liveFeed.incidents, ...geminiRes.incidents];
 
       const bust = Date.now();
-      const cameras = VERIFIED_WORKING_CAMERAS.map((c) => ({
-        ...c,
-        img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
-        alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
+      const routesWithCams = gmapsRes.routes.map((r) => ({
+        ...r,
+        cameras: buildRouteCameras(r.id, bust, null),
       }));
 
-      const decision = geminiRes.decision || ruleEngine(gmapsRes.routes, mergedIncidents, liveFeed.updated_at_display);
+      const decision = geminiRes.decision || ruleEngine(routesWithCams, mergedIncidents, liveFeed.updated_at_display);
       const statuses = [
         liveFeed.ok
           ? { name: `運輸署／TG 實況 (${liveFeed.updated_at_display || "已同步"})`, ok: true, ms: liveFeed.ms }
           : null,
-        { name: "15 個運輸署實時 CCTV", ok: true, ms: 0 },
+        { name: "3 條路線沿線實時 CCTV", ok: true, ms: 0 },
         gmapsRes.status,
         geminiRes.status,
       ].filter(Boolean);
@@ -857,9 +896,8 @@
       renderResult({
         is_demo: false,
         checked_at_display: formatHms(hktNow),
-        routes: gmapsRes.routes,
+        routes: routesWithCams,
         incidents: mergedIncidents,
-        cameras,
         decision,
         sources_status: statuses,
       });
