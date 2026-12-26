@@ -36,6 +36,7 @@
       baseline_minutes: 29,
       distance_km: 32.5,
       via: [{ lat: 22.4265, lng: 114.2055 }],
+      nav_waypoint: { yl_to_tw: "吐露港公路, 香港", tw_to_yl: "吐露港公路, 香港" },
       keywords: ["吐露港", "粉嶺公路", "新田公路", "元洲仔", "科學園", "馬料水", "大埔公路沙田段", "康樂園", "白石角", "沙田馬場"],
     },
     {
@@ -51,6 +52,7 @@
         { lat: 22.3694, lng: 114.0792 }, // 屯門公路（汀九段）
         { lat: 22.3820, lng: 114.1475 }, // 城門隧道
       ],
+      nav_waypoint: { yl_to_tw: "城門隧道, 香港", tw_to_yl: "城門隧道, 香港" },
       keywords: ["大欖隧道", "大欖", "青朗公路", "屯門公路", "汀九", "城門隧道", "象鼻山路", "美林", "八鄉"],
     },
     {
@@ -63,8 +65,10 @@
       distance_km: 29.4,
       via: [
         { lat: 22.4110, lng: 114.0630 }, // 大欖隧道
-        { lat: 22.3538, lng: 114.1526 }, // 大埔道（九龍水塘／琵琶山段）
+        { lat: 22.3552, lng: 114.1582 }, // 大埔道（九龍水塘／琵琶山段）
       ],
+      // Exact carriageway coordinates on Tai Po Road (Piper's Hill / Kowloon Reservoir)
+      nav_waypoint: { yl_to_tw: "22.3552,114.1582", tw_to_yl: "22.3544,114.1580" },
       keywords: ["大欖隧道", "大欖", "青朗公路", "汀九橋", "呈祥道", "大埔道", "琵琶山", "沙田嶺", "長青隧道"],
     },
   ];
@@ -258,14 +262,16 @@
     return /Android/i.test(navigator.userAgent || "");
   }
 
-  function buildNavLinks(origin, dest) {
-    // Pure point-to-point navigation (ZERO intermediate stopovers/waypoints!)
-    const gParams = new URLSearchParams({
+  function buildNavLinks(origin, dest, singleWaypoint) {
+    // Option B: 1 single key highway waypoint to force Google Maps onto the chosen route
+    const gObj = {
       api: "1",
       origin: origin.gmaps_query || `${origin.lat},${origin.lng}`,
       destination: dest.gmaps_query || `${dest.lat},${dest.lng}`,
       travelmode: "driving",
-    });
+    };
+    if (singleWaypoint) gObj.waypoints = singleWaypoint;
+    const gParams = new URLSearchParams(gObj);
     const gWebUrl = `https://www.google.com/maps/dir/?${gParams.toString()}`;
     const wParams = new URLSearchParams({
       ll: `${dest.lat},${dest.lng}`,
@@ -365,6 +371,7 @@
     const t0 = performance.now();
     const key = (prefs.gmapsKey || "").trim();
     const makeBase = (tpl) => {
+      const wp = tpl.nav_waypoint ? tpl.nav_waypoint[prefs.direction] : "";
       return {
         id: tpl.id,
         name: tpl.name,
@@ -376,7 +383,7 @@
         distance_km: tpl.distance_km,
         toll: calcRouteToll(tpl.id, hktDate),
         data_mode: "baseline_estimate",
-        nav_links: buildNavLinks(origin, dest),
+        nav_links: buildNavLinks(origin, dest, wp),
       };
     };
 
@@ -600,6 +607,7 @@
 
     const routes = ROUTE_TEMPLATES.map((tpl) => {
       const [live, base] = times[tpl.id];
+      const wp = tpl.nav_waypoint ? tpl.nav_waypoint[prefs.direction] : "";
       return {
         id: tpl.id,
         name: tpl.name,
@@ -611,7 +619,7 @@
         distance_km: tpl.distance_km,
         toll: calcRouteToll(tpl.id, hktDate),
         data_mode: "demo_simulation",
-        nav_links: buildNavLinks(origin, dest),
+        nav_links: buildNavLinks(origin, dest, wp),
       };
     });
 
