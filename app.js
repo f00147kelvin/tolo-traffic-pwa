@@ -498,6 +498,87 @@
       clear: ["模擬：路面暢順正常", "#22c55e"],
     }[mode];
 
+    const demoSpeeds = {
+      crash: {
+        tolo: {
+          avg_kmh: 52, min_kmh: 16, bottleneck_road: "吐露港公路近香港科學園",
+          segments: [
+            { label: "新田／粉嶺", kmh: 84 },
+            { label: "吐露港公路", kmh: 16 },
+            { label: "沙田大埔道", kmh: 72 },
+          ],
+        },
+        tailam_shingmun: {
+          avg_kmh: 79, min_kmh: 64, bottleneck_road: "城門隧道公路",
+          segments: [
+            { label: "青朗／大欖", kmh: 85 },
+            { label: "汀九／荃灣", kmh: 78 },
+            { label: "象鼻山／城隧", kmh: 74 },
+          ],
+        },
+        tailam_taiporoad: {
+          avg_kmh: 73, min_kmh: 58, bottleneck_road: "呈祥道",
+          segments: [
+            { label: "青朗／大欖", kmh: 85 },
+            { label: "汀九／青葵", kmh: 76 },
+            { label: "呈祥／大埔道", kmh: 58 },
+          ],
+        },
+      },
+      busy: {
+        tolo: {
+          avg_kmh: 61, min_kmh: 32, bottleneck_road: "吐露港公路近馬料水",
+          segments: [
+            { label: "新田／粉嶺", kmh: 82 },
+            { label: "吐露港公路", kmh: 34 },
+            { label: "沙田大埔道", kmh: 68 },
+          ],
+        },
+        tailam_shingmun: {
+          avg_kmh: 78, min_kmh: 66, bottleneck_road: "城門隧道公路",
+          segments: [
+            { label: "青朗／大欖", kmh: 84 },
+            { label: "汀九／荃灣", kmh: 76 },
+            { label: "象鼻山／城隧", kmh: 74 },
+          ],
+        },
+        tailam_taiporoad: {
+          avg_kmh: 74, min_kmh: 60, bottleneck_road: "呈祥道",
+          segments: [
+            { label: "青朗／大欖", kmh: 84 },
+            { label: "汀九／青葵", kmh: 77 },
+            { label: "呈祥／大埔道", kmh: 61 },
+          ],
+        },
+      },
+      clear: {
+        tolo: {
+          avg_kmh: 94, min_kmh: 78, bottleneck_road: "大埔公路沙田段",
+          segments: [
+            { label: "新田／粉嶺", kmh: 96 },
+            { label: "吐露港公路", kmh: 98 },
+            { label: "沙田大埔道", kmh: 86 },
+          ],
+        },
+        tailam_shingmun: {
+          avg_kmh: 86, min_kmh: 72, bottleneck_road: "象鼻山路",
+          segments: [
+            { label: "青朗／大欖", kmh: 90 },
+            { label: "汀九／荃灣", kmh: 85 },
+            { label: "象鼻山／城隧", kmh: 82 },
+          ],
+        },
+        tailam_taiporoad: {
+          avg_kmh: 83, min_kmh: 68, bottleneck_road: "呈祥道",
+          segments: [
+            { label: "青朗／大欖", kmh: 90 },
+            { label: "汀九／青葵", kmh: 84 },
+            { label: "呈祥／大埔道", kmh: 74 },
+          ],
+        },
+      },
+    }[mode];
+
     const routes = ROUTE_TEMPLATES.map((tpl) => {
       const [live, base] = times[tpl.id];
       const wp = tpl.nav_waypoint ? tpl.nav_waypoint[prefs.direction] : "";
@@ -509,6 +590,7 @@
         duration_min: live,
         static_duration_min: base,
         extra_min: Math.max(0, live - base),
+        speed_info: demoSpeeds[tpl.id],
         toll: calcRouteToll(tpl.id, hktDate),
         data_mode: "demo_simulation",
         nav_links: buildNavLinks(origin, dest, wp, directUrl),
@@ -693,11 +775,37 @@
         </div>`;
     }
 
-    // Route cards + embedded CCTV strips + conditional Yellow/Red evidence bullets
+    function speedColorClass(kmh) {
+      if (kmh == null) return "na";
+      if (kmh <= 25) return "bad";
+      if (kmh <= 48) return "warn";
+      return "ok";
+    }
+
+    function buildSpeedGridHtml(r) {
+      const sp = r.speed_info;
+      if (!sp || !Array.isArray(sp.segments) || sp.segments.length === 0) return "";
+      const segs = prefs.direction === "tw_to_yl" ? [...sp.segments].reverse() : sp.segments;
+      const segCells = segs
+        .slice(0, 3)
+        .map((s) => {
+          const cls = speedColorClass(s.kmh);
+          const val = s.kmh != null ? `${s.kmh}<span class="speed-unit">km/h</span>` : "--";
+          return `<div class="speed-cell"><div class="speed-seg-label">${escapeHtml(s.label)}</div><div class="speed-seg-val ${cls}">${val}</div></div>`;
+        })
+        .join("");
+      const avgCls = speedColorClass(sp.avg_kmh);
+      const avgVal = sp.avg_kmh != null ? `${sp.avg_kmh}<span class="speed-unit">km/h</span>` : "--";
+      const avgCell = `<div class="speed-cell avg"><div class="speed-seg-label">全程平均</div><div class="speed-seg-val ${avgCls}">${avgVal}</div></div>`;
+      return `<div class="speed-grid">${segCells}${avgCell}</div>`;
+    }
+
+    // Route cards + 4-cell live speed breakdown + embedded CCTV strips + conditional Yellow/Red evidence bullets
     els.routesList.innerHTML = (data.routes || [])
       .map((r) => {
         const isRec = r.id === d.recommended_route_id;
         const badge = getRouteStatusBadge(r);
+        const speedGridHtml = buildSpeedGridHtml(r);
 
         const cams = r.cameras || [];
         const cctvHtml = cams.length
@@ -737,6 +845,7 @@
                 <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
               </div>
             </div>
+            ${speedGridHtml}
             ${cctvHtml}
             ${evidenceHtml}
           </article>`;
