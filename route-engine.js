@@ -713,25 +713,15 @@
     };
   }
 
+  // Ultra-compact v2 share format (~300 chars instead of 6,500 chars so WhatsApp NEVER truncates!)
   function encodeTripShare(trip) {
     const payload = {
-      v: 1,
+      v: 2,
       o: trip.originName,
       d: trip.destName,
-      r: (trip.routes || []).map((rt) =>
+      r: (trip.routes || []).slice(0, 10).map((rt) =>
         rt.is_custom
-          ? {
-              c: 1,
-              n: rt.name,
-              bm: rt.baseline_minutes,
-              dk: rt.distance_km,
-              u: rt.gmaps_url,
-              t: rt.tunnels || [],
-              k: rt.incident_kws || [],
-              sd: rt.segments_def || [],
-              od: rt.ordered_detectors || [],
-              cc: rt.curated_cameras || [],
-            }
+          ? { c: 1, n: rt.name, u: rt.gmaps_url || "" }
           : { c: 0, id: rt.id }
       ),
     };
@@ -742,8 +732,12 @@
     return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
 
-  function decodeTripShare(encoded) {
+  function decodeTripShare(rawInput) {
     try {
+      let encoded = String(rawInput || "").trim();
+      // Allow pasting the whole WhatsApp share message or full URL directly!
+      const m = encoded.match(/[?&]import=([A-Za-z0-9_-]+)/);
+      if (m) encoded = m[1];
       const pad = encoded.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((encoded.length + 3) % 4);
       const bin = atob(pad);
       const bytes = new Uint8Array(bin.length);
@@ -751,25 +745,36 @@
       const payload = JSON.parse(new TextDecoder().decode(bytes));
       if (!payload || !payload.o || !payload.d || !Array.isArray(payload.r)) return null;
       return {
+        version: payload.v || 1,
         id: `trip_${Date.now().toString(36)}`,
         originName: String(payload.o).slice(0, 24),
         destName: String(payload.d).slice(0, 24),
         routes: payload.r.slice(0, 10).map((item, idx) =>
           item.c === 1
-            ? {
-                id: `custom_imp_${Date.now().toString(36)}_${idx}`,
-                is_custom: true,
-                name: String(item.n || "自訂路線").slice(0, 28),
-                short_name: String(item.n || "自訂路線").slice(0, 10),
-                baseline_minutes: Number(item.bm) || 30,
-                distance_km: Number(item.dk) || 20,
-                gmaps_url: String(item.u || ""),
-                tunnels: Array.isArray(item.t) ? item.t : [],
-                incident_kws: Array.isArray(item.k) ? item.k : [],
-                segments_def: Array.isArray(item.sd) ? item.sd : [],
-                ordered_detectors: Array.isArray(item.od) ? item.od : [],
-                curated_cameras: Array.isArray(item.cc) ? item.cc : [],
-              }
+            ? payload.v >= 2
+              ? {
+                  id: `custom_imp_${Date.now().toString(36)}_${idx}`,
+                  is_custom: true,
+                  needs_compile: true,
+                  name: String(item.n || "自訂路線").slice(0, 28),
+                  short_name: String(item.n || "自訂路線").slice(0, 10),
+                  gmaps_url: String(item.u || ""),
+                }
+              : {
+                  id: `custom_imp_${Date.now().toString(36)}_${idx}`,
+                  is_custom: true,
+                  needs_compile: false,
+                  name: String(item.n || "自訂路線").slice(0, 28),
+                  short_name: String(item.n || "自訂路線").slice(0, 10),
+                  baseline_minutes: Number(item.bm) || 30,
+                  distance_km: Number(item.dk) || 20,
+                  gmaps_url: String(item.u || ""),
+                  tunnels: Array.isArray(item.t) ? item.t : [],
+                  incident_kws: Array.isArray(item.k) ? item.k : [],
+                  segments_def: Array.isArray(item.sd) ? item.sd : [],
+                  ordered_detectors: Array.isArray(item.od) ? item.od : [],
+                  curated_cameras: Array.isArray(item.cc) ? item.cc : [],
+                }
             : { id: String(item.id || ""), is_custom: false }
         ),
       };
