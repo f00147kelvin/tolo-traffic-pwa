@@ -1,7 +1,20 @@
 {
-  "updated_at": "2026-12-26T11:20:44.513889+08:00",
-  "updated_at_display": "11:20",
+  "updated_at": "2026-12-26T12:11:10.416163+08:00",
+  "updated_at_display": "12:11",
   "td_ok": true,
   "tg_ok": true,
-  "incidents": []
+  "incidents": [
+    {
+      "source": "Telegram @HK_Traffic_News",
+      "text": "較早前於青嶼幹線、汀九橋實施的強風措施已取消，中線解封及臨時車速限制已取消。\n2026-12-26 HKT 11:10 (1)",
+      "time_display": "11:12",
+      "elapsed_minutes": 58,
+      "corridors": [
+        "tailam_shingmun"
+      ],
+      "is_cleared": false,
+      "is_accident": false,
+      "severity": "low"
+    }
+  ]
 }
