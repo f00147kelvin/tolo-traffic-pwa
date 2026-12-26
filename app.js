@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v28";
+  const APP_VERSION = "v29";
   const STORAGE_KEY = "tolo_static_pwa_v3";
   const AUTO_REFRESH_SECONDS = 60;
 
@@ -891,20 +891,6 @@
       els.demoActiveBar.classList.remove("show");
     }
 
-    // Verdict
-    els.verdictCard.className = `verdict-card ${d.status}`;
-    const emoji = { green: "🟢", yellow: "🟡", red: "🔴" }[d.status] || "🔵";
-    els.statusPill.textContent = `${emoji} ${d.status_label}`;
-    els.verdictHeadline.textContent = d.headline;
-
-    if (d.accident_started_at) {
-      els.accidentTimeBadge.style.display = "inline-flex";
-      els.accidentTimeBadge.textContent = `⏰ 事故時間：${d.accident_started_at}`;
-    } else {
-      els.accidentTimeBadge.style.display = "none";
-    }
-    els.verdictSummary.textContent = d.accident_summary || "";
-
     // Per-route traffic-light status (Red/Yellow/Green + Cantonese label, no "參考")
     const incidentsAll = data.incidents || [];
     function getRouteStatusBadge(r) {
@@ -1251,10 +1237,8 @@
         decision: ruleEngine(routesWithCams, mergedIncidents),
       });
     } catch (err) {
-      els.verdictCard.className = "verdict-card yellow";
-      els.statusPill.textContent = "⚠️ 連線失敗";
-      els.verdictHeadline.textContent = "請檢查網絡後按右上角「🔄 更新」";
-      els.verdictSummary.textContent = String(err);
+      els.lastCheckedText.textContent = "⚠️ 連線失敗 · 請按更新";
+      els.routesList.innerHTML = `<article class="route-card"><div class="route-name">⚠️ 暫時未能載入路況</div><p style="font-size:12px;color:#94a3b8;margin:6px 0 0;">請檢查網絡後按右上角「🔄 更新」（${escapeHtml(String(err))}）</p></article>`;
     } finally {
       isChecking = false;
       setLoading(false);
@@ -1285,7 +1269,7 @@
 
   // Events
   els.topRefreshBtn.addEventListener("click", runCheck);
-  els.speakBtn.addEventListener("click", () => latestTtsScript && speakCantonese(latestTtsScript));
+  if (els.speakBtn) els.speakBtn.addEventListener("click", () => latestTtsScript && speakCantonese(latestTtsScript));
   els.exitDemoBtn.addEventListener("click", () => {
     currentDemo = "";
     syncDemoButtons();
