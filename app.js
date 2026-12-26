@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v59";
+  const APP_VERSION = "v60";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
@@ -237,6 +237,14 @@
     autoCheckToggle: document.getElementById("autoCheckToggle"),
     autoMonitorToggle: document.getElementById("autoMonitorToggle"),
     autoSpeakToggle: document.getElementById("autoSpeakToggle"),
+    themeModeRow: document.getElementById("themeModeRow"),
+    ambientModeRow: document.getElementById("ambientModeRow"),
+    ambientSwatchesWrap: document.getElementById("ambientSwatchesWrap"),
+    ambientSwatchLabel: document.getElementById("ambientSwatchLabel"),
+    ambientSwatches: document.getElementById("ambientSwatches"),
+    ambientMusicStatus: document.getElementById("ambientMusicStatus"),
+    ambientLayer: document.getElementById("ambientLayer"),
+    ambientEqDock: document.getElementById("ambientEqDock"),
     copyAppUrlBtn: document.getElementById("copyAppUrlBtn"),
     shareAppDownloadBtn: document.getElementById("shareAppDownloadBtn"),
     settingsInstallPwaBtn: document.getElementById("settingsInstallPwaBtn"),
@@ -1742,8 +1750,339 @@
     els.autoMonitorToggle.checked = prefs.autoMonitor;
     els.autoSpeakToggle.checked = prefs.autoSpeak;
     syncDemoButtons();
+    syncThemeAndAmbientUI();
   }
+
+  // --- Day / Night Theme + Car Cockpit Ambient Lighting Engine ---
+  const AMBIENT_COLORS = [
+    { id: "ice", name: "冰川藍", c1: "#38bdf8", c2: "#0284c7" },
+    { id: "emerald", name: "翡翠綠", c1: "#10b981", c2: "#059669" },
+    { id: "amber", name: "琥珀金", c1: "#f59e0b", c2: "#ea580c" },
+    { id: "violet", name: "賽博紫", c1: "#a855f7", c2: "#6366f1" },
+    { id: "crimson", name: "跑車紅", c1: "#ef4444", c2: "#dc2626" },
+    { id: "pink", name: "霓虹粉", c1: "#ec4899", c2: "#a855f7" },
+    { id: "mint", name: "薄荷青", c1: "#14b8a6", c2: "#38bdf8" },
+    { id: "pearl", name: "極光白", c1: "#e2e8f0", c2: "#94a3b8" },
+  ];
+
+  const AMBIENT_GRADIENTS = [
+    { id: "aurora", name: "極光流彩", stops: ["#f59e0b", "#10b981", "#38bdf8", "#a855f7"] },
+    { id: "ocean", name: "深海冰藍", stops: ["#06b6d4", "#3b82f6", "#6366f1", "#14b8a6"] },
+    { id: "sunset", name: "落日跑車", stops: ["#ef4444", "#f97316", "#f59e0b", "#ec4899"] },
+    { id: "cyber", name: "霓虹賽博", stops: ["#ec4899", "#a855f7", "#38bdf8", "#22d3ee"] },
+  ];
+
+  let ambientAudioCtx = null;
+  let ambientAudioStream = null;
+  let ambientAnalyser = null;
+  let ambientRafId = null;
+  let ambientSimMode = false;
+  let ambientLastHue = 195;
+
+  function resolveEffectiveTheme(mode) {
+    if (mode === "day") return "day";
+    if (mode === "auto") {
+      const hkt = getHktNow();
+      const mins = hkt.getHours() * 60 + hkt.getMinutes();
+      return mins >= 390 && mins < 1110 ? "day" : "dark"; // 06:30–18:29 Day, 18:30–06:29 Night
+    }
+    return "dark";
+  }
+
+  function applyThemeMode() {
+    const mode = prefs.themeMode || "dark";
+    const eff = resolveEffectiveTheme(mode);
+    document.body.classList.toggle("theme-day", eff === "day");
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", eff === "day" ? "#eef2f7" : "#080c14");
+  }
+
+  function stopAmbientAudio() {
+    if (ambientRafId) {
+      cancelAnimationFrame(ambientRafId);
+      ambientRafId = null;
+    }
+    if (ambientAudioStream) {
+      ambientAudioStream.getTracks().forEach((t) => {
+        try { t.stop(); } catch {}
+      });
+      ambientAudioStream = null;
+    }
+    if (ambientAudioCtx) {
+      try { ambientAudioCtx.close(); } catch {}
+      ambientAudioCtx = null;
+    }
+    ambientAnalyser = null;
+    ambientSimMode = false;
+    document.documentElement.style.setProperty("--amb-beat", "1");
+    if (els.ambientEqDock) {
+      els.ambientEqDock.classList.remove("active");
+      els.ambientEqDock.querySelectorAll(".ambient-eq-bar").forEach((b) => (b.style.transform = "scaleY(0.25)"));
+    }
+  }
+
+  function hslToHex(h, s, l) {
+    const hh = ((h % 360) + 360) % 360;
+    const ss = s / 100;
+    const ll = l / 100;
+    const c = (1 - Math.abs(2 * ll - 1)) * ss;
+    const x = c * (1 - Math.abs(((hh / 60) % 2) - 1));
+    const m = ll - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (hh < 60) { r = c; g = x; }
+    else if (hh < 120) { r = x; g = c; }
+    else if (hh < 180) { g = c; b = x; }
+    else if (hh < 240) { g = x; b = c; }
+    else if (hh < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    const toH = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+    return `#${toH(r)}${toH(g)}${toH(b)}`;
+  }
+
+  function runAmbientMusicLoop() {
+    const bars = els.ambientEqDock ? Array.from(els.ambientEqDock.querySelectorAll(".ambient-eq-bar")) : [];
+    const dataArr = ambientAnalyser ? new Uint8Array(ambientAnalyser.frequencyBinCount) : null;
+    let smoothLevel = 0.25;
+    let phase = 0;
+
+    function tick() {
+      if ((prefs.ambientMode || "off") !== "music") return;
+      let bass = 0.25;
+      const eqVals = [0.25, 0.35, 0.45, 0.35, 0.25];
+
+      if (ambientAnalyser && dataArr && !ambientSimMode) {
+        ambientAnalyser.getByteFrequencyData(dataArr);
+        // Sample 5 frequency bands (sub-bass -> high-mid)
+        const slices = [[1, 5], [5, 12], [12, 24], [24, 42], [42, 68]];
+        slices.forEach(([s, e], i) => {
+          let sum = 0;
+          for (let k = s; k < Math.min(e, dataArr.length); k++) sum += dataArr[k];
+          const avg = sum / Math.max(1, Math.min(e, dataArr.length) - s) / 255;
+          eqVals[i] = Math.min(1, Math.max(0.14, avg * 1.65));
+        });
+        bass = (eqVals[0] * 0.55 + eqVals[1] * 0.3 + eqVals[2] * 0.15);
+      } else {
+        // Smooth rhythmic cabin-stereo simulation when mic isn't granted
+        phase += 0.085;
+        const beatPulse = Math.pow(Math.max(0, Math.sin(phase * 1.9)), 3);
+        const midPulse = (Math.sin(phase * 3.1) + 1) * 0.35;
+        bass = 0.22 + beatPulse * 0.72 + midPulse * 0.12;
+        eqVals[0] = Math.min(1, 0.2 + beatPulse * 0.8);
+        eqVals[1] = Math.min(1, 0.25 + beatPulse * 0.65 + midPulse * 0.25);
+        eqVals[2] = Math.min(1, 0.3 + midPulse * 0.65);
+        eqVals[3] = Math.min(1, 0.22 + Math.abs(Math.cos(phase * 2.4)) * 0.65);
+        eqVals[4] = Math.min(1, 0.18 + Math.abs(Math.sin(phase * 3.7)) * 0.55);
+      }
+
+      smoothLevel = smoothLevel * 0.68 + bass * 0.32;
+      if (smoothLevel > 0.56) {
+        ambientLastHue = (ambientLastHue + 3.2 + smoothLevel * 5) % 360;
+      } else {
+        ambientLastHue = (ambientLastHue + 0.45) % 360;
+      }
+
+      const c1 = hslToHex(ambientLastHue, 92, 58);
+      const c2 = hslToHex(ambientLastHue + 52, 92, 56);
+      const beatScale = (0.55 + smoothLevel * 1.25).toFixed(2);
+      document.documentElement.style.setProperty("--amb-c1", c1);
+      document.documentElement.style.setProperty("--amb-c2", c2);
+      document.documentElement.style.setProperty("--amb-beat", beatScale);
+
+      bars.forEach((bar, i) => {
+        bar.style.transform = `scaleY(${eqVals[i].toFixed(2)})`;
+      });
+
+      ambientRafId = requestAnimationFrame(tick);
+    }
+
+    if (els.ambientEqDock) els.ambientEqDock.classList.add("active");
+    ambientRafId = requestAnimationFrame(tick);
+  }
+
+  async function startAmbientMusic(askMic) {
+    stopAmbientAudio();
+    if (els.ambientMusicStatus) {
+      els.ambientMusicStatus.textContent = askMic ? "🎤 正在啟動咪高風感應車廂音響…" : "🎛️ 模擬音響節奏跳動中（隨時可點「🎵 隨音響」開啟實時收音）";
+      els.ambientMusicStatus.classList.add("show");
+    }
+    if (askMic && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        ambientAudioStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+        });
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ambientAudioCtx = new AC();
+        const src = ambientAudioCtx.createMediaStreamSource(ambientAudioStream);
+        ambientAnalyser = ambientAudioCtx.createAnalyser();
+        ambientAnalyser.fftSize = 256;
+        ambientAnalyser.smoothingTimeConstant = 0.72;
+        src.connect(ambientAnalyser);
+        ambientSimMode = false;
+        if (els.ambientMusicStatus) {
+          els.ambientMusicStatus.textContent = "🎤 實時收音中：氣氛燈正跟隨車廂音響節拍跳動！";
+          els.ambientMusicStatus.classList.add("show");
+        }
+        runAmbientMusicLoop();
+        return;
+      } catch {
+        // Permission denied or unavailable -> graceful simulated beat mode
+        ambientSimMode = true;
+        if (els.ambientMusicStatus) {
+          els.ambientMusicStatus.textContent = "🎛️ 未開啟咪高風權限，已自動啟用「模擬音響節奏跳動」";
+          els.ambientMusicStatus.classList.add("show");
+        }
+        showToast("未開啟咪高風權限，已切換模擬音響節奏跳動");
+        runAmbientMusicLoop();
+        return;
+      }
+    }
+    ambientSimMode = true;
+    runAmbientMusicLoop();
+  }
+
+  function applyAmbientLighting(userTriggered = false) {
+    const mode = prefs.ambientMode || "off";
+    const level = prefs.ambientLevel || "med";
+    const colorId = prefs.ambientColor || "ice";
+    const gradId = prefs.ambientGradient || "aurora";
+
+    document.body.classList.remove("ambient-on", "amb-solid", "amb-gradient", "amb-breathe", "amb-music", "amb-lvl-low", "amb-lvl-med", "amb-lvl-high");
+
+    if (mode !== "music") {
+      stopAmbientAudio();
+      if (els.ambientMusicStatus) {
+        els.ambientMusicStatus.textContent = "";
+        els.ambientMusicStatus.classList.remove("show");
+      }
+    }
+
+    if (mode === "off") return;
+
+    document.body.classList.add("ambient-on", `amb-${mode}`, `amb-lvl-${level}`);
+
+    if (mode === "gradient") {
+      const g = AMBIENT_GRADIENTS.find((x) => x.id === gradId) || AMBIENT_GRADIENTS[0];
+      document.documentElement.style.setProperty("--amb-c1", g.stops[0]);
+      document.documentElement.style.setProperty("--amb-c2", g.stops[2]);
+      document.documentElement.style.setProperty("--amb-grad", `linear-gradient(90deg, ${g.stops.join(", ")}, ${g.stops[0]})`);
+    } else if (mode === "music") {
+      startAmbientMusic(userTriggered);
+    } else {
+      const col = AMBIENT_COLORS.find((x) => x.id === colorId) || AMBIENT_COLORS[0];
+      document.documentElement.style.setProperty("--amb-c1", col.c1);
+      document.documentElement.style.setProperty("--amb-c2", col.c2);
+    }
+  }
+
+  function syncThemeAndAmbientUI() {
+    const tMode = prefs.themeMode || "dark";
+    const aMode = prefs.ambientMode || "off";
+    const aLevel = prefs.ambientLevel || "med";
+    const aColor = prefs.ambientColor || "ice";
+    const aGrad = prefs.ambientGradient || "aurora";
+
+    if (els.themeModeRow) {
+      els.themeModeRow.querySelectorAll("[data-theme]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.theme === tMode);
+      });
+    }
+    if (els.ambientModeRow) {
+      els.ambientModeRow.querySelectorAll("[data-ambient]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.ambient === aMode);
+      });
+    }
+    document.querySelectorAll("[data-amb-level]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.ambLevel === aLevel);
+    });
+
+    if (els.ambientSwatchesWrap) {
+      els.ambientSwatchesWrap.style.display = aMode === "off" ? "none" : "flex";
+    }
+    if (els.ambientSwatches) {
+      if (aMode === "gradient") {
+        if (els.ambientSwatchLabel) els.ambientSwatchLabel.textContent = "揀選流光漸變主題：";
+        els.ambientSwatches.innerHTML = AMBIENT_GRADIENTS.map(
+          (g) => `
+          <button type="button" class="amb-grad-pill ${g.id === aGrad ? "active" : ""}" data-amb-grad="${g.id}">
+            <span class="amb-grad-bar" style="background:linear-gradient(90deg,${g.stops.join(",")});"></span>
+            <span>${g.name}</span>
+          </button>`
+        ).join("");
+        els.ambientSwatches.querySelectorAll("[data-amb-grad]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            prefs.ambientGradient = btn.dataset.ambGrad;
+            savePrefs(prefs);
+            syncThemeAndAmbientUI();
+            applyAmbientLighting(false);
+          });
+        });
+      } else if (aMode === "music") {
+        if (els.ambientSwatchLabel) els.ambientSwatchLabel.textContent = "音樂律動會隨低音節拍自動變換炫彩：";
+        els.ambientSwatches.innerHTML = "";
+      } else {
+        if (els.ambientSwatchLabel) els.ambientSwatchLabel.textContent = "揀選氣氛燈顏色：";
+        els.ambientSwatches.innerHTML = AMBIENT_COLORS.map(
+          (c) => `
+          <button type="button" class="amb-color-dot ${c.id === aColor ? "active" : ""}" data-amb-color="${c.id}" title="${c.name}" aria-label="${c.name}" style="background:linear-gradient(135deg,${c.c1},${c.c2});"></button>`
+        ).join("");
+        els.ambientSwatches.querySelectorAll("[data-amb-color]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            prefs.ambientColor = btn.dataset.ambColor;
+            savePrefs(prefs);
+            syncThemeAndAmbientUI();
+            applyAmbientLighting(false);
+          });
+        });
+      }
+    }
+  }
+
+  if (els.themeModeRow) {
+    els.themeModeRow.querySelectorAll("[data-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        prefs.themeMode = btn.dataset.theme;
+        savePrefs(prefs);
+        applyThemeMode();
+        syncThemeAndAmbientUI();
+      });
+    });
+  }
+
+  if (els.ambientModeRow) {
+    els.ambientModeRow.querySelectorAll("[data-ambient]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        prefs.ambientMode = btn.dataset.ambient;
+        savePrefs(prefs);
+        syncThemeAndAmbientUI();
+        applyAmbientLighting(true);
+      });
+    });
+  }
+
+  document.querySelectorAll("[data-amb-level]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      prefs.ambientLevel = btn.dataset.ambLevel;
+      savePrefs(prefs);
+      syncThemeAndAmbientUI();
+      applyAmbientLighting(false);
+    });
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && (prefs.ambientMode || "off") === "music") {
+      stopAmbientAudio();
+    } else if (!document.hidden) {
+      applyThemeMode();
+      if ((prefs.ambientMode || "off") === "music") {
+        startAmbientMusic(false);
+      }
+    }
+  });
+
+  applyThemeMode();
+  applyAmbientLighting(false);
   syncSettingsUI();
+  setInterval(applyThemeMode, 60000);
 
   els.openSettingsBtn.addEventListener("click", () => {
     syncSettingsUI();
