@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-26T16:58:59.567768+08:00",
-  "updated_at_display": "16:58",
+  "updated_at": "2026-12-26T17:16:33.046025+08:00",
+  "updated_at_display": "17:16",
   "td_ok": true,
   "tg_ok": true,
   "speeds_ok": true,
@@ -8,14 +8,14 @@
   "route_speeds": {
     "tolo": {
       "yl_to_tw": {
-        "avg_kmh": 85,
-        "min_kmh": 66,
-        "bottleneck_road": "新田公路近沙埔村 - 北行",
-        "lowest_kmh": 42,
+        "avg_kmh": 83,
+        "min_kmh": 64,
+        "bottleneck_road": "粉嶺公路近古洞 - 東行 (4)",
+        "lowest_kmh": 45,
         "lowest_road": "大埔公路沙田段近瀝源邨",
-        "highest_kmh": 108,
-        "highest_road": "粉嶺公路近洲頭村",
-        "detector_count": 33,
+        "highest_kmh": 103,
+        "highest_road": "大埔公路沙田段近沙田港鐵站",
+        "detector_count": 32,
         "live_min": 29,
         "extra_min": 0,
         "segments": [
@@ -28,31 +28,39 @@
           {
             "id": "fanling",
             "label": "粉嶺公路",
-            "kmh": 94,
-            "count": 13
+            "kmh": 87,
+            "count": 12
           },
           {
             "id": "tolo_main",
             "label": "吐露港公路",
-            "kmh": 82,
+            "kmh": 73,
             "count": 2
           },
           {
             "id": "shatin_tpr",
             "label": "沙田大埔道",
-            "kmh": 68,
+            "kmh": 78,
             "count": 5
+          }
+        ],
+        "slow_cameras": [
+          {
+            "key": "AID90009",
+            "label": "大埔公路沙田段近瀝源邨",
+            "kmh": 45,
+            "cls": "warn"
           }
         ]
       },
       "tw_to_yl": {
-        "avg_kmh": 87,
-        "min_kmh": 76,
-        "bottleneck_road": "粉嶺公路近古洞 - 西行 (2)",
-        "lowest_kmh": 69,
+        "avg_kmh": 85,
+        "min_kmh": 75,
+        "bottleneck_road": "粉嶺公路近古洞 - 西行 (1)",
+        "lowest_kmh": 72,
         "lowest_road": "新田公路近錦壆路東",
-        "highest_kmh": 107,
-        "highest_road": "粉嶺公路近高爾夫景園",
+        "highest_kmh": 102,
+        "highest_road": "粉嶺公路近港鐵粉嶺站",
         "detector_count": 30,
         "live_min": 29,
         "extra_min": 0,
@@ -60,19 +68,19 @@
           {
             "id": "santin",
             "label": "新田公路",
-            "kmh": 87,
+            "kmh": 85,
             "count": 13
           },
           {
             "id": "fanling",
             "label": "粉嶺公路",
-            "kmh": 88,
+            "kmh": 87,
             "count": 13
           },
           {
             "id": "tolo_main",
             "label": "吐露港公路",
-            "kmh": 86,
+            "kmh": 84,
             "count": 2
           },
           {
@@ -81,18 +89,19 @@
             "kmh": 78,
             "count": 2
           }
-        ]
+        ],
+        "slow_cameras": []
       }
     },
     "tailam_shingmun": {
       "yl_to_tw": {
-        "avg_kmh": 78,
-        "min_kmh": 67,
-        "bottleneck_road": "象鼻山路近可風中學 - 東行",
+        "avg_kmh": 79,
+        "min_kmh": 68,
+        "bottleneck_road": "屯門公路近荃灣路 - 東行",
         "lowest_kmh": 56,
         "lowest_road": "屯門公路近汀九",
-        "highest_kmh": 96,
-        "highest_road": "青朗公路近錦上路港鐵站",
+        "highest_kmh": 102,
+        "highest_road": "青朗公路近凹頭濾水廠",
         "detector_count": 33,
         "live_min": 32,
         "extra_min": 0,
@@ -100,13 +109,13 @@
           {
             "id": "tailam",
             "label": "青朗／大欖",
-            "kmh": 85,
+            "kmh": 92,
             "count": 10
           },
           {
             "id": "tingkau_tmr",
             "label": "汀九／屯公",
-            "kmh": 74,
+            "kmh": 72,
             "count": 11
           },
           {
@@ -121,16 +130,17 @@
             "kmh": 75,
             "count": 5
           }
-        ]
+        ],
+        "slow_cameras": []
       },
       "tw_to_yl": {
-        "avg_kmh": 86,
-        "min_kmh": 67,
-        "bottleneck_road": "城門隧道近普光明寺 - 西行",
+        "avg_kmh": 81,
+        "min_kmh": 61,
+        "bottleneck_road": "屯門公路近荃灣路 - 西行",
         "lowest_kmh": 58,
         "lowest_road": "屯門公路近柴灣角熟食市場",
-        "highest_kmh": 116,
-        "highest_road": "青朗公路近港鐵錦上路站",
+        "highest_kmh": 109,
+        "highest_road": "青朗公路近青山公路元朗段",
         "detector_count": 32,
         "live_min": 32,
         "extra_min": 0,
@@ -138,39 +148,40 @@
           {
             "id": "tailam",
             "label": "青朗／大欖",
-            "kmh": 102,
+            "kmh": 96,
             "count": 11
           },
           {
             "id": "tingkau_tmr",
             "label": "汀九／屯公",
-            "kmh": 74,
+            "kmh": 71,
             "count": 9
           },
           {
             "id": "cheungpeishan",
             "label": "象鼻山路",
-            "kmh": 81,
+            "kmh": 77,
             "count": 7
           },
           {
             "id": "shingmun",
             "label": "城隧／大圍",
-            "kmh": 80,
+            "kmh": 70,
             "count": 5
           }
-        ]
+        ],
+        "slow_cameras": []
       }
     },
     "tailam_taiporoad": {
       "yl_to_tw": {
-        "avg_kmh": 78,
-        "min_kmh": 68,
-        "bottleneck_road": "屯門公路近柴灣角熟食市場 - 東行",
+        "avg_kmh": 79,
+        "min_kmh": 65,
+        "bottleneck_road": "屯門公路近汀九 - 東行 (4)",
         "lowest_kmh": 56,
         "lowest_road": "屯門公路近汀九",
-        "highest_kmh": 96,
-        "highest_road": "青朗公路近錦上路港鐵站",
+        "highest_kmh": 102,
+        "highest_road": "青朗公路近凹頭濾水廠",
         "detector_count": 33,
         "live_min": 34,
         "extra_min": 0,
@@ -178,37 +189,38 @@
           {
             "id": "tailam",
             "label": "青朗／大欖",
-            "kmh": 85,
+            "kmh": 92,
             "count": 10
           },
           {
             "id": "tingkau_tmr",
             "label": "汀九／屯公",
-            "kmh": 74,
+            "kmh": 72,
             "count": 11
           },
           {
             "id": "tsuenwan_rd",
             "label": "荃灣路",
-            "kmh": 78,
+            "kmh": 77,
             "count": 7
           },
           {
             "id": "chingcheung",
             "label": "呈祥道",
-            "kmh": 73,
+            "kmh": 70,
             "count": 5
           }
-        ]
+        ],
+        "slow_cameras": []
       },
       "tw_to_yl": {
-        "avg_kmh": 85,
-        "min_kmh": 66,
-        "bottleneck_road": "屯門公路近汀九 - 西行(2)",
+        "avg_kmh": 81,
+        "min_kmh": 61,
+        "bottleneck_road": "屯門公路近荃灣路 - 西行",
         "lowest_kmh": 58,
         "lowest_road": "屯門公路近柴灣角熟食市場",
-        "highest_kmh": 116,
-        "highest_road": "青朗公路近港鐵錦上路站",
+        "highest_kmh": 109,
+        "highest_road": "青朗公路近青山公路元朗段",
         "detector_count": 32,
         "live_min": 34,
         "extra_min": 0,
@@ -216,39 +228,40 @@
           {
             "id": "tailam",
             "label": "青朗／大欖",
-            "kmh": 102,
+            "kmh": 96,
             "count": 11
           },
           {
             "id": "tingkau_tmr",
             "label": "汀九／屯公",
-            "kmh": 74,
+            "kmh": 71,
             "count": 9
           },
           {
             "id": "tsuenwan_rd",
             "label": "荃灣路",
-            "kmh": 80,
+            "kmh": 79,
             "count": 7
           },
           {
             "id": "chingcheung",
             "label": "呈祥道",
-            "kmh": 73,
+            "kmh": 70,
             "count": 5
           }
-        ]
+        ],
+        "slow_cameras": []
       }
     },
     "tmr_taiporoad": {
       "yl_to_tw": {
         "avg_kmh": 76,
-        "min_kmh": 67,
-        "bottleneck_road": "荃灣路近永基路五人足球場 - 南行 (1)",
+        "min_kmh": 62,
+        "bottleneck_road": "呈祥道近中華電力 - 東行",
         "lowest_kmh": 56,
         "lowest_road": "屯門公路近汀九",
-        "highest_kmh": 92,
-        "highest_road": "屯門公路近汀九",
+        "highest_kmh": 105,
+        "highest_road": "屯門公路近冠發街",
         "detector_count": 59,
         "live_min": 42,
         "extra_min": 0,
@@ -256,37 +269,38 @@
           {
             "id": "yl_hwy",
             "label": "元朗公路",
-            "kmh": 77,
+            "kmh": 74,
             "count": 12
           },
           {
             "id": "tmr_full",
             "label": "屯門公路",
-            "kmh": 75,
+            "kmh": 77,
             "count": 35
           },
           {
             "id": "tsuenwan_rd",
             "label": "荃灣路",
-            "kmh": 78,
+            "kmh": 77,
             "count": 7
           },
           {
             "id": "chingcheung",
             "label": "呈祥道",
-            "kmh": 73,
+            "kmh": 70,
             "count": 5
           }
-        ]
+        ],
+        "slow_cameras": []
       },
       "tw_to_yl": {
-        "avg_kmh": 78,
-        "min_kmh": 65,
-        "bottleneck_road": "屯門公路近汀九 - 西行(3)",
+        "avg_kmh": 76,
+        "min_kmh": 61,
+        "bottleneck_road": "屯門公路近荃灣路 - 西行",
         "lowest_kmh": 45,
         "lowest_road": "屯門公路近新墟街市",
-        "highest_kmh": 106,
-        "highest_road": "屯門公路近港鐵兆康站",
+        "highest_kmh": 98,
+        "highest_road": "屯門公路近油柑頭村",
         "detector_count": 57,
         "live_min": 42,
         "extra_min": 0,
@@ -300,23 +314,56 @@
           {
             "id": "tmr_full",
             "label": "屯門公路",
-            "kmh": 77,
+            "kmh": 75,
             "count": 34
           },
           {
             "id": "tsuenwan_rd",
             "label": "荃灣路",
-            "kmh": 80,
+            "kmh": 79,
             "count": 7
           },
           {
             "id": "chingcheung",
             "label": "呈祥道",
-            "kmh": 73,
+            "kmh": 70,
             "count": 5
           }
-        ]
+        ],
+        "slow_cameras": []
       }
     }
+  },
+  "camera_speeds": {
+    "SW113F": 62,
+    "BC101F": 84,
+    "BC102F": 84,
+    "FH104F": 85,
+    "FH706F": 92,
+    "ST701F": 73,
+    "AID90009": 45,
+    "TDS90010": 103,
+    "ST112F": 87,
+    "TDS30006": 102,
+    "TDS30002": 77,
+    "AID03201": 89,
+    "TR105F": 73,
+    "TR101F": 65,
+    "AID09104": 70,
+    "AID09109": 72,
+    "AID09110": 85,
+    "AID09112": 71,
+    "TW120F": 82,
+    "AID05207": 76,
+    "AID07201": 68,
+    "K802F": 71,
+    "SW112F": 70,
+    "SW109F": 71,
+    "SW108F": 79,
+    "TDS91041": 57,
+    "TR706F": 97,
+    "TR119F": 85,
+    "TR116F": 82,
+    "TR107F": 81
   }
 }
