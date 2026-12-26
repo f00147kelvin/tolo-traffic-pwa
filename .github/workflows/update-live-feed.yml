@@ -23,14 +23,17 @@ jobs:
           now = datetime.now(HKT)
           CORRIDOR_KWS = {
               "tolo": ["吐露港", "粉嶺公路", "新田公路", "元洲仔", "科學園", "馬料水", "大埔公路沙田段", "康樂園", "白石角", "沙田馬場"],
-              "tailam_shingmun": ["大欖隧道", "大欖", "青朗公路", "屯門公路", "汀九", "城門隧道", "象鼻山路", "美林", "八鄉"],
-              "tailam_taiporoad": ["大欖隧道", "大欖", "青朗公路", "呈祥道", "大埔道", "琵琶山", "沙田嶺"],
+              "tailam_shingmun": ["大欖隧道", "青朗公路", "屯門公路", "汀九橋", "城門隧道", "象鼻山路"],
+              "tailam_taiporoad": ["大欖隧道", "青朗公路", "汀九橋", "呈祥道", "大埔道", "琵琶山", "沙田嶺"],
           }
+          IGNORE_NON_HIGHWAY = ["郊野公園", "大棠山道", "大棠", "紅葉"]
           CLEARED = ["已解封", "已清理", "恢復正常", "重開", "回復正常"]
           ACC = ["交通意外", "意外", "撞車", "相撞", "翻側", "碰撞"]
           CLOSURE = ["封閉", "快線", "慢線", "中線", "全線", "部分行車線"]
 
           def classify(txt):
+              if any(bad in txt for bad in IGNORE_NON_HIGHWAY) and not any(w in txt for w in ACC):
+                  return [], False, False, "low"
               corridors = [cid for cid, kws in CORRIDOR_KWS.items() if any(w in txt for w in kws)]
               is_cleared = any(w in txt for w in CLEARED)
               is_acc = any(w in txt for w in ACC)
@@ -39,7 +42,7 @@ jobs:
                   sev = "low"
               elif is_acc and (has_cl or "龍尾" in txt):
                   sev = "high"
-              elif is_acc or "壞車" in txt or "擠塞" in txt or "車龍" in txt:
+              elif is_acc or "壞車" in txt or "擠塞" in txt or "車龍" in txt or "行車緩慢" in txt or has_cl:
                   sev = "medium"
               else:
                   sev = "low"
