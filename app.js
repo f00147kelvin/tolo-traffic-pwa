@@ -144,7 +144,6 @@
     originVariant: "taishuha",
     autoCheck: true,
     autoSpeak: false,
-    gmapsKey: "",
   };
 
   function loadPrefs() {
@@ -197,7 +196,6 @@
     originVariantSelect: document.getElementById("originVariantSelect"),
     autoCheckToggle: document.getElementById("autoCheckToggle"),
     autoSpeakToggle: document.getElementById("autoSpeakToggle"),
-    gmapsKeyInput: document.getElementById("gmapsKeyInput"),
     saveSettingsBtn: document.getElementById("saveSettingsBtn"),
     cctvModal: document.getElementById("cctvModal"),
     cctvModalTitle: document.getElementById("cctvModalTitle"),
@@ -345,7 +343,9 @@
   }
 
   async function fetchZeroKeyLiveFeed() {
-    if (!window.location.protocol.startsWith("http")) return { ok: false, incidents: [], updated_at_display: "" };
+    if (!window.location.protocol.startsWith("http")) {
+      return { ok: false, incidents: [], route_speeds: {}, updated_at_display: "", speeds_ok: false };
+    }
     try {
       const resp = await fetch(`./live-feed.json?t=${Date.now()}`, { cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -353,74 +353,35 @@
       return {
         ok: true,
         incidents: Array.isArray(json.incidents) ? json.incidents : [],
+        route_speeds: json.route_speeds && typeof json.route_speeds === "object" ? json.route_speeds : {},
+        speeds_ok: !!json.speeds_ok,
         updated_at_display: json.updated_at_display || "",
       };
     } catch {
-      return { ok: false, incidents: [], updated_at_display: "" };
+      return { ok: false, incidents: [], route_speeds: {}, updated_at_display: "", speeds_ok: false };
     }
   }
 
-  async function fetchGoogleRoutesClient(origin, dest, hktDate) {
-    const key = (prefs.gmapsKey || "").trim();
-    const makeBase = (tpl) => {
+  function buildFreeLiveRoutes(origin, dest, hktDate, routeSpeeds) {
+    return ROUTE_TEMPLATES.map((tpl) => {
       const wp = tpl.nav_waypoint ? tpl.nav_waypoint[prefs.direction] : "";
       const directUrl = tpl.gmaps_direct_url ? tpl.gmaps_direct_url[prefs.direction] : "";
+      const sp = routeSpeeds && routeSpeeds[tpl.id] ? routeSpeeds[tpl.id][prefs.direction] : null;
+      const liveMin = sp && sp.live_min ? sp.live_min : tpl.baseline_minutes;
+      const extraMin = sp && sp.extra_min != null ? sp.extra_min : 0;
       return {
         id: tpl.id,
         name: tpl.name,
         short_name: tpl.short_name,
-        duration_min: tpl.baseline_minutes,
+        duration_min: liveMin,
         static_duration_min: tpl.baseline_minutes,
-        extra_min: 0,
+        extra_min: extraMin,
+        speed_info: sp || null,
         toll: calcRouteToll(tpl.id, hktDate),
-        data_mode: "baseline_estimate",
+        data_mode: sp ? "td_speed_detectors" : "baseline_estimate",
         nav_links: buildNavLinks(origin, dest, wp, directUrl),
       };
-    };
-
-    if (!key) return ROUTE_TEMPLATES.map(makeBase);
-
-    try {
-      return await Promise.all(
-        ROUTE_TEMPLATES.map(async (tpl) => {
-          const base = makeBase(tpl);
-          const via = prefs.direction === "yl_to_tw" ? tpl.via : [...tpl.via].reverse();
-          const resp = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "X-Goog-Api-Key": key,
-              "X-Goog-FieldMask": "routes.duration,routes.staticDuration",
-            },
-            body: JSON.stringify({
-              origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
-              destination: { location: { latLng: { latitude: dest.lat, longitude: dest.lng } } },
-              intermediates: via.map((p) => ({ via: true, location: { latLng: { latitude: p.lat, longitude: p.lng } } })),
-              travelMode: "DRIVE",
-              routingPreference: "TRAFFIC_AWARE_OPTIMAL",
-              languageCode: "zh-HK",
-            }),
-          });
-          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-          const r0 = ((await resp.json()).routes || [])[0];
-          if (r0) {
-            const liveS = parseDurationSeconds(r0.duration);
-            const staticS = parseDurationSeconds(r0.staticDuration);
-            if (liveS) {
-              const liveMin = Math.max(1, Math.round(liveS / 60));
-              const staticMin = staticS ? Math.max(1, Math.round(staticS / 60)) : tpl.baseline_minutes;
-              base.duration_min = liveMin;
-              base.static_duration_min = staticMin;
-              base.extra_min = Math.max(0, liveMin - staticMin);
-              base.data_mode = "google_maps_live";
-            }
-          }
-          return base;
-        })
-      );
-    } catch {
-      return ROUTE_TEMPLATES.map(makeBase);
-    }
+    });
   }
 
   function extractInteractionText(data) {
@@ -647,29 +608,33 @@
         });
       const hasSevere = routeIncs.some((i) => i.is_accident || i.severity === "high");
       const hasMinor = routeIncs.length > 0;
-      const hasLiveEta = r.data_mode !== "baseline_estimate";
+      const sp = r.speed_info;
+      const kmhTag = sp && sp.avg_kmh ? ` ${sp.avg_kmh}km/h` : "";
 
-      if (hasSevere || extra >= 15) {
+      if (hasSevere || extra >= 15 || (sp && sp.min_kmh <= 20)) {
         return {
           cls: "bad",
-          text: hasLiveEta && extra > 0 ? `🔴 塞車 +${extra}分` : "🔴 撞車封線",
+          text: extra > 0 ? `🔴 塞車 +${extra}分` : `🔴 撞車封線${kmhTag}`,
           incidents: routeIncs,
           extra_min: extra,
+          speed_info: sp,
         };
       }
-      if (hasMinor || extra >= 6) {
+      if (hasMinor || extra >= 6 || (sp && sp.min_kmh <= 35)) {
         return {
           cls: "warn",
-          text: hasLiveEta && extra > 0 ? `🟡 慢車 +${extra}分` : "🟡 輕微慢車",
+          text: extra > 0 ? `🟡 慢車 +${extra}分` : `🟡 輕微慢車${kmhTag}`,
           incidents: routeIncs,
           extra_min: extra,
+          speed_info: sp,
         };
       }
       return {
         cls: "ok",
-        text: "🟢 暢順正常",
+        text: sp && sp.avg_kmh ? `🟢 暢順 ${sp.avg_kmh}km/h` : "🟢 暢順正常",
         incidents: [],
         extra_min: 0,
+        speed_info: sp,
       };
     }
 
@@ -701,10 +666,15 @@
         }
       });
 
-      // If triggered purely by Google Maps live delay (no text incident yet), highlight that as ★ primary reason!
-      if ((badge.incidents || []).length === 0 && badge.extra_min >= 6) {
+      // If triggered by HK Transport Dept live speed detectors (no text incident yet), highlight that as ★ primary reason!
+      if ((badge.incidents || []).length === 0 && badge.speed_info) {
+        const sp = badge.speed_info;
         bulletItems.push(
-          `<li class="evidence-primary-item"><span class="primary-star">★ 最主要觸發：</span>Google Maps 實時偵測此路線比平時慢 <strong>+${badge.extra_min} 分鐘</strong>（暫未有官方文字通告，可能啱啱發生事故或車多）。</li>`
+          `<li class="evidence-primary-item"><span class="primary-star">★ 最主要觸發：</span>運輸署實時探測器偵測 <strong>${escapeHtml(sp.bottleneck_road || r.short_name)}</strong> 車速跌至 <strong>${sp.min_kmh} km/h</strong>（沿線平均 ${sp.avg_kmh} km/h，預計多 +${badge.extra_min} 分鐘；可能啱啱塞車或車多）。</li>`
+        );
+      } else if ((badge.incidents || []).length === 0 && badge.extra_min >= 6) {
+        bulletItems.push(
+          `<li class="evidence-primary-item"><span class="primary-star">★ 最主要觸發：</span>即時偵測此路線比平時慢 <strong>+${badge.extra_min} 分鐘</strong>。</li>`
         );
       }
 
@@ -829,10 +799,8 @@
         return;
       }
 
-      const [liveFeed, routes] = await Promise.all([
-        fetchZeroKeyLiveFeed(),
-        fetchGoogleRoutesClient(origin, dest, hktNow),
-      ]);
+      const liveFeed = await fetchZeroKeyLiveFeed();
+      const routes = buildFreeLiveRoutes(origin, dest, hktNow, liveFeed.route_speeds);
 
       const mergedIncidents = [...liveFeed.incidents];
       const bust = Date.now();
@@ -893,7 +861,6 @@
     els.originVariantSelect.value = prefs.originVariant;
     els.autoCheckToggle.checked = prefs.autoCheck;
     els.autoSpeakToggle.checked = prefs.autoSpeak;
-    els.gmapsKeyInput.value = prefs.gmapsKey || "";
     syncDemoButtons();
   }
   syncSettingsUI();
@@ -909,7 +876,6 @@
     prefs.originVariant = els.originVariantSelect.value;
     prefs.autoCheck = els.autoCheckToggle.checked;
     prefs.autoSpeak = els.autoSpeakToggle.checked;
-    prefs.gmapsKey = els.gmapsKeyInput.value.trim();
     savePrefs(prefs);
     updateEndpointLabels();
     els.settingsModal.classList.remove("open");
