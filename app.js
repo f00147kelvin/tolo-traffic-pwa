@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v38";
+  const APP_VERSION = "v39";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -1082,7 +1082,6 @@
                 <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
                 <div class="nav-actions">
                   <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
-                  ${!data.is_demo ? `<button class="nav-link del-route-btn" data-del-card-route-id="${escapeHtml(r.id)}" data-del-card-route-name="${escapeHtml(r.name)}" type="button" aria-label="刪除此路線">✕ 刪除</button>` : ""}
                 </div>
               </div>
               <div class="route-right">
@@ -1098,20 +1097,6 @@
           </article>`;
       })
       .join("");
-
-    els.routesList.querySelectorAll(".del-route-btn[data-del-card-route-id]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const rid = btn.dataset.delCardRouteId;
-        const rname = btn.dataset.delCardRouteName || "此路線";
-        if (!confirm(`確定刪除路線「${rname}」？`)) return;
-        const trip = getActiveTrip();
-        trip.routes = (trip.routes || []).filter((rt) => rt.id !== rid);
-        saveTrips();
-        renderTripTabs();
-        runCheck();
-        showToast(`已刪除路線：${rname}`);
-      });
-    });
 
     els.routesList.querySelectorAll(".cctv-card img").forEach((img) => {
       img.addEventListener("error", () => {
@@ -1233,11 +1218,16 @@
     els.tripRoutesManageList.querySelectorAll("[data-del-route-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.delRouteIdx);
+        const target = trip.routes[idx];
+        const info = target && !target.is_custom && BUILTIN_ROUTES[target.id] ? BUILTIN_ROUTES[target.id] : target;
+        const rname = info?.name || "此路線";
+        if (!confirm(`確定刪除路線「${rname}」？`)) return;
         trip.routes.splice(idx, 1);
         saveTrips();
         renderTripTabs();
         renderManageRoutesList(trip);
         runCheck();
+        showToast(`已刪除路線：${rname}`);
       });
     });
   }
