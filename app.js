@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v46";
+  const APP_VERSION = "v47";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -20,7 +20,7 @@
       distance_km: 32.5,
       tunnels: [],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430695,114.037303&destination=22.374391,114.173452&waypoints=22.409550,114.212080&travelmode=driving",
+        "https://www.google.com/maps/dir/22.430695,114.0373031/%E5%A4%A7%E5%9C%8D/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m19!4m18!1m1!4e1!1m5!1m4!1s0x3404070974c05b8d:0x88fb0052e6a45f00!8m2!3d22.371979!4d114.1750433!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "BC101F", label: "② 新田錦繡花園" },
@@ -46,7 +46,7 @@
       distance_km: 28.6,
       tunnels: ["tailam", "shingmun"],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430674,114.037327&destination=22.374391,114.173452&waypoints=22.410901,114.061313%7C22.377190,114.152362&travelmode=driving",
+        "https://www.google.com/maps/dir/22.4306744,114.0373271/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m12!4m11!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "TDS30006", label: "② 青朗凹頭" },
@@ -71,7 +71,7 @@
       distance_km: 29.4,
       tunnels: ["tailam"],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430690,114.037329&destination=22.374391,114.173452&waypoints=22.410901,114.061313%7C22.353589,114.157281&travelmode=driving",
+        "https://www.google.com/maps/dir/22.4306901,114.0373293/Tai+Po+Road/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m18!4m17!1m1!4e1!1m5!1m4!1s0x3404074c55c2617b:0x8b4a1b8e004444b4!8m2!3d22.3535889!4d114.1572807!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "TDS30006", label: "② 青朗凹頭" },
@@ -95,7 +95,7 @@
       distance_km: 39.8,
       tunnels: [],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430677,114.037347&destination=22.374391,114.173452&waypoints=22.365981,114.046955%7C22.353589,114.157281&travelmode=driving",
+        "https://www.google.com/maps/dir/22.430677,114.0373471/22.3646195,114.0418202/22.370366,114.172765/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m17!4m16!1m1!4e1!1m1!4e1!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
       cameras: [
         { key: "SW112F", label: "① 元公十八鄉" },
         { key: "SW109F", label: "② 元公洪天路" },
@@ -279,57 +279,10 @@
     return /Android/i.test(navigator.userAgent || "");
   }
 
-  function normalizeToApi1MapsUrl(rawUrl) {
-    const clean = String(rawUrl || "https://www.google.com/maps").trim();
-    if (/[?&]api=1\b/i.test(clean)) {
-      try {
-        const u = new URL(clean);
-        const o = u.searchParams.get("origin") || "";
-        const d = u.searchParams.get("destination") || "";
-        const w = u.searchParams.get("waypoints") || "";
-        if (o && d) {
-          const enc = (s) => encodeURIComponent(s).replace(/%2C/gi, ",");
-          let out = `https://www.google.com/maps/dir/?api=1&origin=${enc(o)}&destination=${enc(d)}`;
-          if (w) out += `&waypoints=${enc(w)}`;
-          out += "&travelmode=driving";
-          return out;
-        }
-      } catch {}
-      return clean;
-    }
-    // Auto-convert legacy /maps/dir/stop1/stop2/.../data=... into official Maps URLs v1 (?api=1&origin=...&waypoints=...&destination=...)
-    // so Android native Google Maps App opens directly (never Google Maps Go) and keeps ALL waypoints!
-    const dirM = clean.match(/\/maps\/dir\/([^?]+)/i);
-    if (dirM) {
-      const segs = dirM[1].split("/").filter((s) => s && !s.startsWith("@") && !s.startsWith("data="));
-      const dataPart = (clean.match(/\/data=([^?]+)/i) || [])[1] || "";
-      const dataCoords = [];
-      const reCoord = /!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g;
-      let cm;
-      while ((cm = reCoord.exec(dataPart)) !== null) {
-        dataCoords.push(`${parseFloat(cm[1]).toFixed(6)},${parseFloat(cm[2]).toFixed(6)}`);
-      }
-      let ci = 0;
-      const pts = segs.map((seg) => {
-        const dec = decodeURIComponent(seg.replace(/\+/g, " ")).trim();
-        if (/^-?\d+\.\d+\s*,\s*-?\d+\.\d+$/.test(dec)) return dec.replace(/\s+/g, "");
-        if (ci < dataCoords.length) return dataCoords[ci++];
-        return dec;
-      });
-      if (pts.length >= 2) {
-        const origin = pts[0];
-        const dest = pts[pts.length - 1];
-        const mids = pts.slice(1, -1);
-        let out = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=driving`;
-        if (mids.length > 0) out += `&waypoints=${encodeURIComponent(mids.join("|"))}`;
-        return out;
-      }
-    }
-    return clean;
-  }
-
   function buildGmapsNavLink(gmapsUrl) {
-    const clean = normalizeToApi1MapsUrl(gmapsUrl);
+    // Keep Google Maps's exact expanded /maps/dir/.../data=... URL verbatim!
+    // Never rewrite into ?api=1 or invent highway coordinates (which Google reverse-geocodes onto side streets / opposite lanes).
+    const clean = String(gmapsUrl || "https://www.google.com/maps").trim();
     if (isAndroid()) {
       const stripped = clean.replace(/^https?:\/\//i, "");
       return {
