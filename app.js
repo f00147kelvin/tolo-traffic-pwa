@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v24";
+  const APP_VERSION = "v25";
   const STORAGE_KEY = "tolo_static_pwa_v3";
   const AUTO_REFRESH_SECONDS = 60;
 
@@ -74,6 +74,24 @@
       },
       nav_waypoint: { yl_to_tw: "22.3552,114.1582", tw_to_yl: "22.3544,114.1580" },
     },
+    {
+      id: "tmr_taiporoad",
+      name: "④ 屯門公路 ➔ 大埔道",
+      short_name: "屯公＋大埔道",
+      baseline_minutes: 42,
+      distance_km: 39.8,
+      via: [
+        { lat: 22.3646, lng: 114.0418 },
+        { lat: 22.3552, lng: 114.1582 },
+      ],
+      gmaps_direct_url: {
+        yl_to_tw: "https://www.google.com/maps/dir/22.430677,114.0373471/22.3646195,114.0418202/22.370366,114.172765/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m17!4m16!1m1!4e1!1m1!4e1!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
+      },
+      nav_waypoint: {
+        yl_to_tw: "22.3646,114.0418|22.3552,114.1582",
+        tw_to_yl: "22.3544,114.1580|22.3646,114.0418",
+      },
+    },
   ];
 
   // Live-verified working HK Transport Dept cameras grouped per route
@@ -104,6 +122,16 @@
       { key: "AID09112", label: "美田路（近培僑）" },
       { key: "ST750F", label: "大埔公路沙田段" },
     ],
+    tmr_taiporoad: [
+      { key: "SW112F", label: "元朗公路十八鄉" },
+      { key: "SW109F", label: "元朗公路洪天路" },
+      { key: "TR119F", label: "屯門公路三聖墟" },
+      { key: "TR116F", label: "屯門公路小欖段" },
+      { key: "TR107F", label: "屯門公路深井段" },
+      { key: "TR105F", label: "屯門公路汀九段" },
+      { key: "TW120F", label: "荃灣路大涌道" },
+      { key: "AID09112", label: "美田路（近培僑）" },
+    ],
   };
 
   // Corridor-specific verification links shown ONLY under a route's CCTV when Yellow or Red
@@ -125,6 +153,13 @@
     tailam_taiporoad: [
       { tag: "Threads", label: "大欖／大埔道最新實況貼文", url: "https://www.threads.net/search?q=%E5%A4%A7%E6%AC%96%E9%9A%A7%E9%81%93%20OR%20%E5%A4%A7%E5%9F%94%E9%81%93&serp_type=recent" },
       { tag: "Facebook", label: "搜尋「大埔道 撞車／塞車」報料", url: "https://m.facebook.com/search/posts/?q=%E5%A4%A7%E5%9F%94%E9%81%93%20%E6%92%9E%E8%BB%8A" },
+      { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
+      { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
+      { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
+    ],
+    tmr_taiporoad: [
+      { tag: "Threads", label: "屯門公路／大埔道最新實況貼文", url: "https://www.threads.net/search?q=%E5%B1%AF%E9%96%80%E5%85%AC%E8%B7%AF%20OR%20%E5%A4%A7%E5%9F%94%E9%81%93&serp_type=recent" },
+      { tag: "Facebook", label: "搜尋「屯門公路 撞車／塞車」報料", url: "https://m.facebook.com/search/posts/?q=%E5%B1%AF%E9%96%80%E5%85%AC%E8%B7%AF%20%E6%92%9E%E8%BB%8A" },
       { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
       { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
       { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
@@ -256,7 +291,7 @@
   }
 
   function calcRouteToll(routeId, hktDate) {
-    if (routeId === "tolo") return { total_hkd: 0, label: "免隧道費 $0", detail: "$0" };
+    if (routeId === "tolo" || routeId === "tmr_taiporoad") return { total_hkd: 0, label: "免隧道費 $0", detail: "$0" };
     const tl = calcTaiLamToll(hktDate);
     if (routeId === "tailam_shingmun") {
       const total = tl.toll + 8;
@@ -517,7 +552,8 @@
   function ruleEngine(routes, incidents) {
     const map = Object.fromEntries(routes.map((r) => [r.id, r]));
     const tolo = map.tolo;
-    const altBest = map.tailam_shingmun.duration_min <= map.tailam_taiporoad.duration_min ? map.tailam_shingmun : map.tailam_taiporoad;
+    const altCandidates = routes.filter((r) => r.id !== "tolo");
+    const altBest = altCandidates.reduce((best, r) => (r.duration_min < best.duration_min ? r : best), altCandidates[0]);
     const saved = tolo.duration_min - altBest.duration_min;
     // Ignore low-severity non-disruptive notices (e.g. country park bus arrangements)
     const activeTolo = incidents.filter(
@@ -567,9 +603,9 @@
 
   function buildDemoData(mode, hktDate, origin, dest) {
     const times = {
-      crash: { tolo: [55, 29], tailam_shingmun: [34, 32], tailam_taiporoad: [37, 34] },
-      busy: { tolo: [39, 29], tailam_shingmun: [35, 32], tailam_taiporoad: [38, 34] },
-      clear: { tolo: [28, 29], tailam_shingmun: [32, 32], tailam_taiporoad: [34, 34] },
+      crash: { tolo: [55, 29], tailam_shingmun: [34, 32], tailam_taiporoad: [37, 34], tmr_taiporoad: [44, 42] },
+      busy: { tolo: [39, 29], tailam_shingmun: [35, 32], tailam_taiporoad: [38, 34], tmr_taiporoad: [45, 42] },
+      clear: { tolo: [28, 29], tailam_shingmun: [32, 32], tailam_taiporoad: [34, 34], tmr_taiporoad: [42, 42] },
     }[mode];
 
     const demoMeta = {
@@ -613,6 +649,17 @@
             { label: "呈祥道", kmh: 62 },
           ],
         },
+        tmr_taiporoad: {
+          avg_kmh: 74, min_kmh: 58, bottleneck_road: "屯門公路近深井",
+          highest_kmh: 89, highest_road: "屯門公路近大欖",
+          lowest_kmh: 58, lowest_road: "屯門公路近深井",
+          segments: [
+            { label: "元朗公路", kmh: 79 },
+            { label: "屯門公路", kmh: 76 },
+            { label: "荃灣路", kmh: 75 },
+            { label: "呈祥道", kmh: 62 },
+          ],
+        },
       },
       busy: {
         tolo: {
@@ -648,6 +695,17 @@
             { label: "呈祥道", kmh: 61 },
           ],
         },
+        tmr_taiporoad: {
+          avg_kmh: 73, min_kmh: 58, bottleneck_road: "屯門公路近深井",
+          highest_kmh: 88, highest_road: "元朗公路近唐人新村",
+          lowest_kmh: 58, lowest_road: "屯門公路近深井",
+          segments: [
+            { label: "元朗公路", kmh: 78 },
+            { label: "屯門公路", kmh: 75 },
+            { label: "荃灣路", kmh: 74 },
+            { label: "呈祥道", kmh: 61 },
+          ],
+        },
       },
       clear: {
         tolo: {
@@ -679,6 +737,17 @@
           segments: [
             { label: "青朗／大欖", kmh: 90 },
             { label: "汀九／屯公", kmh: 73 },
+            { label: "荃灣路", kmh: 79 },
+            { label: "呈祥道", kmh: 72 },
+          ],
+        },
+        tmr_taiporoad: {
+          avg_kmh: 77, min_kmh: 62, bottleneck_road: "屯門公路近深井",
+          highest_kmh: 95, highest_road: "元朗公路近唐人新村路",
+          lowest_kmh: 62, lowest_road: "屯門公路近汀九",
+          segments: [
+            { label: "元朗公路", kmh: 80 },
+            { label: "屯門公路", kmh: 78 },
             { label: "荃灣路", kmh: 79 },
             { label: "呈祥道", kmh: 72 },
           ],
@@ -899,6 +968,7 @@
         .replace(/^大埔公路沙田段/, "沙田")
         .replace(/^大埔公路-沙田段/, "沙田")
         .replace(/^城門隧道公路/, "城隧")
+        .replace(/^元朗公路/, "元公")
         .replace(/^屯門公路/, "屯公")
         .replace(/^青朗公路/, "青朗")
         .replace(/^新田公路/, "新田")
