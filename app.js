@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v31";
+  const APP_VERSION = "v32";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
