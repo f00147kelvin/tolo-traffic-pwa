@@ -1,263 +1,226 @@
 (() => {
-  const APP_VERSION = "v30";
-  const STORAGE_KEY = "tolo_static_pwa_v3";
+  const APP_VERSION = "v31";
+  const PREFS_KEY = "hk_traffic_prefs_v31";
+  const TRIPS_KEY = "hk_traffic_trips_v31";
+  const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
+  const MAX_TRIPS = 10;
+  const MAX_ROUTES_PER_TRIP = 10;
   const AUTO_REFRESH_SECONDS = 60;
 
-  const ORIGINS = {
-    taishuha: {
-      id: "taishuha",
-      name: "元朗天后廟",
-      gmaps_query: "元朗大樹下天后古廟",
-      lat: 22.4288,
-      lng: 114.0346,
-    },
-    kauhui: {
-      id: "kauhui",
-      name: "元朗舊墟天后廟",
-      gmaps_query: "元朗舊墟天后古廟",
-      lat: 22.4480,
-      lng: 114.0322,
-    },
-  };
+  const Engine = window.HKRouteEngine;
 
-  const DEST = {
-    id: "puikiu",
-    name: "大圍培僑書院",
-    gmaps_query: "大圍培僑書院",
-    lat: 22.3746,
-    lng: 114.1733,
-  };
-
-  const ROUTE_TEMPLATES = [
-    {
+  // Built-in perfected routes for default demo trip: 元朗天后廟 ➔ 大圍培僑書院
+  const BUILTIN_ROUTES = {
+    tolo: {
       id: "tolo",
+      is_custom: false,
       name: "吐露港公路",
       short_name: "吐露港公路",
       baseline_minutes: 29,
       distance_km: 32.5,
-      via: [{ lat: 22.4265, lng: 114.2055 }],
-      gmaps_direct_url: {
-        yl_to_tw: "https://www.google.com/maps/dir/22.430695,114.0373031/%E5%A4%A7%E5%9C%8D/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m19!4m18!1m1!4e1!1m5!1m4!1s0x3404070974c05b8d:0x88fb0052e6a45f00!8m2!3d22.371979!4d114.1750433!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
-      },
-      nav_waypoint: { yl_to_tw: "吐露港公路, 香港", tw_to_yl: "吐露港公路, 香港" },
+      tunnels: [],
+      gmaps_url:
+        "https://www.google.com/maps/dir/22.430695,114.0373031/%E5%A4%A7%E5%9C%8D/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m19!4m18!1m1!4e1!1m5!1m4!1s0x3404070974c05b8d:0x88fb0052e6a45f00!8m2!3d22.371979!4d114.1750433!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
+      cameras: [
+        { key: "SW113F", label: "① 博愛交匯處" },
+        { key: "BC101F", label: "② 新田錦繡花園" },
+        { key: "BC102F", label: "③ 新田米埔" },
+        { key: "FH104F", label: "④ 粉嶺公路古洞" },
+        { key: "FH706F", label: "⑤ 粉嶺站" },
+        { key: "TP113F", label: "⑥ 康樂園" },
+        { key: "TH703F", label: "⑦ 吐露港馬窩" },
+        { key: "TH110F", label: "⑧ 吐露港科學園" },
+        { key: "ST701F", label: "⑨ 吐露港污水廠" },
+        { key: "AID90009", label: "⑩ 沙田瀝源邨" },
+        { key: "TDS90010", label: "⑪ 沙田站落大圍" },
+        { key: "ST112F", label: "⑫ 美田路迴旋處" },
+      ],
+      verify_q: "吐露港",
     },
-    {
+    tailam_shingmun: {
       id: "tailam_shingmun",
+      is_custom: false,
       name: "大欖隧道 ➔ 城門隧道",
       short_name: "大欖＋城隧",
       baseline_minutes: 32,
       distance_km: 28.6,
-      via: [
-        { lat: 22.4110, lng: 114.0630 },
-        { lat: 22.3820, lng: 114.1475 },
+      tunnels: ["tailam", "shingmun"],
+      gmaps_url:
+        "https://www.google.com/maps/dir/22.4306744,114.0373271/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m12!4m11!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
+      cameras: [
+        { key: "SW113F", label: "① 博愛交匯處" },
+        { key: "TDS30006", label: "② 青朗凹頭" },
+        { key: "TDS30002", label: "③ 青朗八鄉" },
+        { key: "AID03201", label: "④ 大欖九龍出口" },
+        { key: "TR105F", label: "⑤ 屯公汀九" },
+        { key: "TR101F", label: "⑥ 屯公柴灣角" },
+        { key: "AID09104", label: "⑦ 象鼻山愉景新城" },
+        { key: "AID09109", label: "⑧ 象鼻山城隧口" },
+        { key: "AID09110", label: "⑨ 城隧沙田出口" },
+        { key: "AID09112", label: "⑩ 城隧落美田路" },
+        { key: "ST112F", label: "⑪ 美田路迴旋處" },
       ],
-      gmaps_direct_url: {
-        yl_to_tw: "https://www.google.com/maps/dir/22.4306744,114.0373271/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m12!4m11!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
-      },
-      nav_waypoint: {
-        yl_to_tw: "大欖隧道, 香港|城門隧道, 香港",
-        tw_to_yl: "城門隧道, 香港|大欖隧道, 香港",
-      },
+      verify_q: "大欖隧道 OR 城門隧道",
     },
-    {
+    tailam_taiporoad: {
       id: "tailam_taiporoad",
+      is_custom: false,
       name: "大欖隧道 ➔ 大埔道",
       short_name: "大欖＋大埔道",
       baseline_minutes: 34,
       distance_km: 29.4,
-      via: [
-        { lat: 22.4110, lng: 114.0630 },
-        { lat: 22.3552, lng: 114.1582 },
+      tunnels: ["tailam"],
+      gmaps_url:
+        "https://www.google.com/maps/dir/22.4306901,114.0373293/Tai+Po+Road/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m18!4m17!1m1!4e1!1m5!1m4!1s0x3404074c55c2617b:0x8b4a1b8e004444b4!8m2!3d22.3535889!4d114.1572807!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
+      cameras: [
+        { key: "SW113F", label: "① 博愛交匯處" },
+        { key: "TDS30006", label: "② 青朗凹頭" },
+        { key: "TDS30002", label: "③ 青朗八鄉" },
+        { key: "AID03201", label: "④ 大欖九龍出口" },
+        { key: "TR105F", label: "⑤ 屯公汀九" },
+        { key: "TW120F", label: "⑥ 荃灣路大涌道" },
+        { key: "AID05207", label: "⑦ 荃灣路葵涌公園" },
+        { key: "AID07201", label: "⑧ 呈祥道清麗苑" },
+        { key: "K802F", label: "⑨ 呈祥道明愛醫院" },
+        { key: "ST112F", label: "⑩ 大圍美田路" },
       ],
-      gmaps_direct_url: {
-        yl_to_tw: "https://www.google.com/maps/dir/22.4306901,114.0373293/Tai+Po+Road/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m18!4m17!1m1!4e1!1m5!1m4!1s0x3404074c55c2617b:0x8b4a1b8e004444b4!8m2!3d22.3535889!4d114.1572807!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
-      },
-      nav_waypoint: { yl_to_tw: "22.3552,114.1582", tw_to_yl: "22.3544,114.1580" },
+      verify_q: "大欖隧道 OR 大埔道",
     },
-    {
+    tmr_taiporoad: {
       id: "tmr_taiporoad",
+      is_custom: false,
       name: "屯門公路 ➔ 大埔道",
       short_name: "屯公＋大埔道",
       baseline_minutes: 42,
       distance_km: 39.8,
-      via: [
-        { lat: 22.3646, lng: 114.0418 },
-        { lat: 22.3552, lng: 114.1582 },
+      tunnels: [],
+      gmaps_url:
+        "https://www.google.com/maps/dir/22.430677,114.0373471/22.3646195,114.0418202/22.370366,114.172765/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m17!4m16!1m1!4e1!1m1!4e1!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
+      cameras: [
+        { key: "SW112F", label: "① 元公十八鄉" },
+        { key: "SW109F", label: "② 元公洪天路" },
+        { key: "SW108F", label: "③ 元公丹桂村" },
+        { key: "TDS91041", label: "④ 元公港深西部" },
+        { key: "TR706F", label: "⑤ 屯公兆康站" },
+        { key: "TR119F", label: "⑥ 屯公三聖墟" },
+        { key: "TR116F", label: "⑦ 屯公小欖段" },
+        { key: "TR107F", label: "⑧ 屯公深井段" },
+        { key: "TR105F", label: "⑨ 屯公汀九段" },
+        { key: "TW120F", label: "⑩ 荃灣路大涌道" },
+        { key: "AID07201", label: "⑪ 呈祥道清麗苑" },
+        { key: "K802F", label: "⑫ 呈祥道明愛醫院" },
+        { key: "ST112F", label: "⑬ 大圍美田路" },
       ],
-      gmaps_direct_url: {
-        yl_to_tw: "https://www.google.com/maps/dir/22.430677,114.0373471/22.3646195,114.0418202/22.370366,114.172765/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m17!4m16!1m1!4e1!1m1!4e1!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
-      },
-      nav_waypoint: {
-        yl_to_tw: "22.3646,114.0418|22.3552,114.1582",
-        tw_to_yl: "22.3544,114.1580|22.3646,114.0418",
-      },
+      verify_q: "屯門公路 OR 大埔道",
     },
-  ];
-
-  // Live-verified working HK Transport Dept cameras — 100% strictly ON-ROUTE and ordered LEFT-TO-RIGHT (元朗天后廟 ➔ 大圍培僑書院)
-  const ROUTE_CAMERAS = {
-    tolo: [
-      { key: "SW113F", label: "① 博愛交匯處" },
-      { key: "BC101F", label: "② 新田錦繡花園" },
-      { key: "BC102F", label: "③ 新田米埔" },
-      { key: "FH104F", label: "④ 粉嶺公路古洞" },
-      { key: "FH706F", label: "⑤ 粉嶺站" },
-      { key: "TP113F", label: "⑥ 康樂園" },
-      { key: "TH703F", label: "⑦ 吐露港馬窩" },
-      { key: "TH110F", label: "⑧ 吐露港科學園" },
-      { key: "ST701F", label: "⑨ 吐露港污水廠" },
-      { key: "AID90009", label: "⑩ 沙田瀝源邨" },
-      { key: "TDS90010", label: "⑪ 沙田站落大圍" },
-      { key: "ST112F", label: "⑫ 美田路迴旋處" },
-    ],
-    tailam_shingmun: [
-      { key: "SW113F", label: "① 博愛交匯處" },
-      { key: "TDS30006", label: "② 青朗凹頭" },
-      { key: "TDS30002", label: "③ 青朗八鄉" },
-      { key: "AID03201", label: "④ 大欖九龍出口" },
-      { key: "TR105F", label: "⑤ 屯公汀九" },
-      { key: "TR101F", label: "⑥ 屯公柴灣角" },
-      { key: "AID09104", label: "⑦ 象鼻山愉景新城" },
-      { key: "AID09109", label: "⑧ 象鼻山城隧口" },
-      { key: "AID09110", label: "⑨ 城隧沙田出口" },
-      { key: "AID09112", label: "⑩ 城隧落美田路" },
-      { key: "ST112F", label: "⑪ 美田路迴旋處" },
-    ],
-    tailam_taiporoad: [
-      { key: "SW113F", label: "① 博愛交匯處" },
-      { key: "TDS30006", label: "② 青朗凹頭" },
-      { key: "TDS30002", label: "③ 青朗八鄉" },
-      { key: "AID03201", label: "④ 大欖九龍出口" },
-      { key: "TR105F", label: "⑤ 屯公汀九" },
-      { key: "TW120F", label: "⑥ 荃灣路大涌道" },
-      { key: "AID05207", label: "⑦ 荃灣路葵涌公園" },
-      { key: "AID07201", label: "⑧ 呈祥道清麗苑" },
-      { key: "K802F", label: "⑨ 呈祥道明愛醫院" },
-      { key: "ST112F", label: "⑩ 大圍美田路" },
-    ],
-    tmr_taiporoad: [
-      { key: "SW112F", label: "① 元公十八鄉" },
-      { key: "SW109F", label: "② 元公洪天路" },
-      { key: "SW108F", label: "③ 元公丹桂村" },
-      { key: "TDS91041", label: "④ 元公港深西部" },
-      { key: "TR706F", label: "⑤ 屯公兆康站" },
-      { key: "TR119F", label: "⑥ 屯公三聖墟" },
-      { key: "TR116F", label: "⑦ 屯公小欖段" },
-      { key: "TR107F", label: "⑧ 屯公深井段" },
-      { key: "TR105F", label: "⑨ 屯公汀九段" },
-      { key: "TW120F", label: "⑩ 荃灣路大涌道" },
-      { key: "AID07201", label: "⑪ 呈祥道清麗苑" },
-      { key: "K802F", label: "⑫ 呈祥道明愛醫院" },
-      { key: "ST112F", label: "⑬ 大圍美田路" },
-    ],
   };
 
-  // Corridor-specific verification links shown ONLY under a route's CCTV when Yellow or Red
-  const ROUTE_VERIFY_LINKS = {
-    tolo: [
-      { tag: "Threads", label: "吐露港最新實況貼文", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF&serp_type=recent" },
-      { tag: "Facebook", label: "搜尋「吐露港 撞車」即時報料", url: "https://m.facebook.com/search/posts/?q=%E5%90%90%E9%9C%B2%E6%B8%AF%20%E6%92%9E%E8%BB%8A" },
-      { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
-      { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
-      { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
-    ],
-    tailam_shingmun: [
-      { tag: "Threads", label: "大欖／城門隧道最新實況貼文", url: "https://www.threads.net/search?q=%E5%A4%A7%E6%AC%96%E9%9A%A7%E9%81%93%20OR%20%E5%9F%8E%E9%96%80%E9%9A%A7%E9%81%93&serp_type=recent" },
-      { tag: "Facebook", label: "搜尋「大欖／城門隧道 撞車」報料", url: "https://m.facebook.com/search/posts/?q=%E5%A4%A7%E6%AC%96%E9%9A%A7%E9%81%93%20%E6%92%9E%E8%BB%8A" },
-      { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
-      { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
-      { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
-    ],
-    tailam_taiporoad: [
-      { tag: "Threads", label: "大欖／大埔道最新實況貼文", url: "https://www.threads.net/search?q=%E5%A4%A7%E6%AC%96%E9%9A%A7%E9%81%93%20OR%20%E5%A4%A7%E5%9F%94%E9%81%93&serp_type=recent" },
-      { tag: "Facebook", label: "搜尋「大埔道 撞車／塞車」報料", url: "https://m.facebook.com/search/posts/?q=%E5%A4%A7%E5%9F%94%E9%81%93%20%E6%92%9E%E8%BB%8A" },
-      { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
-      { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
-      { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
-    ],
-    tmr_taiporoad: [
-      { tag: "Threads", label: "屯門公路／大埔道最新實況貼文", url: "https://www.threads.net/search?q=%E5%B1%AF%E9%96%80%E5%85%AC%E8%B7%AF%20OR%20%E5%A4%A7%E5%9F%94%E9%81%93&serp_type=recent" },
-      { tag: "Facebook", label: "搜尋「屯門公路 撞車／塞車」報料", url: "https://m.facebook.com/search/posts/?q=%E5%B1%AF%E9%96%80%E5%85%AC%E8%B7%AF%20%E6%92%9E%E8%BB%8A" },
-      { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
-      { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
-      { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
-    ],
-  };
-
-  function resolveIncidentUrl(inc) {
-    if (inc.url) return inc.url;
-    const src = String(inc.source || "");
-    if (src.includes("Telegram") || src.includes("TG")) return "https://t.me/s/HK_Traffic_News";
-    if (src.includes("運輸署")) return "https://www.td.gov.hk/tc/special_news/spnews.htm";
-    if (src.includes("881") || src.includes("商台")) return "https://www.881903.com/news/traffic";
-    if (src.includes("RTHK") || src.includes("港台")) return "https://news.rthk.hk/rthk/ch/traffic-news.htm";
-    return "https://www.td.gov.hk/tc/special_news/spnews.htm";
+  function createDefaultDemoTrip() {
+    return {
+      id: "trip_default_yl_tw",
+      originName: "元朗天后廟",
+      destName: "大圍培僑書院",
+      routes: [
+        { id: "tolo", is_custom: false },
+        { id: "tailam_shingmun", is_custom: false },
+        { id: "tailam_taiporoad", is_custom: false },
+        { id: "tmr_taiporoad", is_custom: false },
+      ],
+    };
   }
 
-  const defaultPrefs = {
-    direction: "yl_to_tw",
-    originVariant: "taishuha",
-    autoCheck: true,
-    autoMonitor: true,
-    autoSpeak: false,
-  };
-
+  // State persistence
+  const defaultPrefs = { autoCheck: true, autoMonitor: true, autoSpeak: false };
   function loadPrefs() {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      return { ...defaultPrefs, ...saved };
+      return { ...defaultPrefs, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
     } catch {
       return { ...defaultPrefs };
     }
   }
-
   function savePrefs(p) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+      localStorage.setItem(PREFS_KEY, JSON.stringify(p));
+    } catch {}
+  }
+
+  function loadTrips() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(TRIPS_KEY) || "null");
+      if (Array.isArray(arr) && arr.length > 0) return arr.slice(0, MAX_TRIPS);
+    } catch {}
+    return [createDefaultDemoTrip()];
+  }
+  function saveTrips() {
+    try {
+      localStorage.setItem(TRIPS_KEY, JSON.stringify(trips));
+      localStorage.setItem(ACTIVE_TRIP_KEY, activeTripId);
     } catch {}
   }
 
   const prefs = loadPrefs();
-  // One-way locked: 元朗天后廟 ➔ 大圍培僑書院 (return trip disabled)
-  prefs.direction = "yl_to_tw";
-  const params = new URLSearchParams(window.location.search);
+  let trips = loadTrips();
+  let activeTripId = localStorage.getItem(ACTIVE_TRIP_KEY) || trips[0].id;
+  if (!trips.some((t) => t.id === activeTripId)) activeTripId = trips[0].id;
 
+  let hkCatalogCache = null;
   let currentDemo = "";
-  let latestTtsScript = "";
   let deferredInstallPrompt = null;
-  let lastRouteLevels = {}; // Track previous severity per route: { tolo: 0|1|2, ... }
+  let lastLevelsByTrip = {}; // { tripId: { routeId: 0|1|2 } }
   let monitorCountdown = AUTO_REFRESH_SECONDS;
   let monitorTimerId = null;
   let isChecking = false;
+  let editingTripId = null;
+  let toastTimerId = null;
 
   const els = {
     lastCheckedText: document.getElementById("lastCheckedText"),
+    topRefreshBtn: document.getElementById("topRefreshBtn"),
+    openSettingsBtn: document.getElementById("openSettingsBtn"),
+    installBanner: document.getElementById("installBanner"),
+    installPwaBtn: document.getElementById("installPwaBtn"),
+    tripTabsStrip: document.getElementById("tripTabsStrip"),
     originLabel: document.getElementById("originLabel"),
     destLabel: document.getElementById("destLabel"),
-    swapDirectionBtn: document.getElementById("swapDirectionBtn"),
-    topRefreshBtn: document.getElementById("topRefreshBtn"),
+    openAddRouteBtn: document.getElementById("openAddRouteBtn"),
+    openEditTripBtn: document.getElementById("openEditTripBtn"),
+    shareTripBtn: document.getElementById("shareTripBtn"),
     demoActiveBar: document.getElementById("demoActiveBar"),
     demoActiveText: document.getElementById("demoActiveText"),
     exitDemoBtn: document.getElementById("exitDemoBtn"),
-    verdictCard: document.getElementById("verdictCard"),
-    statusPill: document.getElementById("statusPill"),
-    verdictHeadline: document.getElementById("verdictHeadline"),
-    accidentTimeBadge: document.getElementById("accidentTimeBadge"),
-    verdictSummary: document.getElementById("verdictSummary"),
-    speakBtn: document.getElementById("speakBtn"),
     routesList: document.getElementById("routesList"),
     footerMeta: document.getElementById("footerMeta"),
-    installBanner: document.getElementById("installBanner"),
-    installPwaBtn: document.getElementById("installPwaBtn"),
+    // Trip Modal
+    tripModal: document.getElementById("tripModal"),
+    tripModalTitle: document.getElementById("tripModalTitle"),
+    closeTripModalBtn: document.getElementById("closeTripModalBtn"),
+    tripOriginInput: document.getElementById("tripOriginInput"),
+    tripDestInput: document.getElementById("tripDestInput"),
+    tripRoutesManageWrap: document.getElementById("tripRoutesManageWrap"),
+    tripRoutesManageLabel: document.getElementById("tripRoutesManageLabel"),
+    tripRoutesManageList: document.getElementById("tripRoutesManageList"),
+    saveTripBtn: document.getElementById("saveTripBtn"),
+    deleteTripBtn: document.getElementById("deleteTripBtn"),
+    // Add Route Modal
+    addRouteModal: document.getElementById("addRouteModal"),
+    addRouteModalTitle: document.getElementById("addRouteModalTitle"),
+    closeAddRouteBtn: document.getElementById("closeAddRouteBtn"),
+    routeNameInput: document.getElementById("routeNameInput"),
+    routeUrlInput: document.getElementById("routeUrlInput"),
+    addRouteStatus: document.getElementById("addRouteStatus"),
+    shortLinkHelper: document.getElementById("shortLinkHelper"),
+    openShortLinkBtn: document.getElementById("openShortLinkBtn"),
+    analyzeAndAddRouteBtn: document.getElementById("analyzeAndAddRouteBtn"),
+    // Settings Modal
     settingsModal: document.getElementById("settingsModal"),
-    openSettingsBtn: document.getElementById("openSettingsBtn"),
     closeSettingsBtn: document.getElementById("closeSettingsBtn"),
-    originVariantSelect: document.getElementById("originVariantSelect"),
     autoCheckToggle: document.getElementById("autoCheckToggle"),
     autoMonitorToggle: document.getElementById("autoMonitorToggle"),
     autoSpeakToggle: document.getElementById("autoSpeakToggle"),
     testAlertPopupBtn: document.getElementById("testAlertPopupBtn"),
+    resetDefaultTripBtn: document.getElementById("resetDefaultTripBtn"),
     saveSettingsBtn: document.getElementById("saveSettingsBtn"),
+    // CCTV & Escalation Modals
     cctvModal: document.getElementById("cctvModal"),
     cctvModalTitle: document.getElementById("cctvModalTitle"),
     cctvModalImg: document.getElementById("cctvModalImg"),
@@ -269,7 +232,12 @@
     escalationList: document.getElementById("escalationList"),
     escalationNavBtn: document.getElementById("escalationNavBtn"),
     closeEscalationBtn: document.getElementById("closeEscalationBtn"),
+    toastBanner: document.getElementById("toastBanner"),
   };
+
+  function getActiveTrip() {
+    return trips.find((t) => t.id === activeTripId) || trips[0];
+  }
 
   function getHktNow() {
     const now = new Date();
@@ -280,72 +248,35 @@
     return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
   }
 
-  function formatHms(d) {
-    return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
+  function escapeHtml(str) {
+    return String(str || "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
   }
 
-  function calcTaiLamToll(hktDate) {
-    if (hktDate.getDay() === 0) return { toll: 18, label: "周日" };
-    const mins = hktDate.getHours() * 60 + hktDate.getMinutes();
-    const m = (h, mm) => h * 60 + mm;
-    if (mins <= m(7, 14) || mins >= m(19, 26)) return { toll: 18, label: "非繁忙" };
-    if (mins >= m(7, 41) && mins <= m(9, 44)) return { toll: 45, label: "繁忙" };
-    if (mins >= m(9, 59) && mins <= m(17, 14)) return { toll: 30, label: "一般" };
-    if (mins >= m(17, 29) && mins <= m(18, 59)) return { toll: 45, label: "繁忙" };
-    if (mins >= m(7, 15) && mins <= m(7, 40)) {
-      return { toll: Math.min(45, 18 + (Math.floor((mins - m(7, 15)) / 2) + 1) * 2), label: "過渡" };
-    }
-    if (mins >= m(9, 45) && mins <= m(9, 58)) {
-      return { toll: Math.max(30, 45 - (Math.floor((mins - m(9, 45)) / 2) + 1) * 2), label: "過渡" };
-    }
-    if (mins >= m(17, 15) && mins <= m(17, 28)) {
-      return { toll: Math.min(45, 30 + (Math.floor((mins - m(17, 15)) / 2) + 1) * 2), label: "過渡" };
-    }
-    if (mins >= m(19, 0) && mins <= m(19, 25)) {
-      return { toll: Math.max(18, 45 - (Math.floor((mins - m(19, 0)) / 2) + 1) * 2), label: "過渡" };
-    }
-    return { toll: 30, label: "一般" };
-  }
-
-  function calcRouteToll(routeId, hktDate) {
-    if (routeId === "tolo" || routeId === "tmr_taiporoad") return { total_hkd: 0, label: "免隧道費 $0", detail: "$0" };
-    const tl = calcTaiLamToll(hktDate);
-    if (routeId === "tailam_shingmun") {
-      const total = tl.toll + 8;
-      return { total_hkd: total, label: `隧道 $${total}（欖$${tl.toll}+城$8）`, detail: `$${total}` };
-    }
-    return { total_hkd: tl.toll, label: `隧道 $${tl.toll}（大欖${tl.label}）`, detail: `$${tl.toll}` };
+  function showToast(msg) {
+    els.toastBanner.textContent = msg;
+    els.toastBanner.classList.add("show");
+    if (toastTimerId) clearTimeout(toastTimerId);
+    toastTimerId = setTimeout(() => els.toastBanner.classList.remove("show"), 2600);
   }
 
   function isAndroid() {
     return /Android/i.test(navigator.userAgent || "");
   }
 
-  function buildNavLinks(origin, dest, singleWaypoint, directGmapsUrl) {
-    let gWebUrl;
-    if (directGmapsUrl) {
-      gWebUrl = directGmapsUrl;
-    } else {
-      const gObj = {
-        api: "1",
-        origin: origin.gmaps_query || `${origin.lat},${origin.lng}`,
-        destination: dest.gmaps_query || `${dest.lat},${dest.lng}`,
-        travelmode: "driving",
-      };
-      if (singleWaypoint) gObj.waypoints = singleWaypoint;
-      gWebUrl = `https://www.google.com/maps/dir/?${new URLSearchParams(gObj).toString()}`;
-    }
-
-    const wParams = new URLSearchParams({ ll: `${dest.lat},${dest.lng}`, navigate: "yes" });
-    const wWebUrl = `https://waze.com/ul?${wParams.toString()}`;
-
+  function buildGmapsNavLink(gmapsUrl) {
+    const clean = String(gmapsUrl || "https://www.google.com/maps");
     if (isAndroid()) {
-      const gStripped = gWebUrl.replace(/^https?:\/\//i, "");
-      const gIntent = `intent://${gStripped}#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`;
-      const wIntent = `intent://waze.com/ul?${wParams.toString()}#Intent;scheme=https;action=android.intent.action.VIEW;package=com.waze;S.browser_fallback_url=${encodeURIComponent(wWebUrl)};end`;
-      return { google_maps: gIntent, waze: wIntent, use_blank: false };
+      const stripped = clean.replace(/^https?:\/\//i, "");
+      return {
+        google_maps: `intent://${stripped}#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`,
+        use_blank: false,
+      };
     }
-    return { google_maps: gWebUrl, waze: wWebUrl, use_blank: true };
+    return { google_maps: clean, use_blank: true };
   }
 
   function placeholderSvgDataUri(camKey, subtitle, color = "#38bdf8") {
@@ -358,53 +289,33 @@
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }
 
-  function buildRouteCameras(routeId, bust, demoMeta, cameraSpeeds) {
-    const spMap = cameraSpeeds || {};
-    return (ROUTE_CAMERAS[routeId] || []).map((c) => {
-      const kmh = spMap[c.key] != null ? spMap[c.key] : null;
-      if (demoMeta) {
-        return { ...c, kmh, img_url: placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]), alt_url: "" };
-      }
-      return {
-        ...c,
-        kmh,
-        img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
-        alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
-      };
-    });
+  function speedColorClass(kmh) {
+    if (kmh == null) return "na";
+    if (kmh <= 25) return "bad";
+    if (kmh <= 48) return "warn";
+    return "ok";
   }
 
-  function buildSlowCameras(slowList, bust, demoMeta) {
-    return (Array.isArray(slowList) ? slowList : []).map((c) => {
-      if (demoMeta) {
-        const col = c.cls === "bad" ? "#ef4444" : "#f59e0b";
-        return { ...c, img_url: placeholderSvgDataUri(c.key, `${c.kmh} km/h`, col), alt_url: "" };
-      }
-      return {
-        ...c,
-        img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
-        alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
-      };
-    });
+  function resolveIncidentUrl(inc) {
+    if (inc.url) return inc.url;
+    const src = String(inc.source || "");
+    if (src.includes("Telegram") || src.includes("TG")) return "https://t.me/s/HK_Traffic_News";
+    if (src.includes("運輸署")) return "https://www.td.gov.hk/tc/special_news/spnews.htm";
+    if (src.includes("881") || src.includes("商台")) return "https://www.881903.com/news/traffic";
+    return "https://www.td.gov.hk/tc/special_news/spnews.htm";
   }
 
-  function escapeHtml(str) {
-    return String(str || "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;");
-  }
-
-  function updateEndpointLabels() {
-    const orig = (ORIGINS[prefs.originVariant] || ORIGINS.taishuha).name;
-    if (prefs.direction === "yl_to_tw") {
-      els.originLabel.textContent = orig;
-      els.destLabel.textContent = DEST.name;
-    } else {
-      els.originLabel.textContent = DEST.name;
-      els.destLabel.textContent = orig;
-    }
+  function buildVerifyLinksForRoute(r) {
+    const q = r.verify_q || (r.incident_kws || []).slice(0, 2).join(" OR ") || r.short_name || "香港 交通";
+    const enc = encodeURIComponent(q);
+    const encCrash = encodeURIComponent(`${(r.incident_kws && r.incident_kws[0]) || r.short_name || "香港"} 撞車`);
+    return [
+      { tag: "Threads", label: `${r.short_name}最新實況貼文`, url: `https://www.threads.net/search?q=${enc}&serp_type=recent` },
+      { tag: "Facebook", label: `搜尋「${r.short_name} 撞車」報料`, url: `https://m.facebook.com/search/posts/?q=${encCrash}` },
+      { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
+      { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
+      { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
+    ];
   }
 
   function speakCantonese(text) {
@@ -444,7 +355,7 @@
   }
 
   function showEscalationPopup(escalations, recommendedRoute) {
-    // Foreground-only: never alert, chime, vibrate, or speak when the App is not actively open
+    // Strictly foreground-only: never alert when App is closed or hidden
     if (document.hidden || !escalations || escalations.length === 0) return;
     const hasRed = escalations.some((e) => e.toLevel === 2);
     els.escalationSheet.className = `alert-modal-sheet ${hasRed ? "" : "warn"}`;
@@ -474,26 +385,21 @@
     }
 
     els.escalationModal.classList.add("open");
-
-    // Vibrate on Android + audio chime + voice announcement
     try {
       if (navigator.vibrate) navigator.vibrate(hasRed ? [300, 120, 300, 120, 450] : [220, 100, 220]);
     } catch {}
     playAlertChime(hasRed);
-    const spoken = `注意！${escalations.map((e) => `${e.routeShort}由${e.fromShort}轉為${e.toShort}`).join("，")}。${
-      recommendedRoute ? `建議改行${recommendedRoute.short_name}。` : ""
-    }`;
-    speakCantonese(spoken);
+    if (prefs.autoSpeak) {
+      const spoken = `注意！${escalations.map((e) => `${e.routeShort}由${e.fromShort}轉為${e.toShort}`).join("，")}。${
+        recommendedRoute ? `建議改行${recommendedRoute.short_name}。` : ""
+      }`;
+      speakCantonese(spoken);
+    }
   }
 
-  function parseDurationSeconds(s) {
-    const m = String(s || "").match(/^(\d+(?:\.\d+)?)s$/);
-    return m ? Math.round(parseFloat(m[1])) : null;
-  }
-
-  async function fetchZeroKeyLiveFeed() {
+  async function fetchLiveFeed() {
     if (!window.location.protocol.startsWith("http")) {
-      return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, updated_at_display: "", speeds_ok: false };
+      return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
     }
     try {
       const resp = await fetch(`./live-feed.json?t=${Date.now()}`, { cache: "no-store" });
@@ -504,397 +410,287 @@
         incidents: Array.isArray(json.incidents) ? json.incidents : [],
         route_speeds: json.route_speeds && typeof json.route_speeds === "object" ? json.route_speeds : {},
         camera_speeds: json.camera_speeds && typeof json.camera_speeds === "object" ? json.camera_speeds : {},
-        speeds_ok: !!json.speeds_ok,
+        all_speeds: json.all_speeds && typeof json.all_speeds === "object" ? json.all_speeds : {},
         updated_at_display: json.updated_at_display || "",
       };
     } catch {
-      return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, updated_at_display: "", speeds_ok: false };
+      return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
     }
   }
 
-  function buildFreeLiveRoutes(origin, dest, hktDate, routeSpeeds) {
-    return ROUTE_TEMPLATES.map((tpl) => {
-      const wp = tpl.nav_waypoint ? tpl.nav_waypoint[prefs.direction] : "";
-      const directUrl = tpl.gmaps_direct_url ? tpl.gmaps_direct_url[prefs.direction] : "";
-      const sp = routeSpeeds && routeSpeeds[tpl.id] ? routeSpeeds[tpl.id][prefs.direction] : null;
-      const liveMin = sp && sp.live_min ? sp.live_min : tpl.baseline_minutes;
-      const extraMin = sp && sp.extra_min != null ? sp.extra_min : 0;
-      return {
-        id: tpl.id,
-        name: tpl.name,
-        short_name: tpl.short_name,
-        duration_min: liveMin,
-        static_duration_min: tpl.baseline_minutes,
-        extra_min: extraMin,
-        speed_info: sp || null,
-        toll: calcRouteToll(tpl.id, hktDate),
-        data_mode: sp ? "td_speed_detectors" : "baseline_estimate",
-        nav_links: buildNavLinks(origin, dest, wp, directUrl),
-      };
-    });
+  async function ensureHkCatalog() {
+    if (hkCatalogCache) return hkCatalogCache;
+    const resp = await fetch(`./hk-catalog.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!resp.ok) throw new Error("未能載入全港運輸署探測器資料庫，請確認網絡連線。");
+    hkCatalogCache = await resp.json();
+    return hkCatalogCache;
   }
 
-  function extractInteractionText(data) {
-    if (typeof data?.output_text === "string" && data.output_text) return data.output_text;
-    const steps = Array.isArray(data?.steps) ? data.steps : [];
-    let out = "";
-    for (let i = steps.length - 1; i >= 0; i--) {
-      if (steps[i]?.type === "model_output") {
-        out = (steps[i].content || []).filter((c) => c?.type === "text").map((c) => c.text || "").join("") + out;
-      } else if (out) break;
-    }
-    return out;
-  }
+  function renderTripTabs() {
+    const trip = getActiveTrip();
+    els.originLabel.textContent = trip.originName;
+    els.destLabel.textContent = trip.destName;
+    els.openAddRouteBtn.textContent = `➕ 路線 (${(trip.routes || []).length}/${MAX_ROUTES_PER_TRIP})`;
 
-  function extractJsonBlock(text) {
-    if (!text) return null;
-    const fence = text.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
-    const raw = fence ? fence[1] : (text.match(/(\{[\s\S]*\})/) || [])[1];
-    try {
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  }
+    const tabsHtml = trips
+      .map((t) => {
+        const active = t.id === activeTripId ? "active" : "";
+        return `<button class="trip-tab ${active}" data-trip-id="${escapeHtml(t.id)}" type="button">${escapeHtml(t.originName)} ➔ ${escapeHtml(t.destName)}</button>`;
+      })
+      .join("");
+    const addBtnHtml =
+      trips.length < MAX_TRIPS
+        ? `<button class="trip-tab add-trip-tab" id="addTripTabBtn" type="button">＋ 新增行程 (${trips.length}/${MAX_TRIPS})</button>`
+        : "";
+    els.tripTabsStrip.innerHTML = tabsHtml + addBtnHtml;
 
-  async function callGeminiLiveClient(routes, existingIncidents, hktDate, origin, dest) {
-    const key = (prefs.geminiKey || "").trim();
-    if (!key) return { decision: null, incidents: [] };
-    const nowStr = `${hktDate.getFullYear()}-${String(hktDate.getMonth() + 1).padStart(2, "0")}-${String(hktDate.getDate()).padStart(2, "0")} ${formatHms(hktDate)} HKT`;
-    try {
-      const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
-          model: "gemini-helium",
-          system_instruction:
-            `你係香港司機路況助手，針對「${origin.name} ➔ ${dest.name}」只輸出極簡純 JSON：` +
-            `{"status":"green|yellow|red","status_label":"暢順照行|輕微擠塞|建議改道","headline":"20字內結論","recommended_route_id":"tolo|tailam_shingmun|tailam_taiporoad","accident_started_at":null,"accident_summary":"一句簡明摘要","tts_script":"40字內廣東話播報","incidents":[]}`,
-          tools: [{ type: "google_search" }],
-          store: false,
-          input: `香港時間 ${nowStr}。事故：${JSON.stringify(existingIncidents.slice(0, 5))}。路線：${JSON.stringify(routes.map((r) => ({ id: r.id, min: r.duration_min, extra: r.extra_min, toll: r.toll.detail })))}`,
-        }),
+    els.tripTabsStrip.querySelectorAll(".trip-tab[data-trip-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.tripId === activeTripId) return;
+        activeTripId = btn.dataset.tripId;
+        currentDemo = "";
+        syncDemoButtons();
+        saveTrips();
+        renderTripTabs();
+        runCheck();
       });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const parsed = extractJsonBlock(extractInteractionText(await resp.json()));
-      if (!parsed) return { decision: null, incidents: [] };
-      return { decision: parsed, incidents: Array.isArray(parsed.incidents) ? parsed.incidents : [] };
-    } catch {
-      return { decision: null, incidents: [] };
+    });
+    const addBtn = document.getElementById("addTripTabBtn");
+    if (addBtn) {
+      addBtn.addEventListener("click", () => openTripModal(null));
     }
   }
 
-  function evaluateRouteHealth(r, incidents) {
+  function matchRouteIncidents(r, incidentsAll) {
+    return (incidentsAll || [])
+      .filter((i) => {
+        if (i.is_cleared || i.severity === "low") return false;
+        if (!r.is_custom && Array.isArray(i.corridors) && i.corridors.includes(r.id)) return true;
+        if (r.is_custom && Array.isArray(r.incident_kws) && r.incident_kws.length > 0) {
+          const txt = String(i.text || "");
+          return r.incident_kws.some((kw) => kw && txt.includes(kw));
+        }
+        return false;
+      })
+      .sort((a, b) => {
+        const rank = (x) => (x.severity === "high" ? 0 : x.is_accident ? 1 : 2);
+        const diff = rank(a) - rank(b);
+        if (diff !== 0) return diff;
+        return (a.elapsed_minutes ?? 9999) - (b.elapsed_minutes ?? 9999);
+      });
+  }
+
+  function getRouteStatusBadge(r, incidentsAll) {
     const extra = r.extra_min || 0;
-    const routeIncs = (incidents || []).filter(
-      (i) => !i.is_cleared && i.severity !== "low" && Array.isArray(i.corridors) && i.corridors.includes(r.id)
-    );
+    const routeIncs = matchRouteIncidents(r, incidentsAll);
     const hasSevere = routeIncs.some((i) => i.is_accident || i.severity === "high");
     const hasMinor = routeIncs.length > 0;
     const sp = r.speed_info;
-    const level =
-      hasSevere || extra >= 15 || (sp && sp.min_kmh <= 20)
-        ? 2
-        : hasMinor || extra >= 6 || (sp && sp.min_kmh <= 35)
-        ? 1
-        : 0;
-    // Ranking score: real travel time + penalty for active crash/jam so smooth fastest route always rises to top
-    const rankScore = r.duration_min + (level === 2 ? 25 : level === 1 ? 4 : 0);
-    return { level, routeIncs, hasSevere, rankScore };
-  }
 
-  function ruleEngine(routes, incidents) {
-    const evaluated = (routes || []).map((r) => ({ route: r, health: evaluateRouteHealth(r, incidents) }));
-    evaluated.sort((a, b) => {
-      if (a.health.rankScore !== b.health.rankScore) return a.health.rankScore - b.health.rankScore;
-      if (a.route.duration_min !== b.route.duration_min) return a.route.duration_min - b.route.duration_min;
-      return (a.route.toll?.total_hkd || 0) - (b.route.toll?.total_hkd || 0);
-    });
-
-    const best = evaluated[0];
-    const second = evaluated[1];
-    const bestR = best.route;
-    const bestLevel = best.health.level;
-    const crashedRoutes = evaluated.filter((e) => e.health.level === 2);
-    const slowedRoutes = evaluated.filter((e) => e.health.level === 1);
-    const diffMin = second ? Math.max(0, second.route.duration_min - bestR.duration_min) : 0;
-    const tollText = bestR.toll?.total_hkd === 0 ? "免隧道費 $0" : bestR.toll?.label || "";
-
-    let status = "green";
-    let status_label = "最快推薦";
-    let headline = `建議行${bestR.short_name}（約 ${bestR.duration_min} 分鐘）`;
-    let summary = "";
-
-    if (bestLevel === 0 && crashedRoutes.length === 0) {
-      status = "green";
-      status_label = "最快推薦";
-      const fasterNote = diffMin > 0 && second ? `，比次選${second.route.short_name}快 ${diffMin} 分鐘` : "";
-      summary = `現時最快捷、沿途無撞車報告（${tollText}${fasterNote}），下方即睇此路線實時車速及 CCTV。`;
-    } else if (bestLevel === 0 && crashedRoutes.length > 0) {
-      status = "red";
-      status_label = "避開事故・最優路線";
-      const badNames = crashedRoutes.map((e) => e.route.short_name).join("／");
-      const firstBad = crashedRoutes[0].route;
-      const savedVsBad = Math.max(0, firstBad.duration_min - bestR.duration_min);
-      headline = `建議行${bestR.short_name}（約 ${bestR.duration_min} 分鐘）`;
-      summary =
-        savedVsBad > 0
-          ? `此路線暢順無撞車（${tollText}），避開受阻嘅${badNames}，快約 ${savedVsBad} 分鐘。`
-          : `此路線暢順無撞車（${tollText}），已避開有事故嘅${badNames}。`;
-    } else if (bestLevel === 1) {
-      status = "yellow";
-      status_label = "相對最快・留意慢車";
-      summary = `此路線約 ${bestR.duration_min} 分鐘為現時最快（${tollText}），但局部有慢車，請留意下方車速及 CCTV。`;
-    } else {
-      status = "red";
-      status_label = "全線受阻・相對較快";
-      summary = `多條路線受阻，相對以${bestR.short_name}較快（約 ${bestR.duration_min} 分鐘，${tollText}），出發前請先睇下方實時 CCTV。`;
+    if (hasSevere || extra >= 15 || (sp && sp.min_kmh <= 20)) {
+      return {
+        cls: "bad",
+        level: 2,
+        text: extra > 0 ? `🔴 塞車 +${extra}分` : "🔴 撞車封線",
+        incidents: routeIncs,
+        extra_min: extra,
+        speed_info: sp,
+      };
     }
-
-    const firstAlert =
-      crashedRoutes[0]?.health.routeIncs[0] ||
-      best.health.routeIncs[0] ||
-      slowedRoutes[0]?.health.routeIncs[0] ||
-      null;
-    const accident_started_at = firstAlert?.time_display
-      ? firstAlert.elapsed_minutes != null
-        ? `${firstAlert.time_display}（約 ${firstAlert.elapsed_minutes} 分鐘前）`
-        : firstAlert.time_display
-      : null;
-
-    const tts_script = `${headline}。${summary}`;
-
+    if (hasMinor || extra >= 6 || (sp && sp.min_kmh <= 35)) {
+      return {
+        cls: "warn",
+        level: 1,
+        text: extra > 0 ? `🟡 慢車 +${extra}分` : "🟡 輕微慢車",
+        incidents: routeIncs,
+        extra_min: extra,
+        speed_info: sp,
+      };
+    }
     return {
-      status,
-      status_label,
-      headline,
-      recommended_route_id: bestR.id,
-      sorted_route_ids: evaluated.map((e) => e.route.id),
-      accident_started_at,
-      accident_summary: summary,
-      tts_script,
+      cls: "ok",
+      level: 0,
+      text: "🟢 暢順",
+      incidents: [],
+      extra_min: 0,
+      speed_info: sp,
     };
   }
 
-  function buildDemoData(mode, hktDate, origin, dest) {
+  function buildDemoData(mode, hktDate) {
     const times = {
       crash: { tolo: [55, 29], tailam_shingmun: [34, 32], tailam_taiporoad: [37, 34], tmr_taiporoad: [44, 42] },
       busy: { tolo: [39, 29], tailam_shingmun: [35, 32], tailam_taiporoad: [38, 34], tmr_taiporoad: [45, 42] },
       clear: { tolo: [28, 29], tailam_shingmun: [32, 32], tailam_taiporoad: [34, 34], tmr_taiporoad: [42, 42] },
     }[mode];
-
     const demoMeta = {
       crash: ["模擬：吐露港車龍停滯", "#ef4444"],
       busy: ["模擬：慢線壞車較慢", "#f59e0b"],
       clear: ["模擬：路面暢順正常", "#22c55e"],
     }[mode];
-
     const demoSpeeds = {
       crash: {
         tolo: {
           avg_kmh: 54, min_kmh: 16, bottleneck_road: "吐露港公路近香港科學園",
-          highest_kmh: 92, highest_road: "粉嶺公路近粉嶺站",
-          lowest_kmh: 16, lowest_road: "吐露港公路近香港科學園",
+          highest_kmh: 92, highest_road: "粉嶺公路近粉嶺站", lowest_kmh: 16, lowest_road: "吐露港公路近香港科學園",
           slow_cameras: [
             { key: "TDS90001", label: "吐露港公路近凱悅酒店", kmh: 16, cls: "bad" },
             { key: "TDS90002", label: "吐露港公路近賽馬會馬房", kmh: 34, cls: "warn" },
           ],
           segments: [
-            { label: "新田公路", kmh: 84 },
-            { label: "粉嶺公路", kmh: 82 },
-            { label: "吐露港公路", kmh: 16 },
-            { label: "沙田大埔道", kmh: 68 },
+            { label: "新田公路", kmh: 84 }, { label: "粉嶺公路", kmh: 82 },
+            { label: "吐露港公路", kmh: 16 }, { label: "沙田大埔道", kmh: 68 },
           ],
         },
         tailam_shingmun: {
           avg_kmh: 78, min_kmh: 66, bottleneck_road: "城門隧道公路",
-          highest_kmh: 94, highest_road: "青朗公路近錦上路站",
-          lowest_kmh: 66, lowest_road: "象鼻山路近愉景新城",
+          highest_kmh: 94, highest_road: "青朗公路近錦上路站", lowest_kmh: 66, lowest_road: "象鼻山路近愉景新城",
+          slow_cameras: [],
           segments: [
-            { label: "青朗／大欖", kmh: 86 },
-            { label: "汀九／屯公", kmh: 74 },
-            { label: "象鼻山路", kmh: 78 },
-            { label: "城隧／大圍", kmh: 75 },
+            { label: "青朗／大欖", kmh: 86 }, { label: "汀九／屯公", kmh: 74 },
+            { label: "象鼻山路", kmh: 78 }, { label: "城隧／大圍", kmh: 75 },
           ],
         },
         tailam_taiporoad: {
           avg_kmh: 74, min_kmh: 62, bottleneck_road: "呈祥道",
-          highest_kmh: 94, highest_road: "青朗公路近錦上路站",
-          lowest_kmh: 62, lowest_road: "呈祥道近清麗苑",
+          highest_kmh: 94, highest_road: "青朗公路近錦上路站", lowest_kmh: 62, lowest_road: "呈祥道近清麗苑",
+          slow_cameras: [],
           segments: [
-            { label: "青朗／大欖", kmh: 86 },
-            { label: "汀九／屯公", kmh: 74 },
-            { label: "荃灣路", kmh: 75 },
-            { label: "呈祥道", kmh: 62 },
+            { label: "青朗／大欖", kmh: 86 }, { label: "汀九／屯公", kmh: 74 },
+            { label: "荃灣路", kmh: 75 }, { label: "呈祥道", kmh: 62 },
           ],
         },
         tmr_taiporoad: {
           avg_kmh: 74, min_kmh: 58, bottleneck_road: "屯門公路近深井",
-          highest_kmh: 89, highest_road: "屯門公路近大欖",
-          lowest_kmh: 58, lowest_road: "屯門公路近深井",
+          highest_kmh: 89, highest_road: "屯門公路近大欖", lowest_kmh: 58, lowest_road: "屯門公路近深井",
+          slow_cameras: [],
           segments: [
-            { label: "元朗公路", kmh: 79 },
-            { label: "屯門公路", kmh: 76 },
-            { label: "荃灣路", kmh: 75 },
-            { label: "呈祥道", kmh: 62 },
+            { label: "元朗公路", kmh: 79 }, { label: "屯門公路", kmh: 76 },
+            { label: "荃灣路", kmh: 75 }, { label: "呈祥道", kmh: 62 },
           ],
         },
       },
       busy: {
         tolo: {
           avg_kmh: 63, min_kmh: 32, bottleneck_road: "吐露港公路近馬料水",
-          highest_kmh: 89, highest_road: "粉嶺公路近古洞",
-          lowest_kmh: 32, lowest_road: "吐露港公路近馬料水",
+          highest_kmh: 89, highest_road: "粉嶺公路近古洞", lowest_kmh: 32, lowest_road: "吐露港公路近馬料水",
           slow_cameras: [
             { key: "TDS90001", label: "吐露港公路近凱悅酒店", kmh: 32, cls: "warn" },
             { key: "AID90009", label: "大埔公路沙田段近瀝源邨", kmh: 44, cls: "warn" },
           ],
           segments: [
-            { label: "新田公路", kmh: 82 },
-            { label: "粉嶺公路", kmh: 80 },
-            { label: "吐露港公路", kmh: 34 },
-            { label: "沙田大埔道", kmh: 66 },
+            { label: "新田公路", kmh: 82 }, { label: "粉嶺公路", kmh: 80 },
+            { label: "吐露港公路", kmh: 34 }, { label: "沙田大埔道", kmh: 66 },
           ],
         },
         tailam_shingmun: {
           avg_kmh: 77, min_kmh: 66, bottleneck_road: "城門隧道公路",
-          highest_kmh: 92, highest_road: "青朗公路近凹頭",
-          lowest_kmh: 66, lowest_road: "屯門公路近汀九",
+          highest_kmh: 92, highest_road: "青朗公路近凹頭", lowest_kmh: 66, lowest_road: "屯門公路近汀九",
+          slow_cameras: [],
           segments: [
-            { label: "青朗／大欖", kmh: 84 },
-            { label: "汀九／屯公", kmh: 73 },
-            { label: "象鼻山路", kmh: 77 },
-            { label: "城隧／大圍", kmh: 74 },
+            { label: "青朗／大欖", kmh: 84 }, { label: "汀九／屯公", kmh: 73 },
+            { label: "象鼻山路", kmh: 77 }, { label: "城隧／大圍", kmh: 74 },
           ],
         },
         tailam_taiporoad: {
           avg_kmh: 73, min_kmh: 61, bottleneck_road: "呈祥道",
-          highest_kmh: 92, highest_road: "青朗公路近凹頭",
-          lowest_kmh: 61, lowest_road: "呈祥道近中華電力",
+          highest_kmh: 92, highest_road: "青朗公路近凹頭", lowest_kmh: 61, lowest_road: "呈祥道近中華電力",
+          slow_cameras: [],
           segments: [
-            { label: "青朗／大欖", kmh: 84 },
-            { label: "汀九／屯公", kmh: 73 },
-            { label: "荃灣路", kmh: 74 },
-            { label: "呈祥道", kmh: 61 },
+            { label: "青朗／大欖", kmh: 84 }, { label: "汀九／屯公", kmh: 73 },
+            { label: "荃灣路", kmh: 74 }, { label: "呈祥道", kmh: 61 },
           ],
         },
         tmr_taiporoad: {
           avg_kmh: 73, min_kmh: 58, bottleneck_road: "屯門公路近深井",
-          highest_kmh: 88, highest_road: "元朗公路近唐人新村",
-          lowest_kmh: 58, lowest_road: "屯門公路近深井",
+          highest_kmh: 88, highest_road: "元朗公路近唐人新村", lowest_kmh: 58, lowest_road: "屯門公路近深井",
+          slow_cameras: [],
           segments: [
-            { label: "元朗公路", kmh: 78 },
-            { label: "屯門公路", kmh: 75 },
-            { label: "荃灣路", kmh: 74 },
-            { label: "呈祥道", kmh: 61 },
+            { label: "元朗公路", kmh: 78 }, { label: "屯門公路", kmh: 75 },
+            { label: "荃灣路", kmh: 74 }, { label: "呈祥道", kmh: 61 },
           ],
         },
       },
       clear: {
         tolo: {
           avg_kmh: 84, min_kmh: 74, bottleneck_road: "大埔公路沙田段",
-          highest_kmh: 98, highest_road: "粉嶺公路近粉嶺遊樂場",
-          lowest_kmh: 68, lowest_road: "大埔公路沙田段近瀝源邨",
+          highest_kmh: 98, highest_road: "粉嶺公路近粉嶺遊樂場", lowest_kmh: 68, lowest_road: "大埔公路沙田段近瀝源邨",
+          slow_cameras: [],
           segments: [
-            { label: "新田公路", kmh: 84 },
-            { label: "粉嶺公路", kmh: 88 },
-            { label: "吐露港公路", kmh: 86 },
-            { label: "沙田大埔道", kmh: 77 },
+            { label: "新田公路", kmh: 84 }, { label: "粉嶺公路", kmh: 88 },
+            { label: "吐露港公路", kmh: 86 }, { label: "沙田大埔道", kmh: 77 },
           ],
         },
         tailam_shingmun: {
           avg_kmh: 80, min_kmh: 70, bottleneck_road: "屯門公路近汀九",
-          highest_kmh: 98, highest_road: "青朗公路近凹頭濾水廠",
-          lowest_kmh: 66, lowest_road: "屯門公路近汀九",
+          highest_kmh: 98, highest_road: "青朗公路近凹頭濾水廠", lowest_kmh: 66, lowest_road: "屯門公路近汀九",
+          slow_cameras: [],
           segments: [
-            { label: "青朗／大欖", kmh: 90 },
-            { label: "汀九／屯公", kmh: 73 },
-            { label: "象鼻山路", kmh: 80 },
-            { label: "城隧／大圍", kmh: 79 },
+            { label: "青朗／大欖", kmh: 90 }, { label: "汀九／屯公", kmh: 73 },
+            { label: "象鼻山路", kmh: 80 }, { label: "城隧／大圍", kmh: 79 },
           ],
         },
         tailam_taiporoad: {
           avg_kmh: 78, min_kmh: 69, bottleneck_road: "呈祥道",
-          highest_kmh: 98, highest_road: "青朗公路近凹頭濾水廠",
-          lowest_kmh: 68, lowest_road: "呈祥道近清麗苑",
+          highest_kmh: 98, highest_road: "青朗公路近凹頭濾水廠", lowest_kmh: 68, lowest_road: "呈祥道近清麗苑",
+          slow_cameras: [],
           segments: [
-            { label: "青朗／大欖", kmh: 90 },
-            { label: "汀九／屯公", kmh: 73 },
-            { label: "荃灣路", kmh: 79 },
-            { label: "呈祥道", kmh: 72 },
+            { label: "青朗／大欖", kmh: 90 }, { label: "汀九／屯公", kmh: 73 },
+            { label: "荃灣路", kmh: 79 }, { label: "呈祥道", kmh: 72 },
           ],
         },
         tmr_taiporoad: {
           avg_kmh: 77, min_kmh: 62, bottleneck_road: "屯門公路近深井",
-          highest_kmh: 95, highest_road: "元朗公路近唐人新村路",
-          lowest_kmh: 62, lowest_road: "屯門公路近汀九",
+          highest_kmh: 95, highest_road: "元朗公路近唐人新村路", lowest_kmh: 62, lowest_road: "屯門公路近汀九",
+          slow_cameras: [],
           segments: [
-            { label: "元朗公路", kmh: 80 },
-            { label: "屯門公路", kmh: 78 },
-            { label: "荃灣路", kmh: 79 },
-            { label: "呈祥道", kmh: 72 },
+            { label: "元朗公路", kmh: 80 }, { label: "屯門公路", kmh: 78 },
+            { label: "荃灣路", kmh: 79 }, { label: "呈祥道", kmh: 72 },
           ],
         },
       },
     }[mode];
 
-    const routes = ROUTE_TEMPLATES.map((tpl) => {
+    const demoCamSpeeds = {
+      SW113F: 72, BC101F: 84, BC102F: 82, FH104F: 85, FH706F: 88, ST701F: mode === "crash" ? 16 : mode === "busy" ? 34 : 80,
+      AID90009: mode === "busy" ? 44 : 68, TDS90010: 75, ST112F: 70,
+      TDS30006: 88, TDS30002: 86, AID03201: 90, TR105F: 74, TR101F: 72, AID09104: 78, AID09109: 75, AID09110: 76, AID09112: 74,
+      TW120F: 79, AID05207: 75, AID07201: 70, K802F: 72,
+      SW112F: 78, SW109F: 74, SW108F: 75, TDS91041: 68, TR706F: 76, TR119F: 80, TR116F: 75, TR107F: 74,
+    };
+
+    const routes = Object.values(BUILTIN_ROUTES).map((tpl) => {
       const [live, base] = times[tpl.id];
-      const wp = tpl.nav_waypoint ? tpl.nav_waypoint[prefs.direction] : "";
-      const directUrl = tpl.gmaps_direct_url ? tpl.gmaps_direct_url[prefs.direction] : "";
+      const sp = demoSpeeds[tpl.id];
       return {
-        id: tpl.id,
-        name: tpl.name,
-        short_name: tpl.short_name,
+        ...tpl,
         duration_min: live,
         static_duration_min: base,
         extra_min: Math.max(0, live - base),
-        speed_info: demoSpeeds[tpl.id],
-        toll: calcRouteToll(tpl.id, hktDate),
-        data_mode: "demo_simulation",
-        nav_links: buildNavLinks(origin, dest, wp, directUrl),
-        slow_cameras: buildSlowCameras(demoSpeeds[tpl.id].slow_cameras, 0, demoMeta),
-        cameras: buildRouteCameras(tpl.id, 0, demoMeta, {
-          SW113F: 72, BC101F: 84, BC102F: 82, FH104F: 85, FH706F: 88, ST701F: mode === "crash" ? 16 : mode === "busy" ? 34 : 80,
-          AID90009: mode === "busy" ? 44 : 68, TDS90010: 75, ST112F: 70,
-          TDS30006: 88, TDS30002: 86, AID03201: 90, TR105F: 74, TR101F: 72, AID09104: 78, AID09109: 75, AID09110: 76, AID09112: 74,
-          TW120F: 79, AID05207: 75, AID07201: 70, K802F: 72,
-          SW112F: 78, SW109F: 74, SW108F: 75, TDS91041: 68, TR706F: 76, TR119F: 80, TR116F: 75, TR107F: 74,
-        }),
+        speed_info: sp,
+        toll: Engine.calcTunnelsToll(tpl.tunnels, hktDate),
+        nav_links: buildGmapsNavLink(tpl.gmaps_url),
+        slow_cameras: (sp.slow_cameras || []).map((c) => ({
+          ...c,
+          img_url: placeholderSvgDataUri(c.key, `${c.kmh} km/h`, c.cls === "bad" ? "#ef4444" : "#f59e0b"),
+          alt_url: "",
+        })),
+        cameras: tpl.cameras.map((c) => ({
+          ...c,
+          kmh: demoCamSpeeds[c.key] ?? null,
+          img_url: placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]),
+          alt_url: "",
+        })),
       };
     });
 
-    const bound = prefs.direction === "yl_to_tw" ? "往九龍方向" : "往大埔／上水方向";
     const t16 = new Date(hktDate.getTime() - 16 * 60000);
-    let incidents = [];
-    if (mode === "crash") {
-      incidents = [
-        {
-          source: "運輸署（模擬）",
-          time_display: formatHm(t16),
-          elapsed_minutes: 16,
-          severity: "high",
-          is_accident: true,
-          is_cleared: false,
-          corridors: ["tolo"],
-          text: `吐露港公路（${bound}）近香港科學園撞車封快中線，龍尾已過元洲仔。`,
-        },
-      ];
-    } else if (mode === "busy") {
-      const t9 = new Date(hktDate.getTime() - 9 * 60000);
-      incidents = [
-        {
-          source: "運輸署（模擬）",
-          time_display: formatHm(t9),
-          elapsed_minutes: 9,
-          severity: "medium",
-          is_accident: false,
-          is_cleared: false,
-          corridors: ["tolo"],
-          text: `吐露港公路（${bound}）近馬料水壞車，慢線受阻車流較慢。`,
-        },
-      ];
-    }
+    const incidents =
+      mode === "crash"
+        ? [{ source: "運輸署（模擬）", time_display: formatHm(t16), elapsed_minutes: 16, severity: "high", is_accident: true, is_cleared: false, corridors: ["tolo"], text: "吐露港公路（往九龍方向）近香港科學園撞車封快中線，龍尾已過元洲仔。" }]
+        : mode === "busy"
+        ? [{ source: "運輸署（模擬）", time_display: formatHm(t16), elapsed_minutes: 9, severity: "medium", is_accident: false, is_cleared: false, corridors: ["tolo"], text: "吐露港公路（往九龍方向）近馬料水壞車，慢線受阻車流較慢。" }]
+        : [];
 
     return {
       is_demo: true,
@@ -903,14 +699,59 @@
       sync_display: "",
       routes,
       incidents,
-      decision: ruleEngine(routes, incidents),
     };
   }
 
-  function renderResult(data) {
-    const d = data.decision;
-    latestTtsScript = d.tts_script || "";
+  function buildRoutesForTrip(trip, liveFeed, hktDate) {
+    const bust = Date.now();
+    const out = [];
+    for (const ref of trip.routes || []) {
+      if (!ref.is_custom && BUILTIN_ROUTES[ref.id]) {
+        const tpl = BUILTIN_ROUTES[ref.id];
+        const sp = liveFeed.route_speeds?.[tpl.id]?.yl_to_tw || null;
+        const liveMin = sp && sp.live_min ? sp.live_min : tpl.baseline_minutes;
+        const extraMin = sp && sp.extra_min != null ? sp.extra_min : 0;
+        const slowCams = (sp?.slow_cameras || []).map((c) => ({
+          ...c,
+          img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
+          alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
+        }));
+        const cams = tpl.cameras.map((c) => ({
+          ...c,
+          kmh: liveFeed.camera_speeds?.[c.key] ?? null,
+          img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
+          alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
+        }));
+        out.push({
+          ...tpl,
+          duration_min: liveMin,
+          static_duration_min: tpl.baseline_minutes,
+          extra_min: extraMin,
+          speed_info: sp,
+          toll: Engine.calcTunnelsToll(tpl.tunnels, hktDate),
+          nav_links: buildGmapsNavLink(tpl.gmaps_url),
+          slow_cameras: slowCams,
+          cameras: cams,
+        });
+      } else if (ref.is_custom) {
+        const ev = Engine.evaluateCustomRoute(ref, liveFeed.all_speeds, hktDate, bust);
+        out.push({
+          ...ref,
+          duration_min: ev.liveMin,
+          static_duration_min: ref.baseline_minutes || 30,
+          extra_min: ev.extraMin,
+          speed_info: ev.speedInfo,
+          toll: ev.toll,
+          nav_links: buildGmapsNavLink(ref.gmaps_url),
+          slow_cameras: ev.slowCameras,
+          cameras: ev.cameras,
+        });
+      }
+    }
+    return out;
+  }
 
+  function renderResult(data) {
     els.lastCheckedText.innerHTML = data.is_demo
       ? "模擬模式"
       : prefs.autoMonitor
@@ -924,63 +765,71 @@
       els.demoActiveBar.classList.remove("show");
     }
 
-    // Per-route traffic-light status (Red/Yellow/Green + Cantonese label, no "參考")
-    const incidentsAll = data.incidents || [];
-    function getRouteStatusBadge(r) {
-      const extra = r.extra_min || 0;
-      const routeIncs = incidentsAll
-        .filter(
-          (i) =>
-            !i.is_cleared &&
-            i.severity !== "low" &&
-            Array.isArray(i.corridors) &&
-            i.corridors.includes(r.id)
-        )
-        .sort((a, b) => {
-          const rank = (x) => (x.severity === "high" ? 0 : x.is_accident ? 1 : 2);
-          const diff = rank(a) - rank(b);
-          if (diff !== 0) return diff;
-          return (a.elapsed_minutes ?? 9999) - (b.elapsed_minutes ?? 9999);
-        });
-      const hasSevere = routeIncs.some((i) => i.is_accident || i.severity === "high");
-      const hasMinor = routeIncs.length > 0;
-      const sp = r.speed_info;
-      const kmhTag = sp && sp.avg_kmh ? ` ${sp.avg_kmh}km/h` : "";
+    const routes = data.routes || [];
+    if (routes.length === 0) {
+      els.routesList.innerHTML = `
+        <div class="empty-trip-card">
+          <p>呢個行程仲未有行車路線。<br/>撳下面貼上 Google Maps 分享連結（最多可加 ${MAX_ROUTES_PER_TRIP} 條），即刻自動配對全港實時車速同高清 CCTV！</p>
+          <button class="save-btn" id="emptyAddRouteBtn" style="margin-top:0;">➕ 加入第一條行車路線</button>
+        </div>`;
+      const btn = document.getElementById("emptyAddRouteBtn");
+      if (btn) btn.addEventListener("click", openAddRouteModal);
+      els.footerMeta.textContent = `${APP_VERSION} · 全港運輸署實時數據`;
+      return;
+    }
 
-      if (hasSevere || extra >= 15 || (sp && sp.min_kmh <= 20)) {
-        return {
-          cls: "bad",
-          text: extra > 0 ? `🔴 塞車 +${extra}分` : "🔴 撞車封線",
-          incidents: routeIncs,
-          extra_min: extra,
-          speed_info: sp,
-        };
+    const incidentsAll = data.incidents || [];
+    const evaluated = routes.map((r) => {
+      const badge = getRouteStatusBadge(r, incidentsAll);
+      const rankScore = r.duration_min + (badge.level === 2 ? 25 : badge.level === 1 ? 4 : 0);
+      return { route: r, badge, rankScore };
+    });
+
+    // Fastest-first dynamic sorting (smooth shortest route always at top!)
+    evaluated.sort((a, b) => {
+      if (a.rankScore !== b.rankScore) return a.rankScore - b.rankScore;
+      if (a.route.duration_min !== b.route.duration_min) return a.route.duration_min - b.route.duration_min;
+      return (a.route.toll?.total_hkd || 0) - (b.route.toll?.total_hkd || 0);
+    });
+
+    const bestRouteId = evaluated[0].route.id;
+
+    function buildSpeedGridHtml(r) {
+      const sp = r.speed_info;
+      if (!sp || !Array.isArray(sp.segments) || sp.segments.length === 0) {
+        return `<div class="speed-grid-tr"><div class="speed-cell ext"><div class="speed-ext-road" style="color:#64748b;">此路線暫無主要幹道探測器</div></div></div>`;
       }
-      if (hasMinor || extra >= 6 || (sp && sp.min_kmh <= 35)) {
-        return {
-          cls: "warn",
-          text: extra > 0 ? `🟡 慢車 +${extra}分` : "🟡 輕微慢車",
-          incidents: routeIncs,
-          extra_min: extra,
-          speed_info: sp,
-        };
-      }
-      return {
-        cls: "ok",
-        text: "🟢 暢順",
-        incidents: [],
-        extra_min: 0,
-        speed_info: sp,
-      };
+      const segCells = sp.segments
+        .slice(0, 4)
+        .map((s) => {
+          const cls = speedColorClass(s.kmh);
+          const val = s.kmh != null ? `${s.kmh}<span class="speed-unit">km/h</span>` : "--";
+          return `<div class="speed-cell"><div class="speed-seg-label">${escapeHtml(s.label)}</div><div class="speed-seg-val ${cls}">${val}</div></div>`;
+        })
+        .join("");
+
+      const validSegs = sp.segments.filter((s) => s.kmh != null);
+      const fallbackHi = validSegs.length ? validSegs.reduce((a, b) => (b.kmh > a.kmh ? b : a)) : null;
+      const fallbackLo = validSegs.length ? validSegs.reduce((a, b) => (b.kmh < a.kmh ? b : a)) : null;
+
+      const hiKmh = sp.highest_kmh != null ? sp.highest_kmh : fallbackHi ? fallbackHi.kmh : null;
+      const hiRoad = Engine.shortenSpotName(sp.highest_road || (fallbackHi ? fallbackHi.label : ""));
+      const loKmh = sp.lowest_kmh != null ? sp.lowest_kmh : sp.min_kmh != null ? sp.min_kmh : fallbackLo ? fallbackLo.kmh : null;
+      const loRoad = Engine.shortenSpotName(sp.lowest_road || sp.bottleneck_road || (fallbackLo ? fallbackLo.label : ""));
+
+      const hiCls = speedColorClass(hiKmh);
+      const loCls = speedColorClass(loKmh);
+      const hiVal = hiKmh != null ? `${hiKmh}<span class="speed-unit">km/h</span>` : "--";
+      const loVal = loKmh != null ? `${loKmh}<span class="speed-unit">km/h</span>` : "--";
+
+      const hiRow = `<div class="speed-cell ext hi" title="全程最高：${escapeHtml(sp.highest_road || hiRoad)}"><div class="speed-ext-left"><span class="speed-ext-tag">▲高</span><span class="speed-ext-road">${escapeHtml(hiRoad || "最高")}</span></div><div class="speed-seg-val ${hiCls}">${hiVal}</div></div>`;
+      const loRow = `<div class="speed-cell ext lo ${loCls === "bad" ? "bad" : ""}" title="全程最低：${escapeHtml(sp.lowest_road || loRoad)}"><div class="speed-ext-left"><span class="speed-ext-tag">▼低</span><span class="speed-ext-road">${escapeHtml(loRoad || "最低")}</span></div><div class="speed-seg-val ${loCls}">${loVal}</div></div>`;
+      return `<div class="speed-grid-tr">${segCells}${hiRow}${loRow}</div>`;
     }
 
     function buildEvidenceHtml(r, badge) {
-      // ONLY display evidence bullet links when Yellow (warn) or Red (bad)
       if (badge.cls === "ok") return "";
-
       const bulletItems = [];
-
-      // 1. Direct links for actual detected incidents on this route (highlight #1 primary trigger with ★)
       (badge.incidents || []).forEach((inc, idx) => {
         const freshness =
           inc.elapsed_minutes != null
@@ -1002,11 +851,10 @@
         }
       });
 
-      // If triggered by HK Transport Dept live speed detectors (no text incident yet), highlight that as ★ primary reason!
       if ((badge.incidents || []).length === 0 && badge.speed_info) {
         const sp = badge.speed_info;
         bulletItems.push(
-          `<li class="evidence-primary-item"><span class="primary-star">★ 最主要觸發：</span>運輸署實時探測器偵測 <strong>${escapeHtml(sp.bottleneck_road || r.short_name)}</strong> 車速跌至 <strong>${sp.min_kmh} km/h</strong>（沿線平均 ${sp.avg_kmh} km/h，預計多 +${badge.extra_min} 分鐘；可能啱啱塞車或車多）。</li>`
+          `<li class="evidence-primary-item"><span class="primary-star">★ 最主要觸發：</span>運輸署實時探測器偵測 <strong>${escapeHtml(sp.bottleneck_road || r.short_name)}</strong> 車速跌至 <strong>${sp.min_kmh} km/h</strong>（預計多 +${badge.extra_min} 分鐘）。</li>`
         );
       } else if ((badge.incidents || []).length === 0 && badge.extra_min >= 6) {
         bulletItems.push(
@@ -1014,112 +862,59 @@
         );
       }
 
-      // 2. Relevant instant-check links for this affected route
-      (ROUTE_VERIFY_LINKS[r.id] || []).forEach((lnk) => {
+      buildVerifyLinksForRoute(r).forEach((lnk) => {
         bulletItems.push(
           `<li><span class="evidence-tag">[${escapeHtml(lnk.tag)}]</span><a class="evidence-link" href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener">${escapeHtml(lnk.label)} ↗</a></li>`
         );
       });
 
       const title = badge.cls === "bad" ? "🚨 撞車／嚴重擠塞證據（★ 為最主要原因）：" : "⚠️ 慢車／受阻證據（★ 為最主要原因）：";
+      return `<div class="route-evidence-block ${badge.cls}"><div class="route-evidence-title">${title}</div><ul class="evidence-bullets">${bulletItems.join("")}</ul></div>`;
+    }
+
+    function renderCctvCardHtml(cam, isSlowRow) {
+      const kmh = cam.kmh;
+      const spCls = speedColorClass(kmh);
+      const spDot = spCls === "bad" ? "🔴" : spCls === "warn" ? "🟡" : spCls === "ok" ? "🟢" : "";
+      const speedText = kmh != null ? `${spDot} ${kmh} km/h` : "— 附近無測速";
+      const displayLabel = isSlowRow ? Engine.shortenSpotName(cam.label) : cam.label;
+      const modalTitle = kmh != null ? `${displayLabel}（${kmh} km/h）` : displayLabel;
+      const cardCls = isSlowRow
+        ? spCls === "bad"
+          ? "cctv-card alert-bad"
+          : "cctv-card alert-warn"
+        : "cctv-card";
       return `
-        <div class="route-evidence-block ${badge.cls}">
-          <div class="route-evidence-title">${title}</div>
-          <ul class="evidence-bullets">${bulletItems.join("")}</ul>
+        <div class="${cardCls}" data-img="${escapeHtml(cam.img_url)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-label="${escapeHtml(modalTitle)}">
+          <img src="${escapeHtml(cam.img_url)}" alt="${escapeHtml(displayLabel)}" referrerpolicy="no-referrer" loading="lazy"
+               data-key="${escapeHtml(cam.key)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-step="0" />
+          <div class="cctv-caption">
+            <div class="cctv-cap-road">${escapeHtml(displayLabel)}</div>
+            <div class="cctv-cap-speed ${spCls}">${speedText}</div>
+          </div>
         </div>`;
     }
 
-    function speedColorClass(kmh) {
-      if (kmh == null) return "na";
-      if (kmh <= 25) return "bad";
-      if (kmh <= 48) return "warn";
-      return "ok";
-    }
-
-    function shortenRoadSpot(name) {
-      if (!name) return "";
-      return String(name)
-        .replace(/\s*-\s*[東西南北]行.*$/, "")
-        .replace(/\(\d+\)\s*$/, "")
-        .replace(/^大埔公路沙田段/, "沙田")
-        .replace(/^大埔公路-沙田段/, "沙田")
-        .replace(/^城門隧道公路/, "城隧")
-        .replace(/^元朗公路/, "元公")
-        .replace(/^屯門公路/, "屯公")
-        .replace(/^青朗公路/, "青朗")
-        .replace(/^新田公路/, "新田")
-        .replace(/^粉嶺公路/, "粉嶺")
-        .replace(/^吐露港公路/, "吐露港")
-        .replace(/^象鼻山路/, "象鼻山")
-        .trim();
-    }
-
-    function buildSpeedGridHtml(r) {
-      const sp = r.speed_info;
-      if (!sp || !Array.isArray(sp.segments) || sp.segments.length === 0) return "";
-      const segs = prefs.direction === "tw_to_yl" ? [...sp.segments].reverse() : sp.segments;
-      const segCells = segs
-        .slice(0, 4)
-        .map((s) => {
-          const cls = speedColorClass(s.kmh);
-          const val = s.kmh != null ? `${s.kmh}<span class="speed-unit">km/h</span>` : "--";
-          return `<div class="speed-cell"><div class="speed-seg-label">${escapeHtml(s.label)}</div><div class="speed-seg-val ${cls}">${val}</div></div>`;
-        })
-        .join("");
-
-      const validSegs = segs.filter((s) => s.kmh != null);
-      const fallbackHi = validSegs.length ? validSegs.reduce((a, b) => (b.kmh > a.kmh ? b : a)) : null;
-      const fallbackLo = validSegs.length ? validSegs.reduce((a, b) => (b.kmh < a.kmh ? b : a)) : null;
-
-      const hiKmh = sp.highest_kmh != null ? sp.highest_kmh : fallbackHi ? fallbackHi.kmh : null;
-      const hiRoad = shortenRoadSpot(sp.highest_road || (fallbackHi ? fallbackHi.label : ""));
-      const loKmh = sp.lowest_kmh != null ? sp.lowest_kmh : sp.min_kmh != null ? sp.min_kmh : fallbackLo ? fallbackLo.kmh : null;
-      const loRoad = shortenRoadSpot(sp.lowest_road || sp.bottleneck_road || (fallbackLo ? fallbackLo.label : ""));
-
-      const hiCls = speedColorClass(hiKmh);
-      const loCls = speedColorClass(loKmh);
-      const hiVal = hiKmh != null ? `${hiKmh}<span class="speed-unit">km/h</span>` : "--";
-      const loVal = loKmh != null ? `${loKmh}<span class="speed-unit">km/h</span>` : "--";
-
-      const hiRow = `<div class="speed-cell ext hi" title="全程最高：${escapeHtml(sp.highest_road || hiRoad)}"><div class="speed-ext-left"><span class="speed-ext-tag">▲高</span><span class="speed-ext-road">${escapeHtml(hiRoad || "最高")}</span></div><div class="speed-seg-val ${hiCls}">${hiVal}</div></div>`;
-      const loRow = `<div class="speed-cell ext lo ${loCls === "bad" ? "bad" : ""}" title="全程最低：${escapeHtml(sp.lowest_road || loRoad)}"><div class="speed-ext-left"><span class="speed-ext-tag">▼低</span><span class="speed-ext-road">${escapeHtml(loRoad || "最低")}</span></div><div class="speed-seg-val ${loCls}">${loVal}</div></div>`;
-
-      return `<div class="speed-grid-tr">${segCells}${hiRow}${loRow}</div>`;
-    }
-
-    // Route cards: Top-left (title + toll + Google Maps), Top-right (ETA + traffic light + 2x2 3-segment & avg speeds)
-    const levelMap = { ok: 0, warn: 1, bad: 2 };
     const levelLabel = { 0: "🟢 暢順", 1: "🟡 慢車", 2: "🔴 塞車/撞車" };
     const levelShort = { 0: "綠燈暢順", 1: "黃燈慢車", 2: "紅燈撞車塞車" };
+    const prevLevels = lastLevelsByTrip[activeTripId] || {};
     const newLevels = {};
     const escalations = [];
 
-    // Sort route cards dynamically: shortest / recommended route ALWAYS appears first at the top!
-    const orderIds = Array.isArray(d.sorted_route_ids) ? d.sorted_route_ids : [];
-    const orderedRoutes = [...(data.routes || [])].sort((a, b) => {
-      const ia = orderIds.indexOf(a.id);
-      const ib = orderIds.indexOf(b.id);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      return a.duration_min - b.duration_min;
-    });
-
-    els.routesList.innerHTML = orderedRoutes
-      .map((r, idx) => {
-        const isRec = r.id === d.recommended_route_id;
-        const badge = getRouteStatusBadge(r);
-        const curLevel = levelMap[badge.cls] ?? 0;
+    els.routesList.innerHTML = evaluated
+      .map(({ route: r, badge }) => {
+        const isRec = r.id === bestRouteId;
+        const curLevel = badge.level;
         newLevels[r.id] = curLevel;
 
-        // Detect any worsening transition: Green->Yellow (0->1), Green->Red (0->2), Yellow->Red (1->2)
-        if (!data.is_demo && Object.prototype.hasOwnProperty.call(lastRouteLevels, r.id)) {
-          const prevLevel = lastRouteLevels[r.id];
+        if (!data.is_demo && Object.prototype.hasOwnProperty.call(prevLevels, r.id)) {
+          const prevLevel = prevLevels[r.id];
           if (curLevel > prevLevel) {
             const firstInc = (badge.incidents || [])[0];
             let reason = "偵測到車流轉慢或擠塞";
-            if (firstInc) {
-              reason = firstInc.text;
-            } else if (badge.speed_info) {
-              reason = `${badge.speed_info.bottleneck_road || r.short_name} 車速跌至 ${badge.speed_info.min_kmh} km/h（平均 ${badge.speed_info.avg_kmh} km/h）`;
+            if (firstInc) reason = firstInc.text;
+            else if (badge.speed_info) {
+              reason = `${badge.speed_info.bottleneck_road || r.short_name} 車速跌至 ${badge.speed_info.min_kmh} km/h`;
             }
             escalations.push({
               routeId: r.id,
@@ -1137,30 +932,6 @@
         }
 
         const speedGridHtml = buildSpeedGridHtml(r);
-
-        function renderCctvCardHtml(cam, isSlowRow) {
-          const kmh = cam.kmh;
-          const spCls = speedColorClass(kmh);
-          const spDot = spCls === "bad" ? "🔴" : spCls === "warn" ? "🟡" : spCls === "ok" ? "🟢" : "";
-          const speedText = kmh != null ? `${spDot} ${kmh} km/h` : "— 附近無測速";
-          const displayLabel = isSlowRow ? shortenRoadSpot(cam.label) : cam.label;
-          const modalTitle = kmh != null ? `${displayLabel}（${kmh} km/h）` : displayLabel;
-          const cardCls = isSlowRow
-            ? spCls === "bad"
-              ? "cctv-card alert-bad"
-              : "cctv-card alert-warn"
-            : "cctv-card";
-          return `
-            <div class="${cardCls}" data-img="${escapeHtml(cam.img_url)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-label="${escapeHtml(modalTitle)}">
-              <img src="${escapeHtml(cam.img_url)}" alt="${escapeHtml(displayLabel)}" referrerpolicy="no-referrer" loading="lazy"
-                   data-key="${escapeHtml(cam.key)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-step="0" />
-              <div class="cctv-caption">
-                <div class="cctv-cap-road">${escapeHtml(displayLabel)}</div>
-                <div class="cctv-cap-speed ${spCls}">${speedText}</div>
-              </div>
-            </div>`;
-        }
-
         const slowCams = r.slow_cameras || [];
         const hasRedSlow = slowCams.some((c) => c.cls === "bad");
         const slowRowHtml = slowCams.length
@@ -1169,7 +940,6 @@
                <div class="cctv-strip">${slowCams.map((c) => renderCctvCardHtml(c, true)).join("")}</div>
              </div>`
           : "";
-
         const cams = r.cameras || [];
         const curatedRowHtml = cams.length
           ? `<div class="cctv-row-wrap">
@@ -1177,13 +947,10 @@
                <div class="cctv-strip">${cams.map((c) => renderCctvCardHtml(c, false)).join("")}</div>
              </div>`
           : "";
-
         const cctvHtml =
           slowRowHtml || curatedRowHtml
             ? `<div class="route-cctv-block">${slowRowHtml}${curatedRowHtml}</div>`
             : "";
-
-        const evidenceHtml = buildEvidenceHtml(r, badge);
 
         return `
           <article class="route-card ${isRec ? "recommended" : ""}">
@@ -1207,12 +974,11 @@
               </div>
             </div>
             ${cctvHtml}
-            ${evidenceHtml}
+            ${buildEvidenceHtml(r, badge)}
           </article>`;
       })
       .join("");
 
-    // CCTV fallback + zoom modal
     els.routesList.querySelectorAll(".cctv-card img").forEach((img) => {
       img.addEventListener("error", () => {
         const step = Number(img.dataset.step || "0");
@@ -1241,20 +1007,16 @@
       });
     });
 
-    // Minimal footer with version badge so user knows PWA is up-to-date
     els.footerMeta.textContent = data.sync_display
-      ? `${APP_VERSION} · 運輸署／TG 同步 ${data.sync_display} · CCTV 每 2 分鐘更新`
-      : `${APP_VERSION} · 運輸署實時 CCTV 每 2 分鐘更新 · 撳圖放大`;
+      ? `${APP_VERSION} · 全港運輸署／TG 同步 ${data.sync_display} · CCTV 每 2 分鐘更新`
+      : `${APP_VERSION} · 全港運輸署實時 CCTV 每 2 分鐘更新 · 撳圖放大`;
 
     if (!data.is_demo) {
-      lastRouteLevels = newLevels;
+      lastLevelsByTrip[activeTripId] = newLevels;
       if (escalations.length > 0) {
-        const recRoute = (data.routes || []).find((r) => r.id === d.recommended_route_id) || null;
-        showEscalationPopup(escalations, recRoute);
+        showEscalationPopup(escalations, evaluated[0].route);
       }
     }
-
-    if (!document.hidden && prefs.autoSpeak && latestTtsScript && escalations.length === 0) speakCantonese(latestTtsScript);
   }
 
   function setLoading(loading) {
@@ -1269,33 +1031,19 @@
     setLoading(true);
     try {
       const hktNow = getHktNow();
-      const origInfo = ORIGINS[prefs.originVariant] || ORIGINS.taishuha;
-      const origin = prefs.direction === "yl_to_tw" ? origInfo : DEST;
-      const dest = prefs.direction === "yl_to_tw" ? DEST : origInfo;
-
       if (currentDemo) {
-        renderResult(buildDemoData(currentDemo, hktNow, origin, dest));
+        renderResult(buildDemoData(currentDemo, hktNow));
         return;
       }
-
-      const liveFeed = await fetchZeroKeyLiveFeed();
-      const routes = buildFreeLiveRoutes(origin, dest, hktNow, liveFeed.route_speeds);
-
-      const mergedIncidents = [...liveFeed.incidents];
-      const bust = Date.now();
-      const routesWithCams = routes.map((r) => ({
-        ...r,
-        slow_cameras: buildSlowCameras(r.speed_info && r.speed_info.slow_cameras, bust, null),
-        cameras: buildRouteCameras(r.id, bust, null, liveFeed.camera_speeds),
-      }));
-
+      const trip = getActiveTrip();
+      const liveFeed = await fetchLiveFeed();
+      const routes = buildRoutesForTrip(trip, liveFeed, hktNow);
       renderResult({
         is_demo: false,
         checked_at_display: formatHm(hktNow),
         sync_display: liveFeed.updated_at_display,
-        routes: routesWithCams,
-        incidents: mergedIncidents,
-        decision: ruleEngine(routesWithCams, mergedIncidents),
+        routes,
+        incidents: liveFeed.incidents,
       });
     } catch (err) {
       els.lastCheckedText.textContent = "⚠️ 連線失敗 · 請按更新";
@@ -1315,28 +1063,257 @@
       monitorCountdown -= 1;
       const span = document.getElementById("countdownSpan");
       if (span) span.textContent = `${Math.max(0, monitorCountdown)}s`;
-      if (monitorCountdown <= 0) {
-        runCheck();
-      }
+      if (monitorCountdown <= 0) runCheck();
     }, 1000);
   }
 
-  // Refresh immediately when user returns to the open App tab/window
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && prefs.autoMonitor && !currentDemo) {
+    if (!document.hidden && prefs.autoMonitor && !currentDemo) runCheck();
+  });
+
+  // --- Trip Add / Edit Modal ---
+  function renderManageRoutesList(trip) {
+    const list = trip.routes || [];
+    els.tripRoutesManageLabel.textContent = `此行程嘅候選路線（${list.length}/${MAX_ROUTES_PER_TRIP} 條）`;
+    if (list.length === 0) {
+      els.tripRoutesManageList.innerHTML = `<div style="font-size:12px;color:#64748b;padding:6px 2px;">暫時未有路線，儲存後可按「➕ 路線」貼入 Google Maps 連結。</div>`;
+      return;
+    }
+    els.tripRoutesManageList.innerHTML = list
+      .map((r, idx) => {
+        const info = !r.is_custom && BUILTIN_ROUTES[r.id] ? BUILTIN_ROUTES[r.id] : r;
+        const detCnt = r.is_custom ? (r.ordered_detectors || []).length : "官方精校";
+        const camCnt = r.is_custom ? (r.curated_cameras || []).length : (info.cameras || []).length;
+        return `
+          <div class="route-manage-item">
+            <div class="route-manage-meta">
+              <div class="route-manage-title">${escapeHtml(info.name || "路線")}</div>
+              <div class="route-manage-sub">${r.is_custom ? `約 ${info.baseline_minutes} 分 · ${detCnt} 探測器 · ${camCnt} 支 CCTV` : `預設路線 · 約 ${info.baseline_minutes} 分 · ${camCnt} 支 CCTV`}</div>
+            </div>
+            <button class="mini-action-btn danger" data-del-route-idx="${idx}" type="button">刪除</button>
+          </div>`;
+      })
+      .join("");
+
+    els.tripRoutesManageList.querySelectorAll("[data-del-route-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.delRouteIdx);
+        trip.routes.splice(idx, 1);
+        saveTrips();
+        renderTripTabs();
+        renderManageRoutesList(trip);
+        runCheck();
+      });
+    });
+  }
+
+  function openTripModal(tripId) {
+    editingTripId = tripId;
+    if (tripId) {
+      const trip = trips.find((t) => t.id === tripId);
+      if (!trip) return;
+      els.tripModalTitle.textContent = "✏️ 編輯行程與路線";
+      els.tripOriginInput.value = trip.originName;
+      els.tripDestInput.value = trip.destName;
+      els.tripRoutesManageWrap.style.display = "block";
+      renderManageRoutesList(trip);
+      els.deleteTripBtn.style.display = trips.length > 1 ? "inline-block" : "none";
+    } else {
+      if (trips.length >= MAX_TRIPS) {
+        showToast(`最多可建立 ${MAX_TRIPS} 個行程，請先刪除舊行程`);
+        return;
+      }
+      els.tripModalTitle.textContent = `➕ 新增行程（${trips.length + 1}/${MAX_TRIPS}）`;
+      els.tripOriginInput.value = "";
+      els.tripDestInput.value = "";
+      els.tripRoutesManageWrap.style.display = "none";
+      els.deleteTripBtn.style.display = "none";
+    }
+    els.tripModal.classList.add("open");
+  }
+
+  els.saveTripBtn.addEventListener("click", () => {
+    const orig = els.tripOriginInput.value.trim();
+    const dest = els.tripDestInput.value.trim();
+    if (!orig || !dest) {
+      showToast("請輸入起點同終點名稱");
+      return;
+    }
+    if (editingTripId) {
+      const trip = trips.find((t) => t.id === editingTripId);
+      if (trip) {
+        trip.originName = orig;
+        trip.destName = dest;
+      }
+      saveTrips();
+      renderTripTabs();
+      els.tripModal.classList.remove("open");
+      showToast("已更新行程名稱");
+    } else {
+      const newTrip = {
+        id: `trip_${Date.now().toString(36)}`,
+        originName: orig,
+        destName: dest,
+        routes: [],
+      };
+      trips.push(newTrip);
+      activeTripId = newTrip.id;
+      currentDemo = "";
+      saveTrips();
+      renderTripTabs();
+      els.tripModal.classList.remove("open");
       runCheck();
+      // Immediately open Add Route modal so user can paste their first Google Maps route
+      setTimeout(() => openAddRouteModal(), 180);
     }
   });
 
-  // Events
-  els.topRefreshBtn.addEventListener("click", runCheck);
-  if (els.speakBtn) els.speakBtn.addEventListener("click", () => latestTtsScript && speakCantonese(latestTtsScript));
-  els.exitDemoBtn.addEventListener("click", () => {
-    currentDemo = "";
-    syncDemoButtons();
+  els.deleteTripBtn.addEventListener("click", () => {
+    if (trips.length <= 1) return;
+    if (!confirm("確定刪除此行程及入面所有路線？")) return;
+    trips = trips.filter((t) => t.id !== editingTripId);
+    activeTripId = trips[0].id;
+    saveTrips();
+    renderTripTabs();
+    els.tripModal.classList.remove("open");
     runCheck();
+    showToast("已刪除行程");
   });
 
+  els.openEditTripBtn.addEventListener("click", () => openTripModal(activeTripId));
+  els.closeTripModalBtn.addEventListener("click", () => els.tripModal.classList.remove("open"));
+  els.tripModal.addEventListener("click", (e) => e.target === els.tripModal && els.tripModal.classList.remove("open"));
+
+  // --- Add Route Modal (Google Maps URL Auto-Analyzer) ---
+  function setAddRouteStatus(msg, cls) {
+    if (!msg) {
+      els.addRouteStatus.className = "form-status-box";
+      els.addRouteStatus.textContent = "";
+      return;
+    }
+    els.addRouteStatus.className = `form-status-box show ${cls || ""}`;
+    els.addRouteStatus.textContent = msg;
+  }
+
+  function openAddRouteModal() {
+    const trip = getActiveTrip();
+    if ((trip.routes || []).length >= MAX_ROUTES_PER_TRIP) {
+      showToast(`每個行程最多可加 ${MAX_ROUTES_PER_TRIP} 條路線，請先喺 ✏️ 刪除舊路線`);
+      return;
+    }
+    els.addRouteModalTitle.textContent = `➕ 加入路線到「${trip.originName} ➔ ${trip.destName}」`;
+    els.routeNameInput.value = "";
+    els.routeUrlInput.value = "";
+    setAddRouteStatus("", "");
+    els.shortLinkHelper.classList.remove("show");
+    els.analyzeAndAddRouteBtn.disabled = false;
+    els.analyzeAndAddRouteBtn.textContent = "🔍 自動分析並加入此路線";
+    els.addRouteModal.classList.add("open");
+  }
+
+  els.openAddRouteBtn.addEventListener("click", openAddRouteModal);
+  els.closeAddRouteBtn.addEventListener("click", () => els.addRouteModal.classList.remove("open"));
+  els.addRouteModal.addEventListener("click", (e) => e.target === els.addRouteModal && els.addRouteModal.classList.remove("open"));
+
+  els.analyzeAndAddRouteBtn.addEventListener("click", async () => {
+    const trip = getActiveTrip();
+    if ((trip.routes || []).length >= MAX_ROUTES_PER_TRIP) {
+      setAddRouteStatus(`已達上限 ${MAX_ROUTES_PER_TRIP} 條路線。`, "err");
+      return;
+    }
+    const rawUrl = els.routeUrlInput.value.trim();
+    const customName = els.routeNameInput.value.trim();
+    if (!rawUrl) {
+      setAddRouteStatus("請先貼上 Google Maps 分享路徑連結。", "err");
+      return;
+    }
+
+    els.shortLinkHelper.classList.remove("show");
+    els.analyzeAndAddRouteBtn.disabled = true;
+    els.analyzeAndAddRouteBtn.textContent = "⏳ 自動分析全港路線中...";
+
+    try {
+      const parsed = await Engine.expandAndParseMapsUrl(rawUrl, (st) => setAddRouteStatus(st, ""));
+      const catalog = await ensureHkCatalog();
+      const traced = await Engine.traceDrivingRoute(parsed.stops, (st) => setAddRouteStatus(st, ""));
+      setAddRouteStatus("正在從全港 800+ 探測器及 1,000+ CCTV 配對沿途同向路段...", "");
+      const compiled = Engine.compileCustomRoute(catalog, traced, {
+        cleanUrl: parsed.cleanUrl,
+        avoidTolls: parsed.avoidTolls,
+        customName,
+      });
+
+      trip.routes.push(compiled);
+      saveTrips();
+      renderTripTabs();
+      setAddRouteStatus(
+        `✅ 成功加入「${compiled.name}」！自動配對 ${compiled.segments_def.length} 個主要路段、${compiled.ordered_detectors.length} 部同向車速探測器、${compiled.curated_cameras.length} 支沿途精選 CCTV。`,
+        "ok"
+      );
+      setTimeout(() => {
+        els.addRouteModal.classList.remove("open");
+        runCheck();
+        showToast(`已加入路線：${compiled.name}`);
+      }, 950);
+    } catch (err) {
+      setAddRouteStatus(err.message || "解析失敗，請確認連結是否完整。", "err");
+      if (err && err.code === "SHORT_LINK_NEEDS_EXPAND" && err.shortUrl) {
+        els.openShortLinkBtn.href = err.shortUrl;
+        els.shortLinkHelper.classList.add("show");
+      }
+    } finally {
+      els.analyzeAndAddRouteBtn.disabled = false;
+      els.analyzeAndAddRouteBtn.textContent = "🔍 自動分析並加入此路線";
+    }
+  });
+
+  // --- 1-Tap Trip Share & Import ---
+  els.shareTripBtn.addEventListener("click", async () => {
+    const trip = getActiveTrip();
+    try {
+      const code = Engine.encodeTripShare(trip);
+      const base = `${window.location.origin}${window.location.pathname}`;
+      const shareUrl = `${base}?import=${encodeURIComponent(code)}`;
+      if (navigator.share) {
+        await navigator.share({
+          title: `香港路況通：${trip.originName} ➔ ${trip.destName}`,
+          text: `匯入我設定好嘅「${trip.originName} ➔ ${trip.destName}」實時路況同 CCTV 路線：`,
+          url: shareUrl,
+        });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast("已複製行程分享連結！貼畀朋友一撳即匯入");
+      } else {
+        prompt("複製以下連結分享畀朋友：", shareUrl);
+      }
+    } catch (e) {
+      if (e?.name !== "AbortError") showToast("分享連結產生失敗");
+    }
+  });
+
+  function checkIncomingShareImport() {
+    const params = new URLSearchParams(window.location.search);
+    const imp = params.get("import");
+    if (!imp) return;
+    const decoded = Engine.decodeTripShare(imp);
+    if (!decoded) return;
+    if (trips.length >= MAX_TRIPS) {
+      showToast(`行程已滿 ${MAX_TRIPS} 個，請先刪除舊行程再匯入`);
+      return;
+    }
+    const ok = confirm(`要匯入朋友分享嘅行程「${decoded.originName} ➔ ${decoded.destName}」（共 ${decoded.routes.length} 條路線）嗎？`);
+    if (ok) {
+      trips.push(decoded);
+      activeTripId = decoded.id;
+      saveTrips();
+      showToast(`已匯入行程：${decoded.originName} ➔ ${decoded.destName}`);
+    }
+    try {
+      window.history.replaceState({}, "", window.location.pathname);
+    } catch {}
+  }
+
+  // --- Settings & Demo ---
   function syncDemoButtons() {
     document.querySelectorAll(".demo-btn-row .chip").forEach((c) => {
       c.classList.toggle("active", (c.dataset.demo || "") === currentDemo);
@@ -1353,7 +1330,6 @@
   });
 
   function syncSettingsUI() {
-    els.originVariantSelect.value = prefs.originVariant;
     els.autoCheckToggle.checked = prefs.autoCheck;
     els.autoMonitorToggle.checked = prefs.autoMonitor;
     els.autoSpeakToggle.checked = prefs.autoSpeak;
@@ -1370,14 +1346,7 @@
 
   els.testAlertPopupBtn.addEventListener("click", () => {
     els.settingsModal.classList.remove("open");
-    const origInfo = ORIGINS[prefs.originVariant] || ORIGINS.taishuha;
-    const origin = prefs.direction === "yl_to_tw" ? origInfo : DEST;
-    const dest = prefs.direction === "yl_to_tw" ? DEST : origInfo;
-    const altTpl = ROUTE_TEMPLATES[1];
-    const altRoute = {
-      ...altTpl,
-      nav_links: buildNavLinks(origin, dest, altTpl.nav_waypoint[prefs.direction], altTpl.gmaps_direct_url[prefs.direction]),
-    };
+    const altTpl = BUILTIN_ROUTES.tailam_shingmun;
     showEscalationPopup(
       [
         {
@@ -1393,25 +1362,45 @@
           reason: "（模擬警報）吐露港公路近香港科學園撞車封快中線，車速急跌至 16 km/h。",
         },
       ],
-      altRoute
+      { ...altTpl, nav_links: buildGmapsNavLink(altTpl.gmaps_url) }
     );
   });
 
-  els.closeEscalationBtn.addEventListener("click", () => els.escalationModal.classList.remove("open"));
-  els.escalationModal.addEventListener("click", (e) => e.target === els.escalationModal && els.escalationModal.classList.remove("open"));
+  els.resetDefaultTripBtn.addEventListener("click", () => {
+    if (!confirm("要還原預設示範行程「元朗天后廟 ➔ 大圍培僑書院」（4 條路線）嗎？（唔會刪除你其他自訂行程）")) return;
+    const defTrip = createDefaultDemoTrip();
+    const idx = trips.findIndex((t) => t.id === defTrip.id);
+    if (idx >= 0) trips[idx] = defTrip;
+    else if (trips.length < MAX_TRIPS) trips.unshift(defTrip);
+    else trips[0] = defTrip;
+    activeTripId = defTrip.id;
+    currentDemo = "";
+    saveTrips();
+    renderTripTabs();
+    els.settingsModal.classList.remove("open");
+    runCheck();
+    showToast("已還原預設行程");
+  });
 
   els.saveSettingsBtn.addEventListener("click", () => {
-    prefs.originVariant = els.originVariantSelect.value;
     prefs.autoCheck = els.autoCheckToggle.checked;
     prefs.autoMonitor = els.autoMonitorToggle.checked;
     prefs.autoSpeak = els.autoSpeakToggle.checked;
     savePrefs(prefs);
-    updateEndpointLabels();
     els.settingsModal.classList.remove("open");
     startAutoMonitor();
     runCheck();
   });
 
+  els.topRefreshBtn.addEventListener("click", runCheck);
+  els.exitDemoBtn.addEventListener("click", () => {
+    currentDemo = "";
+    syncDemoButtons();
+    runCheck();
+  });
+
+  els.closeEscalationBtn.addEventListener("click", () => els.escalationModal.classList.remove("open"));
+  els.escalationModal.addEventListener("click", (e) => e.target === els.escalationModal && els.escalationModal.classList.remove("open"));
   els.closeCctvBtn.addEventListener("click", () => els.cctvModal.classList.remove("open"));
   els.cctvModal.addEventListener("click", (e) => e.target === els.cctvModal && els.cctvModal.classList.remove("open"));
 
@@ -1438,7 +1427,6 @@
         reg.update().catch(() => {});
       })
       .catch(() => {});
-    // Auto-reload once when a newer PWA version activates
     let reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!reloaded) {
@@ -1448,12 +1436,14 @@
     });
   }
 
-  // Also check for new PWA version whenever user taps top Refresh button
   els.topRefreshBtn.addEventListener("click", () => {
     if (swReg) swReg.update().catch(() => {});
   });
 
-  updateEndpointLabels();
+  // Boot
+  checkIncomingShareImport();
+  renderTripTabs();
   startAutoMonitor();
-  if (prefs.autoCheck || params.get("autocheck") === "1") runCheck();
+  const urlParams = new URLSearchParams(window.location.search);
+  if (prefs.autoCheck || urlParams.get("autocheck") === "1") runCheck();
 })();
