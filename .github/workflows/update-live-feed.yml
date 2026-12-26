@@ -13,14 +13,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch HK TD Special Traffic News and Telegram
+      - name: Fetch HK TD News, Telegram, and Live Highway Speed Detectors
         run: |
           python3 - << 'PY'
-          import html, json, re, urllib.request, xml.etree.ElementTree as ET
+          import csv, html, io, json, re, urllib.request, xml.etree.ElementTree as ET
           from datetime import datetime, timezone, timedelta
 
           HKT = timezone(timedelta(hours=8))
           now = datetime.now(HKT)
+          HEADERS = {"User-Agent": "Mozilla/5.0"}
+
           CORRIDOR_KWS = {
               "tolo": ["吐露港", "粉嶺公路", "新田公路", "元洲仔", "科學園", "馬料水", "大埔公路沙田段", "康樂園", "白石角", "沙田馬場"],
               "tailam_shingmun": ["大欖隧道", "青朗公路", "屯門公路", "汀九橋", "城門隧道", "象鼻山路"],
@@ -59,10 +61,11 @@ jobs:
                   return datetime(y, mo, d, h, mi, s, tzinfo=HKT)
               return None
 
+          # 1. HK Transport Department Special Traffic News XML
           incidents = []
           td_ok = False
           try:
-              req = urllib.request.Request("https://www.td.gov.hk/tc/special_news/trafficnews.xml", headers={"User-Agent": "Mozilla/5.0"})
+              req = urllib.request.Request("https://www.td.gov.hk/tc/special_news/trafficnews.xml", headers=HEADERS)
               xml_txt = urllib.request.urlopen(req, timeout=12).read().decode("utf-8", errors="replace")
               root = ET.fromstring(xml_txt)
               td_ok = True
@@ -87,11 +90,12 @@ jobs:
                       "severity": sev,
                   })
           except Exception as e:
-              print("TD error:", e)
+              print("TD news error:", e)
 
+          # 2. Telegram @HK_Traffic_News
           tg_ok = False
           try:
-              req = urllib.request.Request("https://t.me/s/HK_Traffic_News", headers={"User-Agent": "Mozilla/5.0"})
+              req = urllib.request.Request("https://t.me/s/HK_Traffic_News", headers=HEADERS)
               pg = urllib.request.urlopen(req, timeout=10).read().decode("utf-8", errors="replace")
               tg_ok = True
               for blk in re.split(r'<div class="tgme_widget_message_wrap', pg)[1:][-25:]:
@@ -123,16 +127,121 @@ jobs:
           except Exception as e:
               print("TG error:", e)
 
+          # 3. Free HK Transport Department Live Road Speed Detectors (rawSpeedVol-all.xml + info CSV)
+          speeds_ok = False
+          route_speeds = {}
+          try:
+              info_url = "https://static.data.gov.hk/td/traffic-data-strategic-major-roads/info/traffic_speed_volume_occ_info.csv"
+              raw_url = "https://resource.data.one.gov.hk/td/traffic-detectors/rawSpeedVol-all.xml"
+              info_csv = urllib.request.urlopen(urllib.request.Request(info_url, headers=HEADERS), timeout=15).read().decode("utf-8-sig", errors="replace")
+
+              # Map Device_ID -> (road_tc, direction_str, matched_corridors)
+              DETECTOR_ROAD_RULES = {
+                  "tolo": ["吐露港公路", "粉嶺公路", "新田公路", "大埔公路-沙田段", "大埔公路沙田段"],
+                  "tailam_shingmun": ["青朗公路", "大欖隧道", "屯門公路", "城門隧道公路", "象鼻山路"],
+                  "tailam_taiporoad": ["青朗公路", "大欖隧道", "呈祥道", "大埔公路-琵琶山段", "大埔公路-沙田嶺段", "大埔道"],
+              }
+              det_meta = {}
+              for row in csv.DictReader(io.StringIO(info_csv)):
+                  did = (row.get("Device_ID") or row.get("AID_ID_Number") or "").strip()
+                  road_tc = (row.get("Road_TC") or row.get("Road_EN") or "").strip()
+                  direction = (row.get("Direction") or "").strip().lower()
+                  if not did or not road_tc:
+                      continue
+                  matched = [cid for cid, roads in DETECTOR_ROAD_RULES.items() if any(r in road_tc for r in roads)]
+                  if matched:
+                      det_meta[did] = (road_tc, direction, matched)
+
+              raw_xml = urllib.request.urlopen(urllib.request.Request(raw_url, headers=HEADERS), timeout=20).read().decode("utf-8", errors="replace")
+              root_s = ET.fromstring(raw_xml)
+              speeds_ok = True
+
+              # Collect (speed_kmh, road_tc, dir_str) per corridor
+              per_corridor = {"tolo": [], "tailam_shingmun": [], "tailam_taiporoad": []}
+              for det in root_s.findall(".//detector"):
+                  did = (det.findtext("detector_id") or "").strip()
+                  if did not in det_meta:
+                      continue
+                  road_tc, meta_dir, matched_cids = det_meta[did]
+                  det_dir = (det.findtext("direction") or meta_dir or "").strip().lower()
+                  lane_speeds = []
+                  for lane in det.findall(".//lane"):
+                      if (lane.findtext("valid") or "").strip().upper() != "Y":
+                          continue
+                      sp_txt = (lane.findtext("speed") or "").strip()
+                      try:
+                          sp = float(sp_txt)
+                          if 1 <= sp <= 130:
+                              lane_speeds.append(sp)
+                      except ValueError:
+                          pass
+                  if not lane_speeds:
+                      continue
+                  # Use max/median-ish upper lane speed so one slow truck lane doesn't false-alarm
+                  lane_speeds.sort()
+                  rep_speed = lane_speeds[-1] if len(lane_speeds) >= 2 else lane_speeds[0]
+                  for cid in matched_cids:
+                      per_corridor[cid].append((rep_speed, road_tc, det_dir))
+
+              BASELINES = {
+                  "tolo": {"min": 29, "free_kmh": 72.0},
+                  "tailam_shingmun": {"min": 32, "free_kmh": 65.0},
+                  "tailam_taiporoad": {"min": 34, "free_kmh": 58.0},
+              }
+
+              def summarize(samples, base_min, free_kmh):
+                  if not samples:
+                      return None
+                  vals = sorted(x[0] for x in samples)
+                  avg_kmh = round(sum(vals) / len(vals))
+                  # Use 10th percentile as robust bottleneck (avoids 1 glitchy sensor)
+                  p10_idx = max(0, int(len(samples) * 0.1))
+                  sorted_samples = sorted(samples, key=lambda x: x[0])
+                  b_speed, b_road, _ = sorted_samples[p10_idx]
+                  b_speed = round(b_speed)
+
+                  ratio = max(1.0, min(2.6, free_kmh / max(15.0, float(avg_kmh))))
+                  est_min = round(base_min * ratio)
+                  # Add bottleneck penalty if a real segment is heavily jammed
+                  if b_speed <= 22:
+                      est_min += 8
+                  elif b_speed <= 35:
+                      est_min += 4
+                  extra_min = max(0, est_min - base_min)
+                  return {
+                      "avg_kmh": avg_kmh,
+                      "min_kmh": b_speed,
+                      "bottleneck_road": b_road,
+                      "detector_count": len(samples),
+                      "live_min": est_min,
+                      "extra_min": extra_min,
+                  }
+
+              for cid, all_samples in per_corridor.items():
+                  cfg = BASELINES[cid]
+                  # Direction split: yl_to_tw (south/east bound) vs tw_to_yl (north/west bound)
+                  fwd = [s for s in all_samples if any(d in s[2] for d in ("south", "east", "南", "東"))]
+                  rev = [s for s in all_samples if any(d in s[2] for d in ("north", "west", "北", "西"))]
+                  route_speeds[cid] = {
+                      "yl_to_tw": summarize(fwd if len(fwd) >= 3 else all_samples, cfg["min"], cfg["free_kmh"]),
+                      "tw_to_yl": summarize(rev if len(rev) >= 3 else all_samples, cfg["min"], cfg["free_kmh"]),
+                  }
+              print("Speed detectors summary:", json.dumps(route_speeds, ensure_ascii=False))
+          except Exception as e:
+              print("Speed detectors error:", e)
+
           out = {
               "updated_at": now.isoformat(),
               "updated_at_display": now.strftime("%H:%M"),
               "td_ok": td_ok,
               "tg_ok": tg_ok,
+              "speeds_ok": speeds_ok,
               "incidents": incidents,
+              "route_speeds": route_speeds,
           }
           with open("live-feed.json", "w", encoding="utf-8") as f:
               json.dump(out, f, ensure_ascii=False, indent=2)
-          print("Wrote live-feed.json:", len(incidents), "incidents, td_ok=", td_ok, "tg_ok=", tg_ok)
+          print("Wrote live-feed.json OK")
           PY
       - name: Commit live-feed.json
         run: |
