@@ -612,10 +612,12 @@
     }
 
     // 4. Detect actual Hong Kong toll tunnels from traced steps, detectors & user route name.
-    // Universal rule: if a route physically uses ANY toll tunnel, it IS a toll route (never suppress tolls & always enforce !2b0 in Google Maps!).
+    // Symmetrical universal rule (HK only tolls those 9 tunnels):
+    // - Uses ANY toll tunnel (tunnels.length > 0) -> ALWAYS allow tolls (!2b0)
+    // - Uses ZERO toll tunnels (tunnels.length === 0) -> ALWAYS avoid tolls (!2b1)
     const allText = [...(traced.stepRoads || []), ...matchedDets.map((d) => d.roadClean)].join(" ");
     const tunnels = detectTunnelsFromText(allText, meta.customName || "");
-    const effectiveAvoidTolls = tunnels.length === 0 && !!meta.avoidTolls;
+    const effectiveAvoidTolls = tunnels.length === 0;
     const finalGmapsUrl = enforceGoogleMapsTollFlag(meta.cleanUrl, effectiveAvoidTolls);
 
     // Detect suspicious U-turn / out-of-order intermediate stop (e.g., distance > 2.3x straight line & > 45km)
