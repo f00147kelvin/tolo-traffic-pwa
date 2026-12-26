@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v49";
+  const APP_VERSION = "v50";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -879,7 +879,7 @@
         }
         const ev = Engine.evaluateCustomRoute(effectiveRef, liveFeed.all_speeds, hktDate, bust);
         const hasToll = (effectiveRef.tunnels || []).length > 0;
-        const shouldAvoidTolls = hasToll ? false : effectiveRef.avoid_tolls === true || /!2b1\b/.test(effectiveRef.gmaps_url || "");
+        const shouldAvoidTolls = !hasToll;
         out.push({
           ...effectiveRef,
           duration_min: ev.liveMin,
