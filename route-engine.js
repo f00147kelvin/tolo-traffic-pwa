@@ -1,0 +1,718 @@
+(() => {
+  // All-Hong-Kong Automatic Route Parser, Polyline Tracer, Same-Direction Detector/CCTV Matcher,
+  // Dynamic 2025/2026 HK Toll Calculator, and Compact Trip Share Encoder (Zero API Key).
+
+  const BOUND_VECS = {
+    N: [0, 1],
+    S: [0, -1],
+    E: [1, 0],
+    W: [-1, 0],
+  };
+
+  const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫"];
+
+  // All major Hong Kong toll tunnels (2025/2026 official private-car HKT schedules)
+  const HK_TUNNEL_DEFS = [
+    { id: "tailam", name: "大欖隧道", kws: ["大欖隧道", "Tai Lam Tunnel"] },
+    { id: "shingmun", name: "城門隧道", kws: ["城門隧道", "Shing Mun Tunnel"] },
+    { id: "lionrock", name: "獅子山隧道", kws: ["獅子山隧道", "Lion Rock Tunnel"] },
+    { id: "tatescairn", name: "大老山隧道", kws: ["大老山隧道", "Tate's Cairn Tunnel"] },
+    { id: "aberdeen", name: "香港仔隧道", kws: ["香港仔隧道", "Aberdeen Tunnel"] },
+    { id: "cht", name: "紅隧", kws: ["海底隧道", "紅磡海底隧道", "Cross-Harbour Tunnel"] },
+    { id: "ehc", name: "東隧", kws: ["東區海底隧道", "Eastern Harbour Crossing"] },
+    { id: "whc", name: "西隧", kws: ["西區海底隧道", "Western Harbour Crossing"] },
+  ];
+
+  function calcTaiLamToll(hktDate) {
+    if (hktDate.getDay() === 0) return { toll: 18, label: "周日" };
+    const mins = hktDate.getHours() * 60 + hktDate.getMinutes();
+    const m = (h, mm) => h * 60 + mm;
+    if (mins <= m(7, 14) || mins >= m(19, 26)) return { toll: 18, label: "非繁忙" };
+    if (mins >= m(7, 41) && mins <= m(9, 44)) return { toll: 45, label: "繁忙" };
+    if (mins >= m(9, 59) && mins <= m(17, 14)) return { toll: 30, label: "一般" };
+    if (mins >= m(17, 29) && mins <= m(18, 59)) return { toll: 45, label: "繁忙" };
+    if (mins >= m(7, 15) && mins <= m(7, 40)) {
+      return { toll: Math.min(45, 18 + (Math.floor((mins - m(7, 15)) / 2) + 1) * 2), label: "過渡" };
+    }
+    if (mins >= m(9, 45) && mins <= m(9, 58)) {
+      return { toll: Math.max(30, 45 - (Math.floor((mins - m(9, 45)) / 2) + 1) * 2), label: "過渡" };
+    }
+    if (mins >= m(17, 15) && mins <= m(17, 28)) {
+      return { toll: Math.min(45, 30 + (Math.floor((mins - m(17, 15)) / 2) + 1) * 2), label: "過渡" };
+    }
+    if (mins >= m(19, 0) && mins <= m(19, 25)) {
+      return { toll: Math.max(18, 45 - (Math.floor((mins - m(19, 0)) / 2) + 1) * 2), label: "過渡" };
+    }
+    return { toll: 30, label: "一般" };
+  }
+
+  function calcHarbourToll(tunnelId, hktDate) {
+    // Hong Kong 3-Harbour-Crossing Time-Varying Toll (Private Cars)
+    const isWhc = tunnelId === "whc";
+    const mins = hktDate.getHours() * 60 + hktDate.getMinutes();
+    const m = (h, mm) => h * 60 + mm;
+    if (hktDate.getDay() === 0) {
+      if (mins >= m(10, 15) && mins <= m(19, 15)) return 25;
+      return 20;
+    }
+    if (mins <= m(7, 30) || mins >= m(19, 30)) return 20;
+    if ((mins >= m(8, 8) && mins <= m(10, 15)) || (mins >= m(16, 30) && mins <= m(19, 0))) {
+      return isWhc ? 60 : 40;
+    }
+    return 30;
+  }
+
+  function calcTunnelsToll(tunnels, hktDate) {
+    const list = Array.isArray(tunnels) ? tunnels : [];
+    if (list.length === 0) {
+      return { total_hkd: 0, label: "免隧道費 $0", detail: "$0" };
+    }
+    let total = 0;
+    const parts = [];
+    for (const tid of list) {
+      if (tid === "tailam") {
+        const tl = calcTaiLamToll(hktDate);
+        total += tl.toll;
+        parts.push(`大欖$${tl.toll}`);
+      } else if (tid === "shingmun") {
+        total += 8;
+        parts.push("城隧$8");
+      } else if (tid === "lionrock") {
+        total += 8;
+        parts.push("獅隧$8");
+      } else if (tid === "tatescairn") {
+        total += 20;
+        parts.push("大老山$20");
+      } else if (tid === "aberdeen") {
+        total += 8;
+        parts.push("香隧$8");
+      } else if (tid === "cht" || tid === "ehc" || tid === "whc") {
+        const fee = calcHarbourToll(tid, hktDate);
+        total += fee;
+        const nm = tid === "cht" ? "紅隧" : tid === "ehc" ? "東隧" : "西隧";
+        parts.push(`${nm}$${fee}`);
+      }
+    }
+    const label = parts.length === 1 ? `隧道 $${total}（${parts[0]}）` : `隧道 $${total}（${parts.join("+")}）`;
+    return { total_hkd: total, label, detail: `$${total}` };
+  }
+
+  function haversineM(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLng = ((lng2 - lng1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function shortenRoadBase(roadTc) {
+    const base = String(roadTc || "")
+      .replace(/\s*-\s*[東西南北]行.*$/, "")
+      .replace(/\(\d+\)\s*$/, "")
+      .split("近")[0]
+      .trim();
+    return base
+      .replace(/^大埔公路沙田段$/, "沙田大埔道")
+      .replace(/^大埔公路-沙田段$/, "沙田大埔道")
+      .replace(/^城門隧道公路$/, "城隧公路")
+      .replace(/^北大嶼山公路$/, "北大嶼山")
+      .replace(/^青嶼幹線$/, "青嶼幹線")
+      .replace(/^將軍澳藍田隧道$/, "將藍隧道")
+      .replace(/^將軍澳隧道公路$/, "將隧公路")
+      .slice(0, 7);
+  }
+
+  function shortenSpotName(roadTc) {
+    return String(roadTc || "")
+      .replace(/\s*-\s*[東西南北]行.*$/, "")
+      .replace(/\(\d+\)\s*$/, "")
+      .replace(/^大埔公路沙田段/, "沙田")
+      .replace(/^大埔公路-沙田段/, "沙田")
+      .replace(/^城門隧道公路/, "城隧")
+      .replace(/^元朗公路/, "元公")
+      .replace(/^屯門公路/, "屯公")
+      .replace(/^青朗公路/, "青朗")
+      .replace(/^新田公路/, "新田")
+      .replace(/^粉嶺公路/, "粉嶺")
+      .replace(/^吐露港公路/, "吐露港")
+      .replace(/^象鼻山路/, "象鼻山")
+      .replace(/^北大嶼山公路/, "北大嶼山")
+      .replace(/^東區走廊/, "東廊")
+      .replace(/^觀塘繞道/, "觀繞")
+      .replace(/^西九龍公路/, "西九龍")
+      .trim();
+  }
+
+  function extractFirstUrl(text) {
+    const m = String(text || "").match(/https?:\/\/[^\s<>"]+/i);
+    return m ? m[0].trim() : "";
+  }
+
+  async function fetchWithTimeout(url, ms) {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), ms);
+    try {
+      return await fetch(url, { signal: ctrl.signal });
+    } finally {
+      clearTimeout(tid);
+    }
+  }
+
+  async function tryExpandShortMapsUrl(shortUrl) {
+    const proxies = [
+      async (u) => {
+        const r = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, 6000);
+        if (!r.ok) return null;
+        const j = await r.json();
+        if (j?.status?.url && /google\.[^/]+\/maps\/dir/i.test(j.status.url)) return j.status.url;
+        const body = String(j?.contents || "");
+        const m = body.match(/https:\/\/www\.google\.[^"'\s\\]+\/maps\/dir\/[^"'\s\\]+/i);
+        return m ? m[0].replace(/&amp;/g, "&") : null;
+      },
+      async (u) => {
+        const r = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, 6000);
+        if (!r.ok) return null;
+        const body = await r.text();
+        const m = body.match(/https:\/\/www\.google\.[^"'\s\\]+\/maps\/dir\/[^"'\s\\]+/i);
+        return m ? m[0].replace(/&amp;/g, "&") : null;
+      },
+    ];
+    for (const fn of proxies) {
+      try {
+        const expanded = await fn(shortUrl);
+        if (expanded) return expanded;
+      } catch {}
+    }
+    return null;
+  }
+
+  async function geocodeHkPlace(query) {
+    const cleanQ = decodeURIComponent(String(query || "").replace(/\+/g, " ")).trim();
+    if (!cleanQ) return null;
+    const coordM = cleanQ.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
+    if (coordM) {
+      return { lat: parseFloat(coordM[1]), lng: parseFloat(coordM[2]), label: cleanQ };
+    }
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=hk&q=${encodeURIComponent(cleanQ)}`;
+    const resp = await fetchWithTimeout(url, 8000);
+    if (!resp.ok) return null;
+    const arr = await resp.json();
+    if (Array.isArray(arr) && arr[0]) {
+      return { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon), label: cleanQ };
+    }
+    return null;
+  }
+
+  async function expandAndParseMapsUrl(rawInput, onStatus) {
+    const urlStr = extractFirstUrl(rawInput);
+    if (!urlStr) {
+      throw Object.assign(new Error("請貼上有效的 Google Maps 分享連結"), { code: "NO_URL" });
+    }
+
+    let fullUrl = urlStr;
+    if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(urlStr)) {
+      if (onStatus) onStatus("正在展開 Google Maps 短連結...");
+      const expanded = await tryExpandShortMapsUrl(urlStr);
+      if (!expanded) {
+        const err = new Error("短連結受瀏覽器安全限制未能自動展開，請按下方按鈕展開並複製網址貼上。");
+        err.code = "SHORT_LINK_NEEDS_EXPAND";
+        err.shortUrl = urlStr;
+        throw err;
+      }
+      fullUrl = expanded;
+    }
+
+    // Strip noisy UTM/tracking params while preserving /maps/dir/.../data=...
+    let cleanUrl = fullUrl;
+    try {
+      const parsed = new URL(fullUrl);
+      if (/\/maps\/dir\//i.test(parsed.pathname)) {
+        cleanUrl = `${parsed.origin}${parsed.pathname}`;
+      }
+    } catch {}
+
+    const avoidTolls = /!2b1/.test(fullUrl) || /avoid=tolls/i.test(fullUrl);
+    const stops = [];
+
+    // Format A: /maps/dir/stop1/stop2/.../data=...
+    const dirMatch = fullUrl.match(/\/maps\/dir\/([^?]+)/i);
+    if (dirMatch) {
+      const rawSegs = dirMatch[1].split("/").filter((s) => s && !s.startsWith("@") && !s.startsWith("data="));
+      const dataPart = (fullUrl.match(/\/data=([^?]+)/i) || [])[1] || "";
+      // Extract !8m2!3dLAT!4dLNG coordinates inside data=
+      const dataCoords = [];
+      const reCoord = /!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g;
+      let cm;
+      while ((cm = reCoord.exec(dataPart)) !== null) {
+        dataCoords.push({ lat: parseFloat(cm[1]), lng: parseFloat(cm[2]) });
+      }
+      let dataIdx = 0;
+      for (const seg of rawSegs) {
+        const dec = decodeURIComponent(seg.replace(/\+/g, " ")).trim();
+        const ll = dec.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
+        if (ll) {
+          stops.push({ lat: parseFloat(ll[1]), lng: parseFloat(ll[2]), label: dec });
+        } else if (dataIdx < dataCoords.length) {
+          stops.push({ ...dataCoords[dataIdx], label: dec });
+          dataIdx += 1;
+        } else {
+          if (onStatus) onStatus(`正在定位「${dec}」...`);
+          const geo = await geocodeHkPlace(dec);
+          if (geo) stops.push(geo);
+        }
+      }
+    } else {
+      // Format B: ?api=1&origin=...&destination=...&waypoints=...
+      try {
+        const u = new URL(fullUrl);
+        const orig = u.searchParams.get("origin") || u.searchParams.get("saddr");
+        const dest = u.searchParams.get("destination") || u.searchParams.get("daddr");
+        const wps = (u.searchParams.get("waypoints") || "").split("|").filter(Boolean);
+        const seq = [orig, ...wps, dest].filter(Boolean);
+        for (const item of seq) {
+          if (onStatus) onStatus(`正在定位「${item}」...`);
+          const geo = await geocodeHkPlace(item);
+          if (geo) stops.push(geo);
+        }
+      } catch {}
+    }
+
+    // Filter to valid Hong Kong bounding box
+    const hkStops = stops.filter((s) => s.lat >= 22.12 && s.lat <= 22.58 && s.lng >= 113.8 && s.lng <= 114.48);
+    if (hkStops.length < 2) {
+      throw Object.assign(new Error("未能從連結解析起點與終點（請確認係香港地區嘅 Google Maps 路線規劃連結）"), {
+        code: "PARSE_FAILED",
+      });
+    }
+
+    return { cleanUrl, avoidTolls, stops: hkStops };
+  }
+
+  async function traceDrivingRoute(stops, onStatus) {
+    if (onStatus) onStatus("正在追蹤香港實際行車路徑...");
+    const coordStr = stops.map((s) => `${s.lng.toFixed(6)},${s.lat.toFixed(6)}`).join(";");
+    const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=true`;
+    try {
+      const resp = await fetchWithTimeout(url, 10000);
+      if (!resp.ok) throw new Error(`OSRM HTTP ${resp.status}`);
+      const json = await resp.json();
+      const rt = json?.routes?.[0];
+      if (!rt || !rt.geometry?.coordinates?.length) throw new Error("Empty OSRM route");
+      const polyline = rt.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+      const stepRoads = [];
+      for (const leg of rt.legs || []) {
+        for (const st of leg.steps || []) {
+          const nm = (st.name || "").trim();
+          if (nm && !stepRoads.includes(nm)) stepRoads.push(nm);
+        }
+      }
+      return {
+        polyline,
+        distance_km: Math.round((rt.distance / 1000) * 10) / 10,
+        baseline_minutes: Math.max(5, Math.round(rt.duration / 60)),
+        stepRoads,
+      };
+    } catch {
+      // Fallback: straight dense interpolation between stops
+      const poly = [];
+      let totalM = 0;
+      for (let i = 0; i < stops.length - 1; i++) {
+        const a = stops[i];
+        const b = stops[i + 1];
+        const segM = haversineM(a.lat, a.lng, b.lat, b.lng);
+        totalM += segM;
+        const steps = Math.max(5, Math.ceil(segM / 200));
+        for (let k = 0; k < steps; k++) {
+          const t = k / steps;
+          poly.push([a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t]);
+        }
+      }
+      poly.push([stops[stops.length - 1].lat, stops[stops.length - 1].lng]);
+      return {
+        polyline: poly,
+        distance_km: Math.round((totalM / 1000) * 10) / 10,
+        baseline_minutes: Math.max(8, Math.round(totalM / 1000 / 0.85)),
+        stepRoads: [],
+      };
+    }
+  }
+
+  function buildPolylineIndex(polyline) {
+    const cumM = [0];
+    const segs = [];
+    for (let i = 0; i < polyline.length - 1; i++) {
+      const [lat1, lng1] = polyline[i];
+      const [lat2, lng2] = polyline[i + 1];
+      const lenM = haversineM(lat1, lng1, lat2, lng2);
+      const cosLat = Math.cos(((lat1 + lat2) * 0.5 * Math.PI) / 180);
+      const dx = (lng2 - lng1) * cosLat;
+      const dy = lat2 - lat1;
+      const norm = Math.hypot(dx, dy) || 1;
+      segs.push({
+        lat1,
+        lng1,
+        lat2,
+        lng2,
+        cosLat,
+        lenM,
+        startM: cumM[i],
+        ux: dx / norm,
+        uy: dy / norm,
+      });
+      cumM.push(cumM[i] + lenM);
+    }
+    return { segs, totalM: cumM[cumM.length - 1] || 1 };
+  }
+
+  function projectPoint(lat, lng, idx) {
+    let bestDistM = Infinity;
+    let bestProgM = 0;
+    let bestUx = 0;
+    let bestUy = 0;
+    for (const s of idx.segs) {
+      // Quick bounding box reject (~0.004 deg ≈ 440m)
+      const minLa = Math.min(s.lat1, s.lat2) - 0.004;
+      const maxLa = Math.max(s.lat1, s.lat2) + 0.004;
+      const minLo = Math.min(s.lng1, s.lng2) - 0.004;
+      const maxLo = Math.max(s.lng1, s.lng2) + 0.004;
+      if (lat < minLa || lat > maxLa || lng < minLo || lng > maxLo) continue;
+
+      const ax = (lng - s.lng1) * s.cosLat;
+      const ay = lat - s.lat1;
+      const bx = (s.lng2 - s.lng1) * s.cosLat;
+      const by = s.lat2 - s.lat1;
+      const bLen2 = bx * bx + by * by;
+      const t = bLen2 > 0 ? Math.max(0, Math.min(1, (ax * bx + ay * by) / bLen2)) : 0;
+      const px = s.lng1 + (s.lng2 - s.lng1) * t;
+      const py = s.lat1 + (s.lat2 - s.lat1) * t;
+      const dM = haversineM(lat, lng, py, px);
+      if (dM < bestDistM) {
+        bestDistM = dM;
+        bestProgM = s.startM + s.lenM * t;
+        bestUx = s.ux;
+        bestUy = s.uy;
+      }
+    }
+    return { distM: bestDistM, progM: bestProgM, ux: bestUx, uy: bestUy };
+  }
+
+  function compileCustomRoute(hkCatalog, traced, meta) {
+    const idx = buildPolylineIndex(traced.polyline);
+    const detectors = Array.isArray(hkCatalog?.detectors) ? hkCatalog.detectors : [];
+    const cctvs = Array.isArray(hkCatalog?.cctvs) ? hkCatalog.cctvs : [];
+
+    // 1. Match ALL same-direction on-route HK TD speed detectors (strictly excluding return-trip direction!)
+    const detById = {};
+    const matchedDets = [];
+    for (const d of detectors) {
+      const [did, roadClean, bcode, lat, lng, hasCctv] = d;
+      detById[did] = d;
+      const proj = projectPoint(lat, lng, idx);
+      if (proj.distM > 135) continue;
+      if (bcode && BOUND_VECS[bcode]) {
+        const [bx, by] = BOUND_VECS[bcode];
+        const dot = bx * proj.ux + by * proj.uy;
+        if (dot < 0.2) continue; // Reject opposite-direction / return-trip detectors!
+      }
+      matchedDets.push({
+        did,
+        roadClean,
+        roadBase: shortenRoadBase(roadClean),
+        lat,
+        lng,
+        hasCctv: !!hasCctv,
+        progM: proj.progM,
+      });
+    }
+    matchedDets.sort((a, b) => a.progM - b.progM);
+
+    // 2. Partition matched detectors into 4 representative sequential road segments
+    const segmentsDef = [];
+    if (matchedDets.length > 0) {
+      const numSegs = Math.min(4, matchedDets.length);
+      for (let i = 0; i < numSegs; i++) {
+        const startI = Math.floor((i * matchedDets.length) / numSegs);
+        const endI = Math.floor(((i + 1) * matchedDets.length) / numSegs);
+        const slice = matchedDets.slice(startI, Math.max(startI + 1, endI));
+        // Dominant road name inside this slice
+        const counts = {};
+        for (const item of slice) {
+          counts[item.roadBase] = (counts[item.roadBase] || 0) + 1;
+        }
+        const topRoad = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || `路段 ${i + 1}`;
+        segmentsDef.push({
+          label: topRoad,
+          det_ids: slice.map((x) => x.did),
+        });
+      }
+    }
+
+    // 3. Pick 8-12 representative evenly-spaced CCTVs along the route (preferring wide-angle overhead cams!)
+    const candCams = [];
+    for (const c of cctvs) {
+      const [key, desc, lat, lng, isOverhead] = c;
+      const maxDist = isOverhead ? 180 : 120;
+      const proj = projectPoint(lat, lng, idx);
+      if (proj.distM > maxDist) continue;
+      // For gantry TDS/AID cams, enforce same driving direction if bound is known
+      if (!isOverhead && detById[key]) {
+        const bcode = detById[key][2];
+        if (bcode && BOUND_VECS[bcode]) {
+          const [bx, by] = BOUND_VECS[bcode];
+          if (bx * proj.ux + by * proj.uy < 0.2) continue;
+        }
+      }
+      candCams.push({ key, desc, lat, lng, isOverhead: !!isOverhead, progM: proj.progM, distM: proj.distM });
+    }
+    candCams.sort((a, b) => a.progM - b.progM);
+
+    const targetCamCount = Math.max(6, Math.min(12, Math.round(traced.distance_km / 2.6)));
+    const curatedCameras = [];
+    if (candCams.length > 0) {
+      const bucketSize = idx.totalM / targetCamCount;
+      const usedKeys = new Set();
+      for (let b = 0; b < targetCamCount; b++) {
+        const lo = b * bucketSize;
+        const hi = (b + 1) * bucketSize;
+        const center = (lo + hi) * 0.5;
+        const inBucket = candCams.filter((c) => c.progM >= lo && c.progM <= hi && !usedKeys.has(c.key));
+        if (!inBucket.length) continue;
+        // Prefer wide-angle overhead cameras, then closest to bucket center
+        inBucket.sort((a, b2) => {
+          if (a.isOverhead !== b2.isOverhead) return a.isOverhead ? -1 : 1;
+          return Math.abs(a.progM - center) - Math.abs(b2.progM - center);
+        });
+        const pick = inBucket[0];
+        usedKeys.add(pick.key);
+        // Find nearest same-direction speed detector within 1.5 km for live nearby speed
+        let nearDetId = "";
+        let nearDist = 1500;
+        for (const md of matchedDets) {
+          const dm = haversineM(pick.lat, pick.lng, md.lat, md.lng);
+          if (dm < nearDist) {
+            nearDist = dm;
+            nearDetId = md.did;
+          }
+        }
+        const numPrefix = CIRCLED[curatedCameras.length] || `${curatedCameras.length + 1}.`;
+        curatedCameras.push({
+          key: pick.key,
+          label: `${numPrefix} ${shortenSpotName(pick.desc).slice(0, 10)}`,
+          near_det_id: nearDetId,
+        });
+      }
+    }
+
+    // 4. Auto-detect Hong Kong toll tunnels from OSRM steps + matched detector roads + CCTV descriptions
+    const allText = [
+      ...(traced.stepRoads || []),
+      ...matchedDets.map((d) => d.roadClean),
+      ...candCams.map((c) => c.desc),
+    ].join(" ");
+    const tunnels = meta.avoidTolls
+      ? []
+      : HK_TUNNEL_DEFS.filter((t) => t.kws.some((kw) => allText.includes(kw))).map((t) => t.id);
+
+    // 5. Auto-generate crisp route name & incident keywords
+    const distinctRoads = [];
+    for (const seg of segmentsDef) {
+      if (seg.label && !distinctRoads.includes(seg.label)) distinctRoads.push(seg.label);
+    }
+    const autoName =
+      distinctRoads.length >= 2
+        ? `${distinctRoads[0]} ➔ ${distinctRoads[distinctRoads.length - 1]}`
+        : distinctRoads[0] || `路線（${traced.distance_km} km）`;
+    const finalName = (meta.customName || "").trim() || autoName;
+
+    const incidentKws = [];
+    for (const d of matchedDets) {
+      const base = d.roadClean.split("近")[0].trim();
+      if (base.length >= 2 && !incidentKws.includes(base)) incidentKws.push(base);
+    }
+    for (const tid of tunnels) {
+      const def = HK_TUNNEL_DEFS.find((x) => x.id === tid);
+      if (def && !incidentKws.includes(def.name)) incidentKws.push(def.name);
+    }
+
+    return {
+      id: `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      is_custom: true,
+      name: finalName,
+      short_name: finalName.slice(0, 10),
+      baseline_minutes: traced.baseline_minutes,
+      distance_km: traced.distance_km,
+      gmaps_url: meta.cleanUrl,
+      tunnels,
+      incident_kws: incidentKws.slice(0, 14),
+      segments_def: segmentsDef,
+      ordered_detectors: matchedDets.map((d) => [d.did, d.roadClean, d.hasCctv ? 1 : 0]),
+      curated_cameras: curatedCameras,
+    };
+  }
+
+  function evaluateCustomRoute(routeDef, allSpeeds, hktDate, bust) {
+    const spMap = allSpeeds || {};
+    const ordered = Array.isArray(routeDef.ordered_detectors) ? routeDef.ordered_detectors : [];
+    const allSamples = [];
+    const slowCameras = [];
+
+    for (const [did, roadClean, hasCctv] of ordered) {
+      const kmh = spMap[did];
+      if (kmh == null) continue;
+      allSamples.push({ did, roadClean, kmh });
+      if (hasCctv && kmh <= 48) {
+        slowCameras.push({
+          key: did,
+          label: roadClean,
+          kmh,
+          cls: kmh <= 25 ? "bad" : "warn",
+          img_url: `https://tdcctv.data.one.gov.hk/${did}.JPG?t=${bust}`,
+          alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(did)}&t=${bust}`,
+        });
+      }
+    }
+
+    const segOut = (routeDef.segments_def || []).slice(0, 4).map((sd, idx) => {
+      const vals = (sd.det_ids || []).map((id) => spMap[id]).filter((v) => v != null);
+      return {
+        id: `seg_${idx}`,
+        label: sd.label,
+        kmh: vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null,
+        count: vals.length,
+      };
+    });
+
+    let speedInfo = null;
+    let liveMin = routeDef.baseline_minutes || 30;
+    let extraMin = 0;
+
+    if (allSamples.length > 0) {
+      const avgKmh = Math.round(allSamples.reduce((a, b) => a + b.kmh, 0) / allSamples.length);
+      const sorted = [...allSamples].sort((a, b) => a.kmh - b.kmh);
+      const p10Idx = Math.max(0, Math.floor(sorted.length * 0.1));
+      const bItem = sorted[p10Idx];
+      const loItem = sorted[0];
+      const hiItem = sorted[sorted.length - 1];
+
+      const freeKmh = 64.0;
+      const ratio = Math.max(1.0, Math.min(2.6, freeKmh / Math.max(15.0, avgKmh)));
+      liveMin = Math.round((routeDef.baseline_minutes || 30) * ratio);
+      if (bItem.kmh <= 22) liveMin += 8;
+      else if (bItem.kmh <= 35) liveMin += 4;
+      extraMin = Math.max(0, liveMin - (routeDef.baseline_minutes || 30));
+
+      speedInfo = {
+        avg_kmh: avgKmh,
+        min_kmh: bItem.kmh,
+        bottleneck_road: bItem.roadClean,
+        lowest_kmh: loItem.kmh,
+        lowest_road: loItem.roadClean,
+        highest_kmh: hiItem.kmh,
+        highest_road: hiItem.roadClean,
+        detector_count: allSamples.length,
+        live_min: liveMin,
+        extra_min: extraMin,
+        segments: segOut,
+        slow_cameras: slowCameras,
+      };
+    }
+
+    const cameras = (routeDef.curated_cameras || []).map((c) => {
+      const kmh = c.near_det_id && spMap[c.near_det_id] != null ? spMap[c.near_det_id] : null;
+      return {
+        key: c.key,
+        label: c.label,
+        kmh,
+        img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
+        alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
+      };
+    });
+
+    return {
+      speedInfo,
+      liveMin,
+      extraMin,
+      slowCameras,
+      cameras,
+      toll: calcTunnelsToll(routeDef.tunnels || [], hktDate),
+    };
+  }
+
+  function encodeTripShare(trip) {
+    const payload = {
+      v: 1,
+      o: trip.originName,
+      d: trip.destName,
+      r: (trip.routes || []).map((rt) =>
+        rt.is_custom
+          ? {
+              c: 1,
+              n: rt.name,
+              bm: rt.baseline_minutes,
+              dk: rt.distance_km,
+              u: rt.gmaps_url,
+              t: rt.tunnels || [],
+              k: rt.incident_kws || [],
+              sd: rt.segments_def || [],
+              od: rt.ordered_detectors || [],
+              cc: rt.curated_cameras || [],
+            }
+          : { c: 0, id: rt.id }
+      ),
+    };
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function decodeTripShare(encoded) {
+    try {
+      const pad = encoded.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((encoded.length + 3) % 4);
+      const bin = atob(pad);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const payload = JSON.parse(new TextDecoder().decode(bytes));
+      if (!payload || !payload.o || !payload.d || !Array.isArray(payload.r)) return null;
+      return {
+        id: `trip_${Date.now().toString(36)}`,
+        originName: String(payload.o).slice(0, 24),
+        destName: String(payload.d).slice(0, 24),
+        routes: payload.r.slice(0, 10).map((item, idx) =>
+          item.c === 1
+            ? {
+                id: `custom_imp_${Date.now().toString(36)}_${idx}`,
+                is_custom: true,
+                name: String(item.n || "自訂路線").slice(0, 28),
+                short_name: String(item.n || "自訂路線").slice(0, 10),
+                baseline_minutes: Number(item.bm) || 30,
+                distance_km: Number(item.dk) || 20,
+                gmaps_url: String(item.u || ""),
+                tunnels: Array.isArray(item.t) ? item.t : [],
+                incident_kws: Array.isArray(item.k) ? item.k : [],
+                segments_def: Array.isArray(item.sd) ? item.sd : [],
+                ordered_detectors: Array.isArray(item.od) ? item.od : [],
+                curated_cameras: Array.isArray(item.cc) ? item.cc : [],
+              }
+            : { id: String(item.id || ""), is_custom: false }
+        ),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  window.HKRouteEngine = {
+    expandAndParseMapsUrl,
+    traceDrivingRoute,
+    compileCustomRoute,
+    evaluateCustomRoute,
+    calcTunnelsToll,
+    shortenSpotName,
+    encodeTripShare,
+    decodeTripShare,
+  };
+})();
