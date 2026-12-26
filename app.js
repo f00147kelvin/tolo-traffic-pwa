@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v58";
+  const APP_VERSION = "v59";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
