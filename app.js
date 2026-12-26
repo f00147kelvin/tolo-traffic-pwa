@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v39";
+  const APP_VERSION = "v40";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -16,11 +16,10 @@
       is_custom: false,
       name: "吐露港公路",
       short_name: "吐露港公路",
-      baseline_minutes: 29,
+      baseline_minutes: 31,
       distance_km: 32.5,
       tunnels: [],
-      gmaps_url:
-        "https://www.google.com/maps/dir/22.430695,114.0373031/%E5%A4%A7%E5%9C%8D/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m19!4m18!1m1!4e1!1m5!1m4!1s0x3404070974c05b8d:0x88fb0052e6a45f00!8m2!3d22.371979!4d114.1750433!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
+      gmaps_url: "https://maps.app.goo.gl/b7KLjpWwvHNWf5EH8",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "BC101F", label: "② 新田錦繡花園" },
@@ -42,11 +41,10 @@
       is_custom: false,
       name: "大欖隧道 ➔ 城門隧道",
       short_name: "大欖＋城隧",
-      baseline_minutes: 32,
+      baseline_minutes: 34,
       distance_km: 28.6,
       tunnels: ["tailam", "shingmun"],
-      gmaps_url:
-        "https://www.google.com/maps/dir/22.4306744,114.0373271/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m12!4m11!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
+      gmaps_url: "https://maps.app.goo.gl/ewEjvT5wSRgDb4sH6",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "TDS30006", label: "② 青朗凹頭" },
@@ -67,11 +65,10 @@
       is_custom: false,
       name: "大欖隧道 ➔ 大埔道",
       short_name: "大欖＋大埔道",
-      baseline_minutes: 34,
+      baseline_minutes: 35,
       distance_km: 29.4,
       tunnels: ["tailam"],
-      gmaps_url:
-        "https://www.google.com/maps/dir/22.4306901,114.0373293/Tai+Po+Road/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m18!4m17!1m1!4e1!1m5!1m4!1s0x3404074c55c2617b:0x8b4a1b8e004444b4!8m2!3d22.3535889!4d114.1572807!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
+      gmaps_url: "https://maps.app.goo.gl/YQ92UBqJv7EzHhsW7",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "TDS30006", label: "② 青朗凹頭" },
@@ -91,11 +88,10 @@
       is_custom: false,
       name: "屯門公路 ➔ 大埔道",
       short_name: "屯公＋大埔道",
-      baseline_minutes: 42,
+      baseline_minutes: 43,
       distance_km: 39.8,
       tunnels: [],
-      gmaps_url:
-        "https://www.google.com/maps/dir/22.430677,114.0373471/22.3646195,114.0418202/22.370366,114.172765/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m17!4m16!1m1!4e1!1m1!4e1!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
+      gmaps_url: "https://maps.app.goo.gl/iUTRyqutRJ2NNoF26",
       cameras: [
         { key: "SW112F", label: "① 元公十八鄉" },
         { key: "SW109F", label: "② 元公洪天路" },
@@ -283,8 +279,9 @@
     const clean = String(gmapsUrl || "https://www.google.com/maps");
     if (isAndroid()) {
       const stripped = clean.replace(/^https?:\/\//i, "");
+      const fallback = encodeURIComponent(clean);
       return {
-        google_maps: `intent://${stripped}#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`,
+        google_maps: `intent://${stripped}#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;S.browser_fallback_url=${fallback};end`,
         use_blank: false,
       };
     }
