@@ -1856,3 +1856,605 @@ body {
 .toast-banner.show {
   transform: translateX(-50%) translateY(0);
 }
+
+/* ==========================================================================
+   Settings: Theme & Car Ambient Lighting Controls
+   ========================================================================== */
+.theme-ambient-box {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.setting-section-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.theme-mode-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.ambient-mode-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.ambient-mode-row .chip {
+  padding: 6px 3px;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ambient-swatches-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--border);
+}
+
+.ambient-sub-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.ambient-swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.amb-color-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.amb-color-dot.active {
+  border-color: #ffffff;
+  transform: scale(1.14);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45);
+}
+
+.amb-grad-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.amb-grad-pill.active {
+  border-color: rgba(56, 189, 248, 0.75);
+  background: rgba(56, 189, 248, 0.18);
+}
+
+.amb-grad-bar {
+  width: 22px;
+  height: 10px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.ambient-intensity-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip.mini-chip {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.ambient-music-status {
+  display: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #86efac;
+  line-height: 1.4;
+}
+
+.ambient-music-status.show {
+  display: block;
+}
+
+/* ==========================================================================
+   Car Cockpit Ambient Lighting Visual Layers (MBUX / iDrive Style)
+   ========================================================================== */
+:root {
+  --amb-c1: #38bdf8;
+  --amb-c2: #10b981;
+  --amb-grad: linear-gradient(90deg, #f59e0b, #10b981, #38bdf8, #a855f7, #f59e0b);
+  --amb-alpha: 0.72;
+  --amb-beat: 1;
+}
+
+body.amb-lvl-low {
+  --amb-alpha: 0.42;
+}
+
+body.amb-lvl-med {
+  --amb-alpha: 0.72;
+}
+
+body.amb-lvl-high {
+  --amb-alpha: 1;
+}
+
+.ambient-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+body.ambient-on .ambient-layer {
+  opacity: var(--amb-alpha);
+}
+
+.ambient-top-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, var(--amb-c1), var(--amb-c2), var(--amb-c1));
+  box-shadow: 0 0 14px var(--amb-c1), 0 0 28px var(--amb-c2);
+  opacity: calc(0.9 * var(--amb-beat));
+}
+
+.ambient-top-wash {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 92px;
+  background: radial-gradient(ellipse 80% 100% at 50% 0%, color-mix(in srgb, var(--amb-c1) 34%, transparent), transparent 76%);
+  opacity: calc(0.85 * var(--amb-beat));
+}
+
+.ambient-side-aura {
+  position: fixed;
+  inset: 0;
+  box-shadow:
+    inset 3px 0 18px color-mix(in srgb, var(--amb-c1) 36%, transparent),
+    inset -3px 0 18px color-mix(in srgb, var(--amb-c2) 36%, transparent),
+    inset 0 -3px 16px color-mix(in srgb, var(--amb-c2) 28%, transparent);
+  opacity: calc(0.8 * var(--amb-beat));
+}
+
+/* Flowing Multi-Color Gradient Mode */
+body.amb-gradient .ambient-top-strip {
+  background: var(--amb-grad);
+  background-size: 260% 100%;
+  animation: ambFlow 5.5s linear infinite;
+}
+
+body.amb-gradient .ambient-top-wash,
+body.amb-gradient .ambient-side-aura {
+  animation: ambHueCycle 7s linear infinite;
+}
+
+@keyframes ambFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 260% 50%; }
+}
+
+@keyframes ambHueCycle {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+/* Breathing Mode */
+body.amb-breathe .ambient-top-strip,
+body.amb-breathe .ambient-top-wash,
+body.amb-breathe .ambient-side-aura {
+  animation: ambBreathe 3.6s ease-in-out infinite;
+}
+
+@keyframes ambBreathe {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+/* Music Mode: Sleek 5-bar Live Spectrum Indicator at Top Center */
+.ambient-eq-dock {
+  position: fixed;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  align-items: flex-end;
+  gap: 3px;
+  height: 12px;
+  padding: 0 6px;
+}
+
+.ambient-eq-dock.active {
+  display: flex;
+}
+
+.ambient-eq-bar {
+  width: 3px;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--amb-c1), var(--amb-c2));
+  box-shadow: 0 0 6px var(--amb-c1);
+  transform-origin: bottom center;
+  transform: scaleY(0.25);
+  transition: transform 0.06s linear;
+}
+
+/* Synced Cockpit Card Rim Accents when Ambient Light is ON */
+body.ambient-on .route-card.recommended {
+  border-color: color-mix(in srgb, var(--amb-c1) 75%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--amb-c1) 28%, transparent),
+    0 4px 20px color-mix(in srgb, var(--amb-c1) 20%, transparent);
+}
+
+body.ambient-on .route-header {
+  border-color: color-mix(in srgb, var(--amb-c2) 45%, var(--border));
+}
+
+body.ambient-on .toll-pill-btn {
+  border-color: color-mix(in srgb, var(--amb-c1) 58%, transparent);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--amb-c1) 22%, transparent);
+}
+
+body.amb-gradient .route-card.recommended {
+  animation: ambCardPulse 6s linear infinite;
+}
+
+@keyframes ambCardPulse {
+  0%, 100% {
+    border-color: rgba(245, 158, 11, 0.72);
+    box-shadow: 0 4px 20px rgba(245, 158, 11, 0.2);
+  }
+  33% {
+    border-color: rgba(16, 185, 129, 0.75);
+    box-shadow: 0 4px 20px rgba(16, 185, 129, 0.22);
+  }
+  66% {
+    border-color: rgba(56, 189, 248, 0.78);
+    box-shadow: 0 4px 20px rgba(56, 189, 248, 0.24);
+  }
+}
+
+/* ==========================================================================
+   Day Mode (☀️ Crisp CarPlay High-Contrast Daylight Driving Theme)
+   ========================================================================== */
+body.theme-day {
+  --bg: #eef2f7;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --border: rgba(15, 23, 42, 0.12);
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #0284c7;
+  --green-bg: rgba(22, 163, 74, 0.14);
+  --yellow-bg: rgba(217, 119, 6, 0.14);
+  --red-bg: rgba(220, 38, 38, 0.14);
+}
+
+body.theme-day .route-card,
+body.theme-day .route-header,
+body.theme-day .icon-btn,
+body.theme-day .trip-tab {
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+}
+
+body.theme-day .toll-pill-btn {
+  background: #ffffff;
+  border-color: rgba(2, 132, 199, 0.35);
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+body.theme-day .trip-tab.active {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(2, 132, 199, 0.55);
+  color: #0369a1;
+}
+
+body.theme-day .trip-tab-x {
+  background: rgba(15, 23, 42, 0.08);
+  color: #475569;
+}
+
+body.theme-day .trip-tab.active .trip-tab-x {
+  background: rgba(220, 38, 38, 0.14);
+  color: #dc2626;
+}
+
+body.theme-day .trip-tab-move {
+  background: rgba(2, 132, 199, 0.16);
+  color: #0369a1;
+}
+
+body.theme-day .trip-tab.add-trip-tab {
+  background: rgba(22, 163, 74, 0.1);
+  border-color: rgba(22, 163, 74, 0.5);
+  color: #15803d;
+}
+
+body.theme-day .mini-action-btn {
+  color: #1e293b;
+}
+
+body.theme-day .mini-action-btn.primary {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(2, 132, 199, 0.4);
+  color: #0369a1;
+}
+
+body.theme-day .mini-action-btn.danger {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #dc2626;
+}
+
+body.theme-day .rec-tag {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+body.theme-day .delay-pill.ok,
+body.theme-day .speed-seg-val.ok,
+body.theme-day .cctv-cap-speed.ok,
+body.theme-day .speed-cell.ext.hi .speed-ext-tag {
+  color: #15803d;
+}
+
+body.theme-day .delay-pill.warn,
+body.theme-day .speed-seg-val.warn,
+body.theme-day .cctv-cap-speed.warn,
+body.theme-day .cctv-row-label.alert,
+body.theme-day .speed-cell.ext.lo .speed-ext-tag {
+  color: #b45309;
+}
+
+body.theme-day .delay-pill.bad,
+body.theme-day .speed-seg-val.bad,
+body.theme-day .cctv-cap-speed.bad,
+body.theme-day .cctv-row-label.alert.has-red,
+body.theme-day .speed-cell.ext.lo.bad .speed-ext-tag {
+  color: #dc2626;
+}
+
+body.theme-day .speed-ext-road,
+body.theme-day .cctv-cap-road,
+body.theme-day .route-manage-title {
+  color: #0f172a;
+}
+
+body.theme-day .toll-chip {
+  color: #334155;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+body.theme-day .nav-link.primary {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(2, 132, 199, 0.45);
+  color: #0369a1;
+}
+
+body.theme-day .modal-backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+body.theme-day .chip {
+  color: #334155;
+}
+
+body.theme-day .chip.active {
+  background: rgba(2, 132, 199, 0.14);
+  border-color: rgba(2, 132, 199, 0.6);
+  color: #0369a1;
+}
+
+body.theme-day .ambient-swatches-wrap {
+  background: #f8fafc;
+}
+
+body.theme-day .ambient-music-status {
+  color: #15803d;
+}
+
+body.theme-day .guide-open-btn {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(16, 185, 129, 0.14), rgba(2, 132, 199, 0.14));
+  color: #0f172a;
+}
+
+body.theme-day .guide-open-arrow {
+  background: #ffffff;
+  color: #0369a1;
+}
+
+body.theme-day .app-download-title {
+  color: #0f172a;
+}
+
+body.theme-day .app-download-url-row {
+  background: #f8fafc;
+}
+
+body.theme-day .app-download-url {
+  color: #0284c7;
+}
+
+body.theme-day .app-dl-copy-btn,
+body.theme-day .app-dl-btn.install {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
+}
+
+body.theme-day .app-dl-btn.share {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(2, 132, 199, 0.16));
+  color: #065f46;
+}
+
+body.theme-day .toll-board-clock {
+  color: #0369a1;
+}
+
+body.theme-day .toll-live-countdown {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+body.theme-day .vehicle-chip {
+  color: #334155;
+}
+
+body.theme-day .vehicle-chip.active {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(2, 132, 199, 0.18));
+  color: #0f172a;
+}
+
+body.theme-day .toll-tunnel-card {
+  background: #f8fafc;
+}
+
+body.theme-day .toll-tunnel-card.tier-peak {
+  background: rgba(239, 68, 68, 0.08);
+}
+
+body.theme-day .toll-tunnel-card.tier-trans_up {
+  background: rgba(249, 115, 22, 0.08);
+}
+
+body.theme-day .toll-tunnel-card.tier-normal {
+  background: rgba(245, 158, 11, 0.08);
+}
+
+body.theme-day .toll-tunnel-card.tier-trans_down {
+  background: rgba(14, 165, 233, 0.08);
+}
+
+body.theme-day .toll-tunnel-card.tier-offpeak {
+  background: rgba(34, 197, 94, 0.08);
+}
+
+body.theme-day .toll-tunnel-name {
+  color: #0f172a;
+}
+
+body.theme-day .toll-tunnel-next {
+  color: #334155;
+}
+
+body.theme-day .toll-tunnel-price {
+  color: #0f172a;
+}
+
+body.theme-day .toll-tunnel-price.tier-peak,
+body.theme-day .toll-tier-badge.tier-peak {
+  color: #dc2626;
+}
+
+body.theme-day .toll-tunnel-price.tier-trans_up,
+body.theme-day .toll-tier-badge.tier-trans_up {
+  color: #c2410c;
+}
+
+body.theme-day .toll-tunnel-price.tier-normal,
+body.theme-day .toll-tier-badge.tier-normal {
+  color: #b45309;
+}
+
+body.theme-day .toll-tunnel-price.tier-trans_down,
+body.theme-day .toll-tier-badge.tier-trans_down {
+  color: #0369a1;
+}
+
+body.theme-day .toll-tunnel-price.tier-offpeak,
+body.theme-day .toll-tier-badge.tier-offpeak {
+  color: #15803d;
+}
+
+body.theme-day .toll-tier-badge {
+  color: #334155;
+}
+
+body.theme-day .form-field label,
+body.theme-day .empty-trip-card p {
+  color: #334155;
+}
+
+body.theme-day .form-status-box {
+  color: #0369a1;
+}
+
+body.theme-day .form-status-box.err {
+  color: #b91c1c;
+}
+
+body.theme-day .form-status-box.ok {
+  color: #15803d;
+}
+
+body.theme-day .short-link-helper {
+  color: #92400e;
+}
+
+body.theme-day .demo-active-bar {
+  color: #92400e;
+}
+
+body.theme-day .demo-exit-btn {
+  background: rgba(15, 23, 42, 0.1);
+  color: #0f172a;
+}
+
+body.theme-day .toast-banner {
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+}
+
+body.theme-day .amb-color-dot {
+  border-color: rgba(15, 23, 42, 0.18);
+}
+
+body.theme-day .amb-color-dot.active {
+  border-color: #0f172a;
+}
+
+body.theme-day #testAlertPopupBtn {
+  color: #b91c1c !important;
+  border-color: rgba(220, 38, 38, 0.45) !important;
+  background: rgba(239, 68, 68, 0.08);
+}
+
+body.theme-day #resetDefaultTripBtn {
+  color: #334155 !important;
+  border-color: rgba(15, 23, 42, 0.22) !important;
+}
+
+body.theme-day #importTripSummary {
+  color: #1e293b !important;
+}
