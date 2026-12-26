@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v36";
+  const APP_VERSION = "v37";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -1516,8 +1516,8 @@
       const shareUrl = `${base}?import=${encodeURIComponent(code)}`;
       if (navigator.share) {
         await navigator.share({
-          title: `香港路況通：${trip.originName} ➔ ${trip.destName}`,
-          text: `匯入我設定好嘅「${trip.originName} ➔ ${trip.destName}」實時路況同 CCTV 路線：`,
+          title: `今日行邊：${trip.originName} ➔ ${trip.destName}`,
+          text: `用「今日行邊」匯入我設定好嘅「${trip.originName} ➔ ${trip.destName}」實時路況同 CCTV 路線：`,
           url: shareUrl,
         });
       } else if (navigator.clipboard) {
