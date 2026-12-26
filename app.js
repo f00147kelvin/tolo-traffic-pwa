@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v35";
+  const APP_VERSION = "v36";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -201,6 +201,15 @@
     tripRoutesManageList: document.getElementById("tripRoutesManageList"),
     saveTripBtn: document.getElementById("saveTripBtn"),
     deleteTripBtn: document.getElementById("deleteTripBtn"),
+    manualImportWrap: document.getElementById("manualImportWrap"),
+    manualImportInput: document.getElementById("manualImportInput"),
+    manualImportBtn: document.getElementById("manualImportBtn"),
+    importTripModal: document.getElementById("importTripModal"),
+    closeImportTripBtn: document.getElementById("closeImportTripBtn"),
+    importTripSummary: document.getElementById("importTripSummary"),
+    importTripStatus: document.getElementById("importTripStatus"),
+    confirmImportTripBtn: document.getElementById("confirmImportTripBtn"),
+    cancelImportTripBtn: document.getElementById("cancelImportTripBtn"),
     // Add Route Modal
     addRouteModal: document.getElementById("addRouteModal"),
     addRouteModalTitle: document.getElementById("addRouteModalTitle"),
@@ -1207,6 +1216,7 @@
       els.tripRoutesManageWrap.style.display = "block";
       renderManageRoutesList(trip);
       els.deleteTripBtn.style.display = trips.length > 1 ? "inline-block" : "none";
+      if (els.manualImportWrap) els.manualImportWrap.style.display = "none";
     } else {
       if (trips.length >= MAX_TRIPS) {
         showToast(`最多可建立 ${MAX_TRIPS} 個行程，請先刪除舊行程`);
@@ -1217,6 +1227,10 @@
       els.tripDestInput.value = "";
       els.tripRoutesManageWrap.style.display = "none";
       els.deleteTripBtn.style.display = "none";
+      if (els.manualImportWrap) {
+        els.manualImportWrap.style.display = "block";
+        els.manualImportInput.value = "";
+      }
     }
     els.tripModal.classList.add("open");
   }
@@ -1388,7 +1402,112 @@
     showToast(`已加入路線：${toSave.name}`);
   });
 
-  // --- 1-Tap Trip Share & Import ---
+  // --- 1-Tap Trip Share & Reliable In-App Import Modal (v2 compact links!) ---
+  let pendingImportTrip = null;
+
+  function openImportModalWithDecoded(decoded) {
+    if (!decoded) {
+      showToast("分享連結已損壞或不完整，請叫朋友用最新版重新按 🔗 分享");
+      return;
+    }
+    if (trips.length >= MAX_TRIPS) {
+      showToast(`行程已滿 ${MAX_TRIPS} 個，請先刪除舊行程再匯入`);
+      return;
+    }
+    pendingImportTrip = decoded;
+    const names = (decoded.routes || [])
+      .map((r) => (!r.is_custom && BUILTIN_ROUTES[r.id] ? BUILTIN_ROUTES[r.id].name : r.name))
+      .filter(Boolean);
+    els.importTripSummary.innerHTML = `
+      <div><strong>行程：</strong>${escapeHtml(decoded.originName)} ➔ ${escapeHtml(decoded.destName)}</div>
+      <div style="margin-top:4px;"><strong>包含 ${decoded.routes.length} 條路線：</strong>${escapeHtml(names.join("、") || "自訂路線")}</div>
+      <div style="margin-top:6px;font-size:12px;color:#94a3b8;">匯入時會自動配對最新全港運輸署車速探測器同沿途高清 CCTV。</div>`;
+    els.importTripStatus.className = "form-status-box";
+    els.importTripStatus.textContent = "";
+    els.confirmImportTripBtn.disabled = false;
+    els.confirmImportTripBtn.textContent = "✅ 立即匯入";
+    els.importTripModal.classList.add("open");
+  }
+
+  function closeImportModal() {
+    els.importTripModal.classList.remove("open");
+    pendingImportTrip = null;
+  }
+  els.closeImportTripBtn.addEventListener("click", closeImportModal);
+  els.cancelImportTripBtn.addEventListener("click", closeImportModal);
+
+  els.confirmImportTripBtn.addEventListener("click", async () => {
+    if (!pendingImportTrip) return;
+    const decoded = pendingImportTrip;
+    els.confirmImportTripBtn.disabled = true;
+    els.confirmImportTripBtn.textContent = "⏳ 正在匯入及配對...";
+    els.importTripStatus.className = "form-status-box show";
+    els.importTripStatus.textContent = "正在準備全港運輸署探測器資料庫...";
+
+    try {
+      const finalRoutes = [];
+      let catalog = null;
+      const total = (decoded.routes || []).length;
+      for (let i = 0; i < total; i++) {
+        const rt = decoded.routes[i];
+        if (!rt.is_custom || !rt.needs_compile) {
+          finalRoutes.push(rt);
+          continue;
+        }
+        if (!catalog) catalog = await ensureHkCatalog();
+        els.importTripStatus.textContent = `正在自動配對第 ${i + 1}/${total} 條路線：${rt.name}...`;
+        const parsed = await Engine.expandAndParseMapsUrl(rt.gmaps_url, (st) => {
+          els.importTripStatus.textContent = `第 ${i + 1}/${total} 條（${rt.name}）：${st}`;
+        });
+        const traced = await Engine.traceDrivingRoute(parsed.stops, parsed.avoidTolls);
+        const compiled = Engine.compileCustomRoute(catalog, traced, {
+          cleanUrl: parsed.cleanUrl,
+          avoidTolls: parsed.avoidTolls,
+          customName: rt.name,
+        });
+        delete compiled._preview;
+        finalRoutes.push(compiled);
+      }
+
+      const newTrip = {
+        id: `trip_${Date.now().toString(36)}`,
+        originName: decoded.originName,
+        destName: decoded.destName,
+        routes: finalRoutes,
+      };
+      trips.push(newTrip);
+      activeTripId = newTrip.id;
+      currentDemo = "";
+      saveTrips();
+      renderTripTabs();
+      closeImportModal();
+      runCheck();
+      showToast(`✅ 已成功匯入「${newTrip.originName} ➔ ${newTrip.destName}」！`);
+    } catch (err) {
+      els.importTripStatus.className = "form-status-box show err";
+      els.importTripStatus.textContent = `匯入失敗：${err.message || err}`;
+      els.confirmImportTripBtn.disabled = false;
+      els.confirmImportTripBtn.textContent = "🔄 重試匯入";
+    }
+  });
+
+  if (els.manualImportBtn) {
+    els.manualImportBtn.addEventListener("click", () => {
+      const raw = (els.manualImportInput.value || "").trim();
+      if (!raw) {
+        showToast("請先貼上分享訊息或連結");
+        return;
+      }
+      const decoded = Engine.decodeTripShare(raw);
+      if (!decoded) {
+        showToast("無法解析此連結（可能被截斷），請叫朋友用 v36 重新按 🔗 分享");
+        return;
+      }
+      els.tripModal.classList.remove("open");
+      openImportModalWithDecoded(decoded);
+    });
+  }
+
   els.shareTripBtn.addEventListener("click", async () => {
     const trip = getActiveTrip();
     try {
@@ -1403,7 +1522,7 @@
         });
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareUrl);
-        showToast("已複製行程分享連結！貼畀朋友一撳即匯入");
+        showToast("已複製短版行程分享連結！貼畀朋友一撳即匯入");
       } else {
         prompt("複製以下連結分享畀朋友：", shareUrl);
       }
@@ -1416,22 +1535,11 @@
     const params = new URLSearchParams(window.location.search);
     const imp = params.get("import");
     if (!imp) return;
-    const decoded = Engine.decodeTripShare(imp);
-    if (!decoded) return;
-    if (trips.length >= MAX_TRIPS) {
-      showToast(`行程已滿 ${MAX_TRIPS} 個，請先刪除舊行程再匯入`);
-      return;
-    }
-    const ok = confirm(`要匯入朋友分享嘅行程「${decoded.originName} ➔ ${decoded.destName}」（共 ${decoded.routes.length} 條路線）嗎？`);
-    if (ok) {
-      trips.push(decoded);
-      activeTripId = decoded.id;
-      saveTrips();
-      showToast(`已匯入行程：${decoded.originName} ➔ ${decoded.destName}`);
-    }
     try {
       window.history.replaceState({}, "", window.location.pathname);
     } catch {}
+    const decoded = Engine.decodeTripShare(imp);
+    openImportModalWithDecoded(decoded);
   }
 
   // --- Settings & Demo ---
