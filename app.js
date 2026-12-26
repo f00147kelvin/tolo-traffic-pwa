@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v48";
+  const APP_VERSION = "v49";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -279,10 +279,13 @@
     return /Android/i.test(navigator.userAgent || "");
   }
 
-  function buildGmapsNavLink(gmapsUrl) {
-    // Keep Google Maps's exact expanded /maps/dir/.../data=... URL verbatim!
-    // Never rewrite into ?api=1 or invent highway coordinates (which Google reverse-geocodes onto side streets / opposite lanes).
-    const clean = String(gmapsUrl || "https://www.google.com/maps").trim();
+  function buildGmapsNavLink(gmapsUrl, avoidTolls) {
+    // Keep Google Maps's exact expanded /maps/dir/.../data=... URL verbatim, while enforcing the route's exact toll flag (!2b0 allow tolls vs !2b1 avoid tolls)
+    // so tapping a free route never leaves "Avoid tolls" stuck ON for the next toll route (and vice versa)!
+    let clean = String(gmapsUrl || "https://www.google.com/maps").trim();
+    if (typeof avoidTolls === "boolean" && Engine && Engine.enforceGoogleMapsTollFlag) {
+      clean = Engine.enforceGoogleMapsTollFlag(clean, avoidTolls);
+    }
     if (isAndroid()) {
       const stripped = clean.replace(/^https?:\/\//i, "");
       return {
@@ -860,20 +863,31 @@
           extra_min: extraMin,
           speed_info: sp,
           toll: Engine.calcTunnelsToll(tpl.tunnels, hktDate),
-          nav_links: buildGmapsNavLink(tpl.gmaps_url),
+          nav_links: buildGmapsNavLink(tpl.gmaps_url, (tpl.tunnels || []).length === 0),
           slow_cameras: slowCams,
           cameras: cams,
         });
       } else if (ref.is_custom) {
-        const ev = Engine.evaluateCustomRoute(ref, liveFeed.all_speeds, hktDate, bust);
+        // Auto-heal toll detection for already-saved custom routes (e.g. routes passing through WHC/CHT/EHC/Tai Lam that previously had !2b1)
+        let effectiveRef = ref;
+        if ((!ref.tunnels || ref.tunnels.length === 0) && Engine.detectTunnelsFromText) {
+          const detText = (ref.ordered_detectors || []).map((d) => d[1] || "").join(" ");
+          const healedTunnels = Engine.detectTunnelsFromText(detText, ref.name || "");
+          if (healedTunnels.length > 0) {
+            effectiveRef = { ...ref, tunnels: healedTunnels, avoid_tolls: false };
+          }
+        }
+        const ev = Engine.evaluateCustomRoute(effectiveRef, liveFeed.all_speeds, hktDate, bust);
+        const hasToll = (effectiveRef.tunnels || []).length > 0;
+        const shouldAvoidTolls = hasToll ? false : effectiveRef.avoid_tolls === true || /!2b1\b/.test(effectiveRef.gmaps_url || "");
         out.push({
-          ...ref,
+          ...effectiveRef,
           duration_min: ev.liveMin,
-          static_duration_min: ref.baseline_minutes || 30,
+          static_duration_min: effectiveRef.baseline_minutes || 30,
           extra_min: ev.extraMin,
           speed_info: ev.speedInfo,
           toll: ev.toll,
-          nav_links: buildGmapsNavLink(ref.gmaps_url),
+          nav_links: buildGmapsNavLink(effectiveRef.gmaps_url, shouldAvoidTolls),
           slow_cameras: ev.slowCameras,
           cameras: ev.cameras,
         });
