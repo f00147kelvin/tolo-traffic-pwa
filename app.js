@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v26";
+  const APP_VERSION = "v27";
   const STORAGE_KEY = "tolo_static_pwa_v3";
   const AUTO_REFRESH_SECONDS = 60;
 
@@ -94,46 +94,61 @@
     },
   ];
 
-  // Live-verified working HK Transport Dept cameras grouped per route
+  // Live-verified working HK Transport Dept cameras — 100% strictly ON-ROUTE and ordered LEFT-TO-RIGHT (元朗天后廟 ➔ 大圍培僑書院)
   const ROUTE_CAMERAS = {
     tolo: [
-      { key: "TDS90083", label: "新田公路米埔隴" },
-      { key: "AID09156", label: "粉嶺公路粉嶺站" },
-      { key: "FH708F", label: "粉嶺公路轉車站" },
-      { key: "TDSTPR10001", label: "元洲仔（近吐露港）" },
-      { key: "TDSTPR10012", label: "馬料水赤泥坪" },
-      { key: "TDS90001", label: "吐露港近凱悅" },
-      { key: "TDS90002", label: "吐露港沙田馬房" },
-      { key: "AID09122", label: "吐露港污水處理廠" },
-      { key: "ST750F", label: "大埔公路沙田段" },
+      { key: "SW113F", label: "① 博愛交匯處" },
+      { key: "BC101F", label: "② 新田錦繡花園" },
+      { key: "BC102F", label: "③ 新田米埔" },
+      { key: "FH104F", label: "④ 粉嶺公路古洞" },
+      { key: "FH706F", label: "⑤ 粉嶺站" },
+      { key: "TP113F", label: "⑥ 康樂園" },
+      { key: "TH703F", label: "⑦ 吐露港馬窩" },
+      { key: "TH110F", label: "⑧ 吐露港科學園" },
+      { key: "ST701F", label: "⑨ 吐露港污水廠" },
+      { key: "AID90009", label: "⑩ 沙田瀝源邨" },
+      { key: "TDS90010", label: "⑪ 沙田站落大圍" },
+      { key: "ST112F", label: "⑫ 美田路迴旋處" },
     ],
     tailam_shingmun: [
-      { key: "TDS30006", label: "青朗公路凹頭" },
-      { key: "TDS30002", label: "青朗公路八鄉" },
-      { key: "AID03201", label: "大欖隧道九龍出口" },
-      { key: "TDS91004", label: "屯門公路汀九" },
-      { key: "AID09110", label: "城門隧道沙田入口" },
-      { key: "AID09112", label: "城門公路美田路" },
+      { key: "SW113F", label: "① 博愛交匯處" },
+      { key: "TDS30006", label: "② 青朗凹頭" },
+      { key: "TDS30002", label: "③ 青朗八鄉" },
+      { key: "AID03201", label: "④ 大欖九龍出口" },
+      { key: "TR105F", label: "⑤ 屯公汀九" },
+      { key: "TR101F", label: "⑥ 屯公柴灣角" },
+      { key: "AID09104", label: "⑦ 象鼻山愉景新城" },
+      { key: "AID09109", label: "⑧ 象鼻山城隧口" },
+      { key: "AID09110", label: "⑨ 城隧沙田出口" },
+      { key: "AID09112", label: "⑩ 城隧落美田路" },
+      { key: "ST112F", label: "⑪ 美田路迴旋處" },
     ],
     tailam_taiporoad: [
-      { key: "TDS30002", label: "青朗公路八鄉" },
-      { key: "AID03201", label: "大欖隧道九龍出口" },
-      { key: "AID03115", label: "青朗公路汀九" },
-      { key: "AID09112", label: "美田路（近培僑）" },
-      { key: "ST750F", label: "大埔公路沙田段" },
+      { key: "SW113F", label: "① 博愛交匯處" },
+      { key: "TDS30006", label: "② 青朗凹頭" },
+      { key: "TDS30002", label: "③ 青朗八鄉" },
+      { key: "AID03201", label: "④ 大欖九龍出口" },
+      { key: "TR105F", label: "⑤ 屯公汀九" },
+      { key: "TW120F", label: "⑥ 荃灣路大涌道" },
+      { key: "AID05207", label: "⑦ 荃灣路葵涌公園" },
+      { key: "AID07201", label: "⑧ 呈祥道清麗苑" },
+      { key: "K802F", label: "⑨ 呈祥道明愛醫院" },
+      { key: "ST112F", label: "⑩ 大圍美田路" },
     ],
     tmr_taiporoad: [
-      { key: "SW112F", label: "元朗公路十八鄉" },
-      { key: "SW109F", label: "元朗公路洪天路" },
-      { key: "SW108F", label: "元朗公路丹桂村" },
-      { key: "TDS91041", label: "元公港深西部公路" },
-      { key: "TR706F", label: "屯門公路兆康站" },
-      { key: "TR119F", label: "屯門公路三聖墟" },
-      { key: "TR116F", label: "屯門公路小欖段" },
-      { key: "TR107F", label: "屯門公路深井段" },
-      { key: "TR105F", label: "屯門公路汀九段" },
-      { key: "TW120F", label: "荃灣路大涌道" },
-      { key: "AID09112", label: "美田路（近培僑）" },
+      { key: "SW112F", label: "① 元公十八鄉" },
+      { key: "SW109F", label: "② 元公洪天路" },
+      { key: "SW108F", label: "③ 元公丹桂村" },
+      { key: "TDS91041", label: "④ 元公港深西部" },
+      { key: "TR706F", label: "⑤ 屯公兆康站" },
+      { key: "TR119F", label: "⑥ 屯公三聖墟" },
+      { key: "TR116F", label: "⑦ 屯公小欖段" },
+      { key: "TR107F", label: "⑧ 屯公深井段" },
+      { key: "TR105F", label: "⑨ 屯公汀九段" },
+      { key: "TW120F", label: "⑩ 荃灣路大涌道" },
+      { key: "AID07201", label: "⑪ 呈祥道清麗苑" },
+      { key: "K802F", label: "⑫ 呈祥道明愛醫院" },
+      { key: "ST112F", label: "⑬ 大圍美田路" },
     ],
   };
 
@@ -203,10 +218,9 @@
   }
 
   const prefs = loadPrefs();
+  // One-way locked: 元朗天后廟 ➔ 大圍培僑書院 (return trip disabled)
+  prefs.direction = "yl_to_tw";
   const params = new URLSearchParams(window.location.search);
-  if (params.get("direction") === "yl_to_tw" || params.get("direction") === "tw_to_yl") {
-    prefs.direction = params.get("direction");
-  }
 
   let currentDemo = "";
   let latestTtsScript = "";
@@ -1222,13 +1236,6 @@
 
   // Events
   els.topRefreshBtn.addEventListener("click", runCheck);
-  els.swapDirectionBtn.addEventListener("click", () => {
-    prefs.direction = prefs.direction === "yl_to_tw" ? "tw_to_yl" : "yl_to_tw";
-    lastRouteLevels = {}; // Reset baseline when reversing trip direction
-    savePrefs(prefs);
-    updateEndpointLabels();
-    runCheck();
-  });
   els.speakBtn.addEventListener("click", () => latestTtsScript && speakCantonese(latestTtsScript));
   els.exitDemoBtn.addEventListener("click", () => {
     currentDemo = "";
