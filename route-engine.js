@@ -241,18 +241,15 @@
       fullUrl = expanded;
     }
 
-    // Preserve original short link (maps.app.goo.gl/...) for Google Maps App navigation so ALL waypoints stay 100% intact!
+    // Keep Google Maps's exact expanded /maps/dir/.../data=... URL verbatim (preserving Place IDs, exact user pins, & !2b1 avoid tolls!)
+    // Never rewrite into ?api=1 or use maps.app.goo.gl inside Android intent (which falls back to Google Maps Go).
     let cleanUrl = fullUrl;
-    if (isShortLink) {
-      cleanUrl = urlStr;
-    } else {
-      try {
-        const parsed = new URL(fullUrl);
-        if (/\/maps\/dir\//i.test(parsed.pathname)) {
-          cleanUrl = `${parsed.origin}${parsed.pathname}`;
-        }
-      } catch {}
-    }
+    try {
+      const parsed = new URL(fullUrl);
+      if (/\/maps\/dir\//i.test(parsed.pathname)) {
+        cleanUrl = `${parsed.origin}${parsed.pathname}`;
+      }
+    } catch {}
 
     const avoidTolls = /!2b1/.test(fullUrl) || /avoid=tolls/i.test(fullUrl);
     const stops = [];
@@ -308,19 +305,7 @@
       });
     }
 
-    // Always build strict Google Maps URLs v1: origin -> destination -> waypoints -> travelmode=driving
-    // (Never include unofficial params like &avoid=tolls or put waypoints before destination, which breaks Android Maps App!)
-    const fmtStop = (s) => `${Number(s.lat).toFixed(6)},${Number(s.lng).toFixed(6)}`;
-    const originStr = fmtStop(hkStops[0]);
-    const destStr = fmtStop(hkStops[hkStops.length - 1]);
-    const midStrs = hkStops.slice(1, -1).map(fmtStop);
-    let api1Url = `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${destStr}`;
-    if (midStrs.length > 0) {
-      api1Url += `&waypoints=${midStrs.join("%7C")}`;
-    }
-    api1Url += "&travelmode=driving";
-
-    return { cleanUrl: api1Url, avoidTolls, stops: hkStops };
+    return { cleanUrl, avoidTolls, stops: hkStops };
   }
 
   async function traceDrivingRoute(stops, avoidTolls, onStatus) {
