@@ -370,7 +370,7 @@ body {
   align-items: flex-end;
   gap: 5px;
   flex-shrink: 0;
-  width: 178px;
+  width: 190px;
 }
 
 .route-name-wrap {
@@ -490,14 +490,67 @@ body {
   min-width: 0;
 }
 
-.speed-cell.avg {
+.speed-cell.ext {
   grid-column: 1 / -1;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 7px;
-  background: rgba(56, 189, 248, 0.14);
-  border-color: rgba(56, 189, 248, 0.42);
+  gap: 4px;
+  padding: 3px 6px;
+}
+
+.speed-cell.ext.hi {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.34);
+}
+
+.speed-cell.ext.lo {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.34);
+}
+
+.speed-cell.ext.lo.bad {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.48);
+}
+
+.speed-ext-left {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.speed-ext-tag {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.speed-cell.ext.hi .speed-ext-tag {
+  background: rgba(34, 197, 94, 0.22);
+  color: #86efac;
+}
+
+.speed-cell.ext.lo .speed-ext-tag {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+}
+
+.speed-cell.ext.lo.bad .speed-ext-tag {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fca5a5;
+}
+
+.speed-ext-road {
+  font-size: 9.5px;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .speed-seg-label {
