@@ -348,30 +348,49 @@ body {
   box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.15);
 }
 
-.route-card-head {
+.route-card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+}
+
+.route-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.route-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  flex-shrink: 0;
+  width: 178px;
 }
 
 .route-name-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
 .route-name {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
+  line-height: 1.25;
 }
 
 .rec-tag {
   background: var(--accent);
   color: #031524;
   border-radius: 999px;
-  padding: 1px 7px;
+  padding: 1px 6px;
   font-size: 10px;
   font-weight: 900;
 }
@@ -379,12 +398,12 @@ body {
 .eta-inline {
   display: flex;
   align-items: baseline;
-  gap: 5px;
-  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .eta-min {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 900;
   line-height: 1;
 }
@@ -400,6 +419,7 @@ body {
   border-radius: 999px;
   font-size: 10px;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .delay-pill.ok {
@@ -417,27 +437,18 @@ body {
   color: #fca5a5;
 }
 
-.route-meta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-}
-
 .toll-chip {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #cbd5e1;
   background: rgba(148, 163, 184, 0.12);
-  border-radius: 7px;
-  padding: 4px 8px;
+  border-radius: 6px;
+  padding: 3px 7px;
   font-weight: 700;
 }
 
 .nav-actions {
   display: flex;
   gap: 6px;
-  flex-shrink: 0;
 }
 
 .nav-link {
@@ -445,10 +456,13 @@ body {
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 9px;
-  padding: 6px 10px;
+  border-radius: 8px;
+  padding: 5px 10px;
   font-size: 12px;
   font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .nav-link.primary {
@@ -457,35 +471,38 @@ body {
   color: #e0f2fe;
 }
 
-/* 4-Cell Live Speed Breakdown (3 Major Segments + Overall Average) */
-.speed-grid {
+/* Top-Right Compact 2x2 Live Speed Matrix (3 Major Segments + Overall Average) */
+.speed-grid-tr {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
-  margin-top: 8px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  width: 100%;
 }
 
 .speed-cell {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 5px 4px;
-  text-align: center;
+  border-radius: 7px;
+  padding: 3px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   min-width: 0;
 }
 
 .speed-cell.avg {
-  background: rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.42);
 }
 
 .speed-seg-label {
-  font-size: 10px;
+  font-size: 9.5px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-bottom: 2px;
+  max-width: 100%;
+  line-height: 1.15;
 }
 
 .speed-cell.avg .speed-seg-label {
@@ -494,7 +511,7 @@ body {
 }
 
 .speed-seg-val {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
   line-height: 1.15;
 }
@@ -516,9 +533,10 @@ body {
 }
 
 .speed-unit {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 600;
   color: var(--muted);
+  margin-left: 1px;
 }
 
 /* Compact Embedded CCTV Strip inside each route card */
