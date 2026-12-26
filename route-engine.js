@@ -86,43 +86,383 @@
     return url;
   }
 
-  function calcTaiLamToll(hktDate) {
-    if (hktDate.getDay() === 0) return { toll: 18, label: "周日" };
+  // Official GovHK General Holidays 2026 & 2027 (in addition to every Sunday)
+  const HK_GENERAL_HOLIDAYS = new Set([
+    "2026-01-01", "2026-02-17", "2026-02-18", "2026-02-19",
+    "2026-04-03", "2026-04-04", "2026-04-06", "2026-04-07",
+    "2026-05-01", "2026-05-25", "2026-06-19", "2026-07-01",
+    "2026-09-26", "2026-10-01", "2026-10-19", "2026-12-25", "2026-12-26",
+    "2027-01-01", "2027-02-06", "2027-02-08", "2027-02-09",
+    "2027-03-26", "2027-03-27", "2027-03-29", "2027-04-05",
+    "2027-05-01", "2027-05-13", "2027-06-09", "2027-07-01",
+    "2027-09-16", "2027-10-01", "2027-10-08", "2027-12-25", "2027-12-27",
+  ]);
+
+  const VEHICLE_CLASSES = [
+    { id: "private_car", icon: "🚗", label: "私家車" },
+    { id: "motorcycle", icon: "🏍️", label: "電單車" },
+    { id: "taxi", icon: "🚕", label: "的士" },
+    { id: "goods", icon: "🚚", label: "貨車" },
+    { id: "bus", icon: "🚌", label: "巴士" },
+  ];
+
+  function isHkHoliday(hktDate) {
+    if (hktDate.getDay() === 0) return true;
+    const y = hktDate.getFullYear();
+    const mo = String(hktDate.getMonth() + 1).padStart(2, "0");
+    const da = String(hktDate.getDate()).padStart(2, "0");
+    return HK_GENERAL_HOLIDAYS.has(`${y}-${mo}-${da}`);
+  }
+
+  function formatHkd(val) {
+    const rounded = Math.round(Number(val) * 10) / 10;
+    return Number.isInteger(rounded) ? `$${rounded}` : `$${rounded.toFixed(1)}`;
+  }
+
+  function minsLeftText(nowMins, targetMins) {
+    const diff = targetMins - nowMins;
+    if (diff > 0 && diff <= 120) return `（尚餘 ${diff} 分鐘）`;
+    return "";
+  }
+
+  function calcTaiLamTollDetail(hktDate) {
+    const holiday = isHkHoliday(hktDate);
+    if (holiday) {
+      return {
+        toll: 18,
+        tier: "offpeak",
+        tierLabel: "假日劃一",
+        nextNote: "周日及公眾假期全日最低收費",
+        tiers: { peak: 45, normal: 30, offpeak: 18 },
+      };
+    }
     const mins = hktDate.getHours() * 60 + hktDate.getMinutes();
     const m = (h, mm) => h * 60 + mm;
-    if (mins <= m(7, 14) || mins >= m(19, 26)) return { toll: 18, label: "非繁忙" };
-    if (mins >= m(7, 41) && mins <= m(9, 44)) return { toll: 45, label: "繁忙" };
-    if (mins >= m(9, 59) && mins <= m(17, 14)) return { toll: 30, label: "一般" };
-    if (mins >= m(17, 29) && mins <= m(18, 59)) return { toll: 45, label: "繁忙" };
-    if (mins >= m(7, 15) && mins <= m(7, 40)) {
-      return { toll: Math.min(45, 18 + (Math.floor((mins - m(7, 15)) / 2) + 1) * 2), label: "過渡" };
+    if (mins <= m(7, 14)) {
+      return {
+        toll: 18,
+        tier: "offpeak",
+        tierLabel: "非繁忙",
+        nextNote: `07:15 起漸升至繁忙${minsLeftText(mins, m(7, 15))}`,
+        tiers: { peak: 45, normal: 30, offpeak: 18 },
+      };
     }
-    if (mins >= m(9, 45) && mins <= m(9, 58)) {
-      return { toll: Math.max(30, 45 - (Math.floor((mins - m(9, 45)) / 2) + 1) * 2), label: "過渡" };
+    if (mins <= m(7, 40)) {
+      const toll = Math.min(45, 19 + Math.floor((mins - m(7, 15)) / 2) * 2);
+      return {
+        toll,
+        tier: "trans_up",
+        tierLabel: "過渡升價",
+        nextNote: `每 2 分鐘加價，07:41 達繁忙${minsLeftText(mins, m(7, 41))}`,
+        tiers: { peak: 45, normal: 30, offpeak: 18 },
+      };
     }
-    if (mins >= m(17, 15) && mins <= m(17, 28)) {
-      return { toll: Math.min(45, 30 + (Math.floor((mins - m(17, 15)) / 2) + 1) * 2), label: "過渡" };
+    if (mins <= m(9, 44)) {
+      return {
+        toll: 45,
+        tier: "peak",
+        tierLabel: "繁忙時段",
+        nextNote: `09:45 起漸降至一般${minsLeftText(mins, m(9, 45))}`,
+        tiers: { peak: 45, normal: 30, offpeak: 18 },
+      };
     }
-    if (mins >= m(19, 0) && mins <= m(19, 25)) {
-      return { toll: Math.max(18, 45 - (Math.floor((mins - m(19, 0)) / 2) + 1) * 2), label: "過渡" };
+    if (mins <= m(9, 58)) {
+      const toll = Math.max(30, 43 - Math.floor((mins - m(9, 45)) / 2) * 2);
+      return {
+        toll,
+        tier: "trans_down",
+        tierLabel: "過渡減價",
+        nextNote: `每 2 分鐘減價，09:59 降至一般${minsLeftText(mins, m(9, 59))}`,
+        tiers: { peak: 45, normal: 30, offpeak: 18 },
+      };
     }
-    return { toll: 30, label: "一般" };
+    if (mins <= m(17, 14)) {
+      return {
+        toll: 30,
+        tier: "normal",
+        tierLabel: "一般時段",
+        nextNote: `17:15 起漸升至繁忙${minsLeftText(mins, m(17, 15))}`,
+        tiers: { peak: 45, normal: 30, offpeak: 18 },
+      };
+    }
+    if (mins <= m(17, 28)) {
+      const toll = Math.min(45, 31 + Math.floor((mins - m(17, 15)) / 2) * 2);
+      return {
+        toll,
+        tier: "trans_up",
+        tierLabel: "過渡升價",
+        nextNote: `每 2 分鐘加價，17:29 達繁忙${minsLeftText(mins, m(17, 29))}`,
+        tiers: { peak: 45, normal: 30, offpeak: 18 },
+      };
+    }
+    if (mins <= m(18, 59)) {
+      return {
+        toll: 45,
+        tier: "peak",
+        tierLabel: "繁忙時段",
+        nextNote: `19:00 起漸降至非繁忙${minsLeftText(mins, m(19, 0))}`,
+        tiers: { peak: 45, normal: 30, offpeak: 18 },
+      };
+    }
+    if (mins <= m(19, 25)) {
+      const toll = Math.max(18, 43 - Math.floor((mins - m(19, 0)) / 2) * 2);
+      return {
+        toll,
+        tier: "trans_down",
+        tierLabel: "過渡減價",
+        nextNote: `每 2 分鐘減價，19:26 降至非繁忙${minsLeftText(mins, m(19, 26))}`,
+        tiers: { peak: 45, normal: 30, offpeak: 18 },
+      };
+    }
+    return {
+      toll: 18,
+      tier: "offpeak",
+      tierLabel: "非繁忙",
+      nextNote: "夜間最低非繁忙收費（至明早 07:14）",
+      tiers: { peak: 45, normal: 30, offpeak: 18 },
+    };
+  }
+
+  function calcTaiLamToll(hktDate) {
+    const d = calcTaiLamTollDetail(hktDate);
+    return { toll: d.toll, label: d.tierLabel };
+  }
+
+  function calcHarbourTollDetail(tunnelId, hktDate) {
+    // Official HK TD 3-Harbour-Crossing Time-Varying Toll (Private Cars base)
+    const isWhc = tunnelId === "whc";
+    const peak = isWhc ? 60 : 40;
+    const tiers = { peak, normal: 30, offpeak: 20 };
+    const mins = hktDate.getHours() * 60 + hktDate.getMinutes();
+    const m = (h, mm) => h * 60 + mm;
+
+    if (isHkHoliday(hktDate)) {
+      const holTiers = { peak: 25, normal: 25, offpeak: 20, isHoliday: true };
+      if (mins <= m(10, 10)) {
+        return {
+          toll: 20,
+          tier: "offpeak",
+          tierLabel: "假日非繁忙",
+          nextNote: `10:11 起過渡升至假日一般${minsLeftText(mins, m(10, 11))}`,
+          tiers: holTiers,
+        };
+      }
+      if (mins <= m(10, 14)) {
+        const toll = mins <= m(10, 12) ? 21 : 23;
+        return {
+          toll,
+          tier: "trans_up",
+          tierLabel: "過渡升價",
+          nextNote: `10:15 升至假日一般${minsLeftText(mins, m(10, 15))}`,
+          tiers: holTiers,
+        };
+      }
+      if (mins <= m(19, 14)) {
+        return {
+          toll: 25,
+          tier: "normal",
+          tierLabel: "假日一般",
+          nextNote: `19:15 起漸降至非繁忙${minsLeftText(mins, m(19, 15))}`,
+          tiers: holTiers,
+        };
+      }
+      if (mins <= m(19, 18)) {
+        const toll = mins <= m(19, 16) ? 23 : 21;
+        return {
+          toll,
+          tier: "trans_down",
+          tierLabel: "過渡減價",
+          nextNote: `19:19 降至非繁忙${minsLeftText(mins, m(19, 19))}`,
+          tiers: holTiers,
+        };
+      }
+      return {
+        toll: 20,
+        tier: "offpeak",
+        tierLabel: "假日非繁忙",
+        nextNote: "假日夜間最低非繁忙收費",
+        tiers: holTiers,
+      };
+    }
+
+    const amPeakStart = isWhc ? m(8, 8) : m(7, 48);
+    const amDownEnd = isWhc ? m(10, 43) : m(10, 23);
+    const pmPeakStart = isWhc ? m(16, 58) : m(16, 38);
+    const pmDownEnd = isWhc ? m(19, 38) : m(19, 18);
+    const fmtT = (t) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+
+    if (mins <= m(7, 29)) {
+      return {
+        toll: 20,
+        tier: "offpeak",
+        tierLabel: "非繁忙",
+        nextNote: `07:30 起漸升至繁忙${minsLeftText(mins, m(7, 30))}`,
+        tiers,
+      };
+    }
+    if (mins < amPeakStart) {
+      const toll = Math.min(peak, 20 + (Math.floor((mins - m(7, 30)) / 2) + 1) * 2);
+      return {
+        toll,
+        tier: "trans_up",
+        tierLabel: "過渡升價",
+        nextNote: `每 2 分鐘加價，${fmtT(amPeakStart)} 達繁忙${minsLeftText(mins, amPeakStart)}`,
+        tiers,
+      };
+    }
+    if (mins <= m(10, 14)) {
+      return {
+        toll: peak,
+        tier: "peak",
+        tierLabel: "繁忙時段",
+        nextNote: `10:15 起漸降至一般${minsLeftText(mins, m(10, 15))}`,
+        tiers,
+      };
+    }
+    if (mins < amDownEnd) {
+      const toll = Math.max(30, peak - (Math.floor((mins - m(10, 15)) / 2) + 1) * 2);
+      return {
+        toll,
+        tier: "trans_down",
+        tierLabel: "過渡減價",
+        nextNote: `每 2 分鐘減價，${fmtT(amDownEnd)} 降至一般${minsLeftText(mins, amDownEnd)}`,
+        tiers,
+      };
+    }
+    if (mins <= m(16, 29)) {
+      return {
+        toll: 30,
+        tier: "normal",
+        tierLabel: "一般時段",
+        nextNote: `16:30 起漸升至繁忙${minsLeftText(mins, m(16, 30))}`,
+        tiers,
+      };
+    }
+    if (mins < pmPeakStart) {
+      const toll = Math.min(peak, 30 + (Math.floor((mins - m(16, 30)) / 2) + 1) * 2);
+      return {
+        toll,
+        tier: "trans_up",
+        tierLabel: "過渡升價",
+        nextNote: `每 2 分鐘加價，${fmtT(pmPeakStart)} 達繁忙${minsLeftText(mins, pmPeakStart)}`,
+        tiers,
+      };
+    }
+    if (mins <= m(18, 59)) {
+      return {
+        toll: peak,
+        tier: "peak",
+        tierLabel: "繁忙時段",
+        nextNote: `19:00 起漸降至非繁忙${minsLeftText(mins, m(19, 0))}`,
+        tiers,
+      };
+    }
+    if (mins < pmDownEnd) {
+      const toll = Math.max(20, peak - (Math.floor((mins - m(19, 0)) / 2) + 1) * 2);
+      return {
+        toll,
+        tier: "trans_down",
+        tierLabel: "過渡減價",
+        nextNote: `每 2 分鐘減價，${fmtT(pmDownEnd)} 降至非繁忙${minsLeftText(mins, pmDownEnd)}`,
+        tiers,
+      };
+    }
+    return {
+      toll: 20,
+      tier: "offpeak",
+      tierLabel: "非繁忙",
+      nextNote: "夜間最低非繁忙收費（至明早 07:29）",
+      tiers,
+    };
   }
 
   function calcHarbourToll(tunnelId, hktDate) {
-    // Hong Kong 3-Harbour-Crossing Time-Varying Toll (Private Cars)
-    const isWhc = tunnelId === "whc";
-    const mins = hktDate.getHours() * 60 + hktDate.getMinutes();
-    const m = (h, mm) => h * 60 + mm;
-    if (hktDate.getDay() === 0) {
-      if (mins >= m(10, 15) && mins <= m(19, 15)) return 25;
-      return 20;
+    return calcHarbourTollDetail(tunnelId, hktDate).toll;
+  }
+
+  function getLiveTimeVaryingTolls(hktDate, vehicleType = "private_car") {
+    const vType = VEHICLE_CLASSES.some((v) => v.id === vehicleType) ? vehicleType : "private_car";
+    const holiday = isHkHoliday(hktDate);
+    const tunnels = [
+      { id: "whc", name: "西區海底隧道", short: "西隧", kind: "harbour" },
+      { id: "cht", name: "紅磡海底隧道", short: "紅隧", kind: "harbour" },
+      { id: "ehc", name: "東區海底隧道", short: "東隧", kind: "harbour" },
+      { id: "tailam", name: "大欖隧道", short: "大欖", kind: "tailam" },
+    ];
+
+    const items = tunnels.map((t) => {
+      const base = t.kind === "tailam" ? calcTaiLamTollDetail(hktDate) : calcHarbourTollDetail(t.id, hktDate);
+      if (vType === "taxi") {
+        const fee = t.kind === "tailam" ? 28 : 25;
+        return {
+          ...t,
+          fee,
+          feeText: formatHkd(fee),
+          tier: "flat",
+          tierLabel: "全日劃一",
+          nextNote: "的士不受時段影響，全日劃一收費",
+          rangeText: t.kind === "tailam" ? "的士全日 $28" : "三隧的士全日劃一 $25",
+        };
+      }
+      if (vType === "goods" || vType === "bus") {
+        const fee = t.kind === "tailam" ? 43 : 50;
+        const vName = vType === "goods" ? "貨車" : "巴士／小巴";
+        return {
+          ...t,
+          fee,
+          feeText: formatHkd(fee),
+          tier: "flat",
+          tierLabel: "商用劃一",
+          nextNote: `${vName}等商用車不受時段影響，全日劃一`,
+          rangeText: t.kind === "tailam" ? "商用車全日 $43" : "三隧商用車全日劃一 $50",
+        };
+      }
+
+      const mult = vType === "motorcycle" ? 0.4 : 1;
+      const fee = Math.round(base.toll * mult * 10) / 10;
+      const pPeak = formatHkd(base.tiers.peak * mult);
+      const pNorm = formatHkd(base.tiers.normal * mult);
+      const pOff = formatHkd(base.tiers.offpeak * mult);
+      let rangeText;
+      if (t.kind === "tailam" && holiday) {
+        rangeText = `周日／公眾假期全日劃一 ${pOff}`;
+      } else if (base.tiers.isHoliday) {
+        rangeText = `假日一般 ${pNorm} · 假日非繁忙 ${pOff}`;
+      } else {
+        rangeText = `繁忙 ${pPeak} · 一般 ${pNorm} · 非繁忙 ${pOff}`;
+      }
+      return {
+        ...t,
+        fee,
+        feeText: formatHkd(fee),
+        tier: base.tier,
+        tierLabel: base.tierLabel,
+        nextNote: base.nextNote,
+        rangeText,
+      };
+    });
+
+    // Overall status dot for topbar pill
+    let overallTier = "offpeak";
+    if (vType === "taxi" || vType === "goods" || vType === "bus") {
+      overallTier = "flat";
+    } else if (items.some((x) => x.tier === "peak")) {
+      overallTier = "peak";
+    } else if (items.some((x) => x.tier === "trans_up")) {
+      overallTier = "trans_up";
+    } else if (items.some((x) => x.tier === "trans_down")) {
+      overallTier = "trans_down";
+    } else if (items.some((x) => x.tier === "normal")) {
+      overallTier = "normal";
     }
-    if (mins <= m(7, 30) || mins >= m(19, 30)) return 20;
-    if ((mins >= m(8, 8) && mins <= m(10, 15)) || (mins >= m(16, 30) && mins <= m(19, 0))) {
-      return isWhc ? 60 : 40;
-    }
-    return 30;
+
+    return {
+      vehicleType: vType,
+      vehicle: VEHICLE_CLASSES.find((v) => v.id === vType) || VEHICLE_CLASSES[0],
+      isHoliday: holiday,
+      overallTier,
+      items,
+    };
   }
 
   function calcTunnelsToll(tunnels, hktDate) {
@@ -893,6 +1233,9 @@
     compileCustomRoute,
     evaluateCustomRoute,
     calcTunnelsToll,
+    getLiveTimeVaryingTolls,
+    isHkHoliday,
+    VEHICLE_CLASSES,
     detectTunnelsFromText,
     inferStopsRequireTolls,
     enforceGoogleMapsTollFlag,
