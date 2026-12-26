@@ -295,6 +295,27 @@ jobs:
           except Exception as e:
               print("Speed detectors error:", e)
 
+          try:
+              # Probe exact lane speeds at Yuen Long Hwy near Kong Sham Western Hwy
+              for det in root_s.findall(".//detector"):
+                  did = (det.findtext("detector_id") or "").strip()
+                  if did in ("TDS91040", "TDS91041", "TDS91042", "TDS90055", "TDS90056", "TDS91043", "TDS91044", "TDS91045"):
+                      ls = [(l.findtext("lane_id"), l.findtext("valid"), l.findtext("speed"), l.findtext("volume")) for l in det.findall(".//lane")]
+                      print(f"KSWH_DET: {did} | lanes={ls}")
+              cam_xml = urllib.request.urlopen(urllib.request.Request("https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.xml", headers=HEADERS), timeout=15).read().decode("utf-8", errors="replace")
+              croot = ET.fromstring(cam_xml)
+              for img in croot.findall(".//image"):
+                  key = (img.findtext("key") or "").strip()
+                  desc = (img.findtext("description") or "").strip()
+                  if any(k in desc for k in ("港深西部", "藍地", "丹桂", "洪水橋", "兆康", "虎地", "元朗公路", "屯門公路近")):
+                      try:
+                          b = urllib.request.urlopen(urllib.request.Request(f"https://tdcctv.data.one.gov.hk/{key}.JPG", headers=HEADERS), timeout=6).read()
+                          print(f"KSWH_CCTV: {key} | {len(b)}B | {desc}")
+                      except Exception:
+                          print(f"KSWH_CCTV_ERR: {key} | {desc}")
+          except Exception as e:
+              print("KSWH_PROBE_ERR:", e)
+
           out = {
               "updated_at": now.isoformat(),
               "updated_at_display": now.strftime("%H:%M"),
