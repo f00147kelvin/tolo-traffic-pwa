@@ -42,8 +42,81 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 8px;
+}
+
+.toll-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.9));
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #f1f5f9;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(2, 132, 199, 0.16);
+}
+
+.toll-pill-btn:active {
+  transform: scale(0.96);
+}
+
+.toll-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #22c55e;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.8);
+  flex-shrink: 0;
+}
+
+.toll-pill-dot.tier-peak {
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
+}
+
+.toll-pill-dot.tier-trans_up {
+  background: #f97316;
+  box-shadow: 0 0 6px rgba(249, 115, 22, 0.85);
+}
+
+.toll-pill-dot.tier-normal {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.85);
+}
+
+.toll-pill-dot.tier-trans_down {
+  background: #38bdf8;
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+}
+
+.toll-pill-dot.tier-flat {
+  background: #94a3b8;
+  box-shadow: none;
+}
+
+.toll-pill-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+@media (max-width: 390px) {
+  .toll-pill-btn {
+    padding: 0 8px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .refresh-top-btn {
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
 }
 
 .brand {
@@ -1034,6 +1107,196 @@ body {
   width: 100%;
   border-radius: 12px;
   display: block;
+}
+
+/* Real-Time Time-Varying Tunnel Toll Board Modal */
+.toll-board-clock {
+  font-size: 12px;
+  font-weight: 700;
+  color: #93c5fd;
+  margin-bottom: 10px;
+}
+
+.vehicle-picker-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.vehicle-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 4px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.vehicle-chip.active {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.24));
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.22);
+}
+
+.vehicle-chip-icon {
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+.vehicle-chip-label {
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.toll-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toll-tunnel-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.toll-tunnel-card.tier-peak {
+  border-color: rgba(239, 68, 68, 0.42);
+  background: rgba(127, 29, 29, 0.18);
+}
+
+.toll-tunnel-card.tier-trans_up {
+  border-color: rgba(249, 115, 22, 0.42);
+  background: rgba(154, 52, 18, 0.15);
+}
+
+.toll-tunnel-card.tier-normal {
+  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(120, 53, 15, 0.14);
+}
+
+.toll-tunnel-card.tier-trans_down {
+  border-color: rgba(56, 189, 248, 0.38);
+  background: rgba(12, 74, 110, 0.18);
+}
+
+.toll-tunnel-card.tier-offpeak {
+  border-color: rgba(34, 197, 94, 0.34);
+  background: rgba(20, 83, 45, 0.16);
+}
+
+.toll-tunnel-left {
+  min-width: 0;
+  flex: 1;
+}
+
+.toll-tunnel-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.toll-tunnel-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.toll-tier-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+}
+
+.toll-tier-badge.tier-peak {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fecaca;
+}
+
+.toll-tier-badge.tier-trans_up {
+  background: rgba(249, 115, 22, 0.24);
+  color: #fed7aa;
+}
+
+.toll-tier-badge.tier-normal {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde68a;
+}
+
+.toll-tier-badge.tier-trans_down {
+  background: rgba(56, 189, 248, 0.24);
+  color: #bae6fd;
+}
+
+.toll-tier-badge.tier-offpeak {
+  background: rgba(34, 197, 94, 0.24);
+  color: #bbf7d0;
+}
+
+.toll-tunnel-next {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  margin-top: 3px;
+}
+
+.toll-tunnel-range {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.toll-tunnel-price {
+  font-size: 24px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  flex-shrink: 0;
+  letter-spacing: -0.02em;
+}
+
+.toll-tunnel-price.tier-peak {
+  color: #fca5a5;
+}
+
+.toll-tunnel-price.tier-trans_up {
+  color: #fdba74;
+}
+
+.toll-tunnel-price.tier-normal {
+  color: #fcd34d;
+}
+
+.toll-tunnel-price.tier-trans_down {
+  color: #7dd3fc;
+}
+
+.toll-tunnel-price.tier-offpeak {
+  color: #86efac;
+}
+
+.toll-board-footnote {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.45;
+  margin-top: 10px;
 }
 
 /* Escalation Alert Pop-up Modal */
