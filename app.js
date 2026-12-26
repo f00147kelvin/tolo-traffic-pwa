@@ -1,5 +1,6 @@
 (() => {
-  const APP_VERSION = "v55";
+  const APP_VERSION = "v56";
+  const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -228,6 +229,9 @@
     autoCheckToggle: document.getElementById("autoCheckToggle"),
     autoMonitorToggle: document.getElementById("autoMonitorToggle"),
     autoSpeakToggle: document.getElementById("autoSpeakToggle"),
+    copyAppUrlBtn: document.getElementById("copyAppUrlBtn"),
+    shareAppDownloadBtn: document.getElementById("shareAppDownloadBtn"),
+    settingsInstallPwaBtn: document.getElementById("settingsInstallPwaBtn"),
     testAlertPopupBtn: document.getElementById("testAlertPopupBtn"),
     resetDefaultTripBtn: document.getElementById("resetDefaultTripBtn"),
     saveSettingsBtn: document.getElementById("saveSettingsBtn"),
@@ -1825,6 +1829,63 @@
     deferredInstallPrompt = null;
     els.installBanner.classList.remove("show");
   });
+
+  if (els.copyAppUrlBtn) {
+    els.copyAppUrlBtn.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(APP_DOWNLOAD_URL);
+          showToast("✅ 已複製「今日行邊」下載網址！");
+        } else {
+          prompt("複製以下「今日行邊」下載網址：", APP_DOWNLOAD_URL);
+        }
+      } catch {
+        prompt("複製以下「今日行邊」下載網址：", APP_DOWNLOAD_URL);
+      }
+    });
+  }
+
+  if (els.shareAppDownloadBtn) {
+    els.shareAppDownloadBtn.addEventListener("click", async () => {
+      const shareText = `推薦免費香港實時路況 App《今日行邊》🚗 貼上 Google Maps 路線即睇各段車速、慢車 CCTV 同塞車提示（Android Chrome / iPhone Safari 打開即可安裝到桌面）：`;
+      try {
+        if (navigator.share) {
+          await navigator.share({
+            title: "今日行邊｜香港實時路況及 CCTV",
+            text: shareText,
+            url: APP_DOWNLOAD_URL,
+          });
+        } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(`${shareText}\n${APP_DOWNLOAD_URL}`);
+          showToast("✅ 已複製邀請訊息同下載連結！直接貼去 WhatsApp 就得");
+        } else {
+          prompt("複製以下下載連結分享畀朋友：", APP_DOWNLOAD_URL);
+        }
+      } catch (e) {
+        if (e?.name !== "AbortError") showToast("未能開啟分享，請撳「📋 複製」");
+      }
+    });
+  }
+
+  if (els.settingsInstallPwaBtn) {
+    els.settingsInstallPwaBtn.addEventListener("click", async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        els.installBanner.classList.remove("show");
+        return;
+      }
+      const isStandalone =
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true;
+      if (isStandalone) {
+        showToast("✅ 你已經安裝咗「今日行邊」喺手機桌面！");
+      } else {
+        showToast("請用 Chrome 撳右上角「⋮ ➔ 安裝應用程式」或 Safari「分享 ↑ ➔ 加入主畫面」");
+      }
+    });
+  }
 
   let swReg = null;
   if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
