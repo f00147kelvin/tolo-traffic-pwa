@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v41";
+  const APP_VERSION = "v42";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -20,7 +20,7 @@
       distance_km: 32.5,
       tunnels: [],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430695,114.037303&destination=22.374391,114.173452&waypoints=22.444800,114.179500&travelmode=driving",
+        "https://www.google.com/maps/dir/?api=1&origin=22.430695,114.0373031&waypoints=22.371979,114.1750433&destination=%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2&travelmode=driving",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "BC101F", label: "② 新田錦繡花園" },
@@ -46,7 +46,7 @@
       distance_km: 28.6,
       tunnels: ["tailam", "shingmun"],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430674,114.037327&destination=22.374391,114.173452&waypoints=22.398800,114.063800%7C22.379200,114.132500&travelmode=driving",
+        "https://www.google.com/maps/dir/?api=1&origin=22.4306744,114.0373271&destination=%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2&travelmode=driving",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "TDS30006", label: "② 青朗凹頭" },
@@ -71,7 +71,7 @@
       distance_km: 29.4,
       tunnels: ["tailam"],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430690,114.037329&destination=22.374391,114.173452&waypoints=22.398800,114.063800%7C22.353589,114.157281&travelmode=driving",
+        "https://www.google.com/maps/dir/?api=1&origin=22.4306901,114.0373293&waypoints=22.3535889,114.1572807&destination=%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2&travelmode=driving",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "TDS30006", label: "② 青朗凹頭" },
@@ -95,7 +95,7 @@
       distance_km: 39.8,
       tunnels: [],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430677,114.037347&destination=22.374391,114.173452&waypoints=22.364620,114.041820%7C22.353589,114.157281&travelmode=driving",
+        "https://www.google.com/maps/dir/?api=1&origin=22.430677,114.0373471&waypoints=22.3646195,114.0418202%7C22.370366,114.172765&destination=%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2&travelmode=driving",
       cameras: [
         { key: "SW112F", label: "① 元公十八鄉" },
         { key: "SW109F", label: "② 元公洪天路" },
