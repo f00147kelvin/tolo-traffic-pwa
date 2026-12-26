@@ -652,11 +652,12 @@
 
     // Sample 3-4 road-snapped checkpoints along polyline for optional TDAS ETA queries
     const etaStops = [];
-    if (poly.length >= 2) {
-      const nPts = poly.length;
+    const tracedPoly = Array.isArray(traced.polyline) ? traced.polyline : [];
+    if (tracedPoly.length >= 2) {
+      const nPts = tracedPoly.length;
       const pickIdxs = traced.distance_km >= 18 ? [0, Math.floor(nPts * 0.38), Math.floor(nPts * 0.72), nPts - 1] : [0, Math.floor(nPts * 0.5), nPts - 1];
       for (const idx of pickIdxs) {
-        const p = poly[Math.min(nPts - 1, Math.max(0, idx))];
+        const p = tracedPoly[Math.min(nPts - 1, Math.max(0, idx))];
         if (p) etaStops.push([Math.round(p[0] * 10000) / 10000, Math.round(p[1] * 10000) / 10000]);
       }
     }
