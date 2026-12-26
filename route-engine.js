@@ -160,8 +160,9 @@
     }
   }
 
-  // Dedicated Vercel Serverless Function endpoint for instant, CORS-free maps.app.goo.gl expansion
+  // Dedicated Vercel Serverless Function endpoints (Hong Kong hkg1 region)
   const DEFAULT_EXPAND_API = "https://hk-traffic-api.vercel.app/api/expand";
+  const DEFAULT_ROUTE_API = "https://hk-traffic-api.vercel.app/api/route";
 
   async function tryExpandShortMapsUrl(shortUrl) {
     const proxies = [
@@ -305,8 +306,29 @@
     return { cleanUrl, avoidTolls, stops: hkStops };
   }
 
-  async function traceDrivingRoute(stops, onStatus) {
-    if (onStatus) onStatus("正在追蹤香港實際行車路徑...");
+  async function traceDrivingRoute(stops, avoidTolls, onStatus) {
+    if (onStatus) onStatus(avoidTolls ? "正在追蹤香港免收費實際行車路徑..." : "正在追蹤香港實際行車路徑...");
+    const stopsParam = stops.map((s) => `${s.lat.toFixed(6)},${s.lng.toFixed(6)}`).join(";");
+
+    // 1. Primary: Our Hong Kong Vercel Valhalla API (strictly honours avoid_tolls / !2b1!)
+    try {
+      const apiUrl = `${DEFAULT_ROUTE_API}?avoid_tolls=${avoidTolls ? "1" : "0"}&stops=${encodeURIComponent(stopsParam)}`;
+      const resp = await fetchWithTimeout(apiUrl, 12000);
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json && json.ok && Array.isArray(json.polyline) && json.polyline.length >= 2) {
+          return {
+            engine: json.engine || "valhalla",
+            polyline: json.polyline,
+            distance_km: json.distance_km,
+            baseline_minutes: json.baseline_minutes,
+            stepRoads: Array.isArray(json.step_roads) ? json.step_roads : [],
+          };
+        }
+      }
+    } catch {}
+
+    // 2. Fallback: public OSRM
     const coordStr = stops.map((s) => `${s.lng.toFixed(6)},${s.lat.toFixed(6)}`).join(";");
     const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=true`;
     try {
@@ -324,13 +346,13 @@
         }
       }
       return {
+        engine: "osrm",
         polyline,
         distance_km: Math.round((rt.distance / 1000) * 10) / 10,
         baseline_minutes: Math.max(5, Math.round(rt.duration / 60)),
         stepRoads,
       };
     } catch {
-      // Fallback: straight dense interpolation between stops
       const poly = [];
       let totalM = 0;
       for (let i = 0; i < stops.length - 1; i++) {
@@ -346,6 +368,7 @@
       }
       poly.push([stops[stops.length - 1].lat, stops[stops.length - 1].lng]);
       return {
+        engine: "fallback",
         polyline: poly,
         distance_km: Math.round((totalM / 1000) * 10) / 10,
         baseline_minutes: Math.max(8, Math.round(totalM / 1000 / 0.85)),
@@ -418,18 +441,19 @@
     const detectors = Array.isArray(hkCatalog?.detectors) ? hkCatalog.detectors : [];
     const cctvs = Array.isArray(hkCatalog?.cctvs) ? hkCatalog.cctvs : [];
 
-    // 1. Match ALL same-direction on-route HK TD speed detectors (strictly excluding return-trip direction!)
+    // 1. Strict on-route same-direction HK TD speed detector matching (tight 85m corridor + dot >= 0.40,
+    //    eliminating parallel roads & opposite-direction/return-trip detectors just like YL->TW!)
     const detById = {};
     const matchedDets = [];
     for (const d of detectors) {
       const [did, roadClean, bcode, lat, lng, hasCctv] = d;
       detById[did] = d;
       const proj = projectPoint(lat, lng, idx);
-      if (proj.distM > 135) continue;
+      if (proj.distM > 85) continue;
       if (bcode && BOUND_VECS[bcode]) {
         const [bx, by] = BOUND_VECS[bcode];
         const dot = bx * proj.ux + by * proj.uy;
-        if (dot < 0.2) continue; // Reject opposite-direction / return-trip detectors!
+        if (dot < 0.4) continue; // Strictly same driving direction!
       }
       matchedDets.push({
         did,
@@ -443,40 +467,65 @@
     }
     matchedDets.sort((a, b) => a.progM - b.progM);
 
-    // 2. Partition matched detectors into 4 representative sequential road segments
+    // 2. Group matched detectors into 4 representative sequential road segments (merging contiguous runs by road name!)
     const segmentsDef = [];
     if (matchedDets.length > 0) {
-      const numSegs = Math.min(4, matchedDets.length);
-      for (let i = 0; i < numSegs; i++) {
-        const startI = Math.floor((i * matchedDets.length) / numSegs);
-        const endI = Math.floor(((i + 1) * matchedDets.length) / numSegs);
-        const slice = matchedDets.slice(startI, Math.max(startI + 1, endI));
-        // Dominant road name inside this slice
-        const counts = {};
-        for (const item of slice) {
-          counts[item.roadBase] = (counts[item.roadBase] || 0) + 1;
+      const runs = [];
+      for (const item of matchedDets) {
+        const last = runs[runs.length - 1];
+        if (last && last.label === item.roadBase) {
+          last.items.push(item);
+        } else {
+          runs.push({ label: item.roadBase, items: [item] });
         }
-        const topRoad = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || `路段 ${i + 1}`;
+      }
+      // Merge smallest adjacent runs until <= 4 distinct representative highway segments remain
+      while (runs.length > 4) {
+        let minIdx = 0;
+        for (let i = 1; i < runs.length; i++) {
+          if (runs[i].items.length < runs[minIdx].items.length) minIdx = i;
+        }
+        if (minIdx === 0) {
+          runs[1].items = [...runs[0].items, ...runs[1].items];
+          runs.splice(0, 1);
+        } else if (minIdx === runs.length - 1) {
+          runs[minIdx - 1].items = [...runs[minIdx - 1].items, ...runs[minIdx].items];
+          runs.splice(minIdx, 1);
+        } else {
+          const leftLen = runs[minIdx - 1].items.length;
+          const rightLen = runs[minIdx + 1].items.length;
+          if (leftLen <= rightLen) {
+            runs[minIdx - 1].items = [...runs[minIdx - 1].items, ...runs[minIdx].items];
+          } else {
+            runs[minIdx + 1].items = [...runs[minIdx].items, ...runs[minIdx + 1].items];
+          }
+          runs.splice(minIdx, 1);
+        }
+      }
+      for (const run of runs) {
+        const counts = {};
+        for (const it of run.items) counts[it.roadBase] = (counts[it.roadBase] || 0) + 1;
+        const domLabel = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || run.label;
         segmentsDef.push({
-          label: topRoad,
-          det_ids: slice.map((x) => x.did),
+          label: domLabel,
+          det_ids: run.items.map((x) => x.did),
         });
       }
     }
 
-    // 3. Pick 8-12 representative evenly-spaced CCTVs along the route (preferring wide-angle overhead cams!)
+    // 3. Pick 8-12 representative evenly-spaced ON-ROUTE CCTVs (tight 130m overhead / 80m gantry,
+    //    strongly preferring wide-angle overhead cameras, ordered strictly Start -> Dest!)
     const candCams = [];
     for (const c of cctvs) {
       const [key, desc, lat, lng, isOverhead] = c;
-      const maxDist = isOverhead ? 180 : 120;
+      const maxDist = isOverhead ? 130 : 80;
       const proj = projectPoint(lat, lng, idx);
       if (proj.distM > maxDist) continue;
-      // For gantry TDS/AID cams, enforce same driving direction if bound is known
       if (!isOverhead && detById[key]) {
         const bcode = detById[key][2];
         if (bcode && BOUND_VECS[bcode]) {
           const [bx, by] = BOUND_VECS[bcode];
-          if (bx * proj.ux + by * proj.uy < 0.2) continue;
+          if (bx * proj.ux + by * proj.uy < 0.4) continue;
         }
       }
       candCams.push({ key, desc, lat, lng, isOverhead: !!isOverhead, progM: proj.progM, distM: proj.distM });
@@ -494,16 +543,14 @@
         const center = (lo + hi) * 0.5;
         const inBucket = candCams.filter((c) => c.progM >= lo && c.progM <= hi && !usedKeys.has(c.key));
         if (!inBucket.length) continue;
-        // Prefer wide-angle overhead cameras, then closest to bucket center
         inBucket.sort((a, b2) => {
           if (a.isOverhead !== b2.isOverhead) return a.isOverhead ? -1 : 1;
           return Math.abs(a.progM - center) - Math.abs(b2.progM - center);
         });
         const pick = inBucket[0];
         usedKeys.add(pick.key);
-        // Find nearest same-direction speed detector within 1.5 km for live nearby speed
         let nearDetId = "";
-        let nearDist = 1500;
+        let nearDist = 1200;
         for (const md of matchedDets) {
           const dm = haversineM(pick.lat, pick.lng, md.lat, md.lng);
           if (dm < nearDist) {
@@ -520,15 +567,20 @@
       }
     }
 
-    // 4. Auto-detect Hong Kong toll tunnels from OSRM steps + matched detector roads + CCTV descriptions
-    const allText = [
-      ...(traced.stepRoads || []),
-      ...matchedDets.map((d) => d.roadClean),
-      ...candCams.map((c) => c.desc),
-    ].join(" ");
+    // 4. Detect Hong Kong toll tunnels strictly from traced steps & matched detectors (respects avoidTolls!)
+    const allText = [...(traced.stepRoads || []), ...matchedDets.map((d) => d.roadClean)].join(" ");
     const tunnels = meta.avoidTolls
       ? []
       : HK_TUNNEL_DEFS.filter((t) => t.kws.some((kw) => allText.includes(kw))).map((t) => t.id);
+
+    // Detect suspicious U-turn / out-of-order intermediate stop (e.g., distance > 2.3x straight line & > 45km)
+    const pStart = traced.polyline[0];
+    const pEnd = traced.polyline[traced.polyline.length - 1];
+    const directKm = pStart && pEnd ? haversineM(pStart[0], pStart[1], pEnd[0], pEnd[1]) / 1000 : 10;
+    const loopWarning =
+      traced.distance_km > 45 && directKm > 2 && traced.distance_km / directKm > 2.3
+        ? `⚠️ 偵測到呢條 Google Maps 連結實際行車距離達 ${traced.distance_km} km（起終點直線僅 ${directKm.toFixed(1)} km），可能入面夾雜咗舊嘅／次序掉轉嘅中途點，建議先檢查下面「實際途經幹道」再決定加入！`
+        : "";
 
     // 5. Auto-generate crisp route name & incident keywords
     const distinctRoads = [];
@@ -564,6 +616,12 @@
       segments_def: segmentsDef,
       ordered_detectors: matchedDets.map((d) => [d.did, d.roadClean, d.hasCctv ? 1 : 0]),
       curated_cameras: curatedCameras,
+      _preview: {
+        engine: traced.engine || "valhalla",
+        avoidTolls: !!meta.avoidTolls,
+        roadsChain: distinctRoads.join(" ➔ ") || (traced.stepRoads || []).slice(0, 5).join(" ➔ "),
+        loopWarning,
+      },
     };
   }
 
