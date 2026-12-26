@@ -1,0 +1,36 @@
+name: Resolve GMaps Links
+on:
+  workflow_dispatch:
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Expand maps.app.goo.gl redirects
+        run: |
+          python3 - << 'PY'
+          import urllib.request
+          links = {
+              'route1': 'https://maps.app.goo.gl/b7KLjpWwvHNWf5EH8',
+              'route2': 'https://maps.app.goo.gl/ewEjvT5wSRgDb4sH6',
+              'route3': 'https://maps.app.goo.gl/YQ92UBqJv7EzHhsW7',
+          }
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect)
+          for k, u in links.items():
+              cur = u
+              for _ in range(5):
+                  try:
+                      req = urllib.request.Request(cur, headers={'User-Agent': 'Mozilla/5.0'})
+                      opener.open(req, timeout=10)
+                      break
+                  except urllib.error.HTTPError as e:
+                      loc = e.headers.get('Location')
+                      if loc:
+                          cur = loc
+                      else:
+                          break
+              print(f'EXPANDED|{k}|{cur}')
+          PY
