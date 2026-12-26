@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#080c14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>元圍路況通｜元朗天后廟 ➔ 大圍培僑</title>
+  <title>香港路況通｜多行程實時路線比較</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=30" />
+  <link rel="stylesheet" href="./styles.css?v=31" />
 </head>
 <body>
   <main class="app-shell">
@@ -18,7 +18,7 @@
       <div class="brand">
         <div class="brand-icon">通</div>
         <div>
-          <div class="brand-title">元圍路況通</div>
+          <div class="brand-title">香港路況通</div>
           <div class="brand-sub" id="lastCheckedText">載入中...</div>
         </div>
       </div>
@@ -30,16 +30,24 @@
 
     <!-- Android Install Prompt (auto-hidden when already installed) -->
     <div class="install-banner" id="installBanner">
-      <span>📲 加到主畫面，一撳即查！</span>
+      <span>📲 加到主畫面，一撳即查全港路況！</span>
       <button class="install-btn" id="installPwaBtn">安裝</button>
     </div>
 
-    <!-- Compact Single-Line Fixed Trip Bar (One-Way: 元朗天后廟 ➔ 大圍培僑書院) -->
+    <!-- Horizontal Multi-Trip Tabs (Up to 10 Trips, swipeable left/right) -->
+    <nav class="trip-tabs-strip" id="tripTabsStrip" aria-label="行程切換"></nav>
+
+    <!-- Active Trip Bar: Origin -> Destination + Quick Manage / Add Route / Share -->
     <section class="route-header">
-      <div class="trip-inline">
-        <span id="originLabel">元朗天后廟</span>
+      <div class="trip-inline" style="min-width:0;flex:1;">
+        <span id="originLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">元朗天后廟</span>
         <span class="trip-arrow">➔</span>
-        <span id="destLabel">大圍培僑書院</span>
+        <span id="destLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">大圍培僑書院</span>
+      </div>
+      <div class="trip-actions-row">
+        <button class="mini-action-btn primary" id="openAddRouteBtn" type="button">➕ 路線</button>
+        <button class="mini-action-btn" id="openEditTripBtn" type="button">✏️</button>
+        <button class="mini-action-btn" id="shareTripBtn" type="button">🔗</button>
       </div>
     </section>
 
@@ -49,12 +57,65 @@
       <button class="demo-exit-btn" id="exitDemoBtn">返回真實路況</button>
     </div>
 
-    <!-- 4 Candidate Routes Ranked Fastest-First with Embedded Live CCTV & Conditional Yellow/Red Evidence Links -->
+    <!-- Candidate Routes (Up to 10 per Trip) Ranked Fastest-First with 2-Row CCTV & Conditional Yellow/Red Evidence -->
     <section class="routes-list" id="routesList"></section>
 
     <!-- Minimal 1-Line Footer -->
-    <footer class="footer-meta" id="footerMeta">運輸署 CCTV 每 2 分鐘更新 · 撳圖可放大</footer>
+    <footer class="footer-meta" id="footerMeta">運輸署全港實時數據 · CCTV 每 2 分鐘更新 · 撳圖放大</footer>
   </main>
+
+  <!-- Add / Edit Trip Modal (Max 10 Trips) -->
+  <div class="modal-backdrop" id="tripModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="tripModalTitle">➕ 新增行程</h3>
+        <button class="icon-btn" id="closeTripModalBtn" aria-label="關閉">✕</button>
+      </div>
+      <div class="form-field">
+        <label for="tripOriginInput">起點名稱（提醒自己出發位）</label>
+        <input class="form-input" id="tripOriginInput" type="text" maxlength="24" placeholder="例如：元朗天后廟 / 屋企 / 屯門市中心" />
+      </div>
+      <div class="form-field">
+        <label for="tripDestInput">終點名稱（提醒自己目的地）</label>
+        <input class="form-input" id="tripDestInput" type="text" maxlength="24" placeholder="例如：大圍培僑書院 / 公司 / 機場" />
+      </div>
+      <div id="tripRoutesManageWrap" style="display:none;">
+        <div class="form-field" style="margin-bottom:6px;">
+          <label id="tripRoutesManageLabel">此行程嘅候選路線（最多 10 條）</label>
+        </div>
+        <div class="route-manage-list" id="tripRoutesManageList"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:6px;">
+        <button class="save-btn" id="saveTripBtn" style="flex:1;margin-top:0;">💾 儲存行程</button>
+        <button class="mini-action-btn danger" id="deleteTripBtn" type="button" style="display:none;padding:0 14px;border-radius:12px;">🗑 刪除行程</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Route Modal (Paste Google Maps Share Link, Up to 10 Routes per Trip) -->
+  <div class="modal-backdrop" id="addRouteModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="addRouteModalTitle">➕ 新增行車路線</h3>
+        <button class="icon-btn" id="closeAddRouteBtn" aria-label="關閉">✕</button>
+      </div>
+      <div class="form-field">
+        <label for="routeNameInput">路線名稱（留空會自動以主要幹道命名）</label>
+        <input class="form-input" id="routeNameInput" type="text" maxlength="28" placeholder="例如：屯門公路 ➔ 青馬大橋 / 獅子山隧道" />
+      </div>
+      <div class="form-field">
+        <label for="routeUrlInput">貼上 Google Maps 分享路徑連結</label>
+        <textarea class="form-textarea" id="routeUrlInput" placeholder="直接貼上 Google Maps「分享路徑」文字或網址（https://maps.app.goo.gl/... 或 https://www.google.com/maps/dir/...）"></textarea>
+        <div class="form-hint">系統會自動追蹤香港行車路線，從全港 800+ 個運輸署實時探測器及 1,000+ 支高清 CCTV 中，自動抽出 4 個代表性同向路段、最高／最低位、慢車 CCTV、精選沿途 CCTV 及隧道費。</div>
+      </div>
+      <div class="form-status-box" id="addRouteStatus"></div>
+      <div class="short-link-helper" id="shortLinkHelper">
+        <div>📱 <strong>點樣 3 秒展開短連結：</strong>先按下面按鈕用瀏覽器打開路線，等畫面跳轉完成後複製頂部完整網址（<code>www.google.com/maps/dir/...</code>）貼返入上面即刻搞掂！</div>
+        <a class="short-link-btn" id="openShortLinkBtn" href="#" target="_blank" rel="noopener">🌐 在瀏覽器展開連結 ↗</a>
+      </div>
+      <button class="save-btn" id="analyzeAndAddRouteBtn" style="margin-top:4px;">🔍 自動分析並加入此路線</button>
+    </div>
+  </div>
 
   <!-- Settings & Demo Drawer -->
   <div class="modal-backdrop" id="settingsModal">
@@ -64,26 +125,19 @@
         <button class="icon-btn" id="closeSettingsBtn" aria-label="關閉">✕</button>
       </div>
       <div class="setting-row">
-        <div>元朗天后廟起點</div>
-        <select id="originVariantSelect" class="setting-select">
-          <option value="taishuha">大樹下天后古廟</option>
-          <option value="kauhui">元朗舊墟天后古廟</option>
-        </select>
-      </div>
-      <div class="setting-row">
         <div>開 App 自動更新路況</div>
         <input type="checkbox" id="autoCheckToggle" />
       </div>
       <div class="setting-row">
-        <div>每 1 分鐘自動更新及惡化彈窗</div>
+        <div>每 1 分鐘自動更新及惡化彈窗（僅開著 App 時）</div>
         <input type="checkbox" id="autoMonitorToggle" />
       </div>
       <div class="setting-row">
-        <div>查完／惡化時自動廣東話讀出</div>
+        <div>惡化時自動廣東話讀出</div>
         <input type="checkbox" id="autoSpeakToggle" />
       </div>
       <div class="setting-row" style="flex-direction:column;align-items:stretch;">
-        <div style="font-weight:700;margin-bottom:4px;">測試模擬畫面</div>
+        <div style="font-weight:700;margin-bottom:4px;">測試模擬畫面（示範行程）</div>
         <div class="demo-btn-row">
           <button class="chip active" data-demo="">📡 真實即時</button>
           <button class="chip" data-demo="crash">🔴 模擬撞車</button>
@@ -91,6 +145,7 @@
           <button class="chip" data-demo="clear">🟢 模擬暢順</button>
         </div>
         <button class="chip" id="testAlertPopupBtn" style="margin-top:6px;width:100%;border-color:rgba(239,68,68,0.5);color:#fecaca;">🔔 測試「路況惡化彈窗＋震動提示」</button>
+        <button class="chip" id="resetDefaultTripBtn" style="margin-top:6px;width:100%;border-color:rgba(148,163,184,0.35);color:#cbd5e1;">↺ 還原「元朗天后廟 ➔ 大圍培僑」預設 4 條路線</button>
       </div>
       <button class="save-btn" id="saveSettingsBtn">💾 儲存並更新</button>
     </div>
@@ -120,6 +175,9 @@
     </div>
   </div>
 
-  <script src="./app.js?v=30"></script>
+  <div class="toast-banner" id="toastBanner"></div>
+
+  <script src="./route-engine.js?v=31"></script>
+  <script src="./app.js?v=31"></script>
 </body>
 </html>
