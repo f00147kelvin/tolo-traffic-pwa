@@ -168,17 +168,34 @@ jobs:
                   m = re.search(r"([東西南北]行)", road_tc)
                   return m.group(1) if m else ""
 
+              # Load official TD CCTV key set once (~0.3s) so Row-1 slow_cameras ONLY include real live cameras
+              valid_cctv_keys = set()
+              try:
+                  cam_xml = urllib.request.urlopen(
+                      urllib.request.Request("https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.xml", headers=HEADERS),
+                      timeout=12,
+                  ).read().decode("utf-8", errors="replace")
+                  for im in ET.fromstring(cam_xml).findall(".//image"):
+                      k = (im.findtext("key") or "").strip()
+                      if k:
+                          valid_cctv_keys.add(k)
+              except Exception as ce:
+                  print("CCTV index warning:", ce)
+
               det_matches = {}  # did -> list of (cid, seg_id, dir_key, road_tc)
+              det_geo = {}      # did -> (lat, lng, bound, road_tc)
               for row in csv.DictReader(io.StringIO(info_csv)):
                   did = (row.get("Device_ID") or row.get("AID_ID_Number") or "").strip()
                   road_tc = (row.get("Road_TC") or row.get("Road_EN") or "").strip()
                   bound = extract_tc_bound(road_tc)
                   try:
+                      lat = float(row.get("Latitude") or 0)
                       lng = float(row.get("Longitude") or 0)
                   except ValueError:
-                      lng = 0.0
+                      lat, lng = 0.0, 0.0
                   if not did or not road_tc:
                       continue
+                  det_geo[did] = (lat, lng, bound, road_tc)
                   hits = []
                   for cid, segs in ROUTE_SEGMENTS.items():
                       for seg in segs:
@@ -201,11 +218,11 @@ jobs:
               root_s = ET.fromstring(raw_xml)
               speeds_ok = True
 
-              # Keep ONLY the latest valid period per detector_id, using ALL-LANE AVERAGE speed
+              # Keep ONLY the latest valid period per detector_id, using ALL-LANE AVERAGE speed (for all detectors)
               latest_det_speed = {}
               for det in root_s.findall(".//detector"):
                   did = (det.findtext("detector_id") or "").strip()
-                  if did not in det_matches:
+                  if not did:
                       continue
                   lane_speeds = []
                   for lane in det.findall(".//lane"):
@@ -219,16 +236,18 @@ jobs:
                           pass
                   if not lane_speeds:
                       continue
-                  avg_lane_speed = sum(lane_speeds) / len(lane_speeds)
-                  latest_det_speed[did] = avg_lane_speed
+                  latest_det_speed[did] = sum(lane_speeds) / len(lane_speeds)
 
               seg_samples = {
                   cid: {seg["id"]: {"yl_to_tw": [], "tw_to_yl": []} for seg in segs}
                   for cid, segs in ROUTE_SEGMENTS.items()
               }
               for did, avg_sp in latest_det_speed.items():
+                  if did not in det_matches:
+                      continue
+                  lat, lng, bound, _ = det_geo.get(did, (0.0, 0.0, "", ""))
                   for cid, seg_id, dir_key, road_tc in det_matches[did]:
-                      seg_samples[cid][seg_id][dir_key].append((avg_sp, road_tc))
+                      seg_samples[cid][seg_id][dir_key].append((avg_sp, road_tc, did, lat, lng, bound))
 
               BASELINES = {
                   "tolo": {"min": 29, "free_kmh": 72.0},
@@ -242,11 +261,26 @@ jobs:
                   s = re.sub(r"\(\d+\)\s*$", "", s).strip()
                   return s
 
+              def seg_sort_key(seg_id, lat, lng, bound):
+                  if seg_id == "santin":
+                      return (0, lat)
+                  if seg_id in ("fanling", "tingkau_tmr", "cheungpeishan", "shingmun", "chingcheung"):
+                      return (0, lng)
+                  if seg_id in ("tolo_main", "shatin_tpr", "tailam", "tsuenwan_rd"):
+                      return (0, -lat)
+                  if seg_id == "yl_hwy":
+                      return (0, -lng)
+                  if seg_id == "tmr_full":
+                      return (0, -lat) if bound == "南行" else (1, lng)
+                  return (0, lng)
+
               def summarize_route(cid, direction_key):
                   cfg = BASELINES[cid]
                   seg_out = []
                   all_vals = []
                   all_raw = []
+                  slow_cameras = []
+                  seen_slow = set()
                   for seg in ROUTE_SEGMENTS[cid]:
                       chosen = seg_samples[cid][seg["id"]][direction_key]
                       if chosen:
@@ -254,6 +288,18 @@ jobs:
                           seg_out.append({"id": seg["id"], "label": seg["label"], "kmh": avg_s, "count": len(chosen)})
                           all_vals.extend(x[0] for x in chosen)
                           all_raw.extend(chosen)
+                          if direction_key == "yl_to_tw":
+                              ordered = sorted(chosen, key=lambda x: seg_sort_key(seg["id"], x[3], x[4], x[5]))
+                              for sp_val, r_tc, did, _la, _lo, _bd in ordered:
+                                  kmh_i = round(sp_val)
+                                  if kmh_i <= 48 and did not in seen_slow and (not valid_cctv_keys or did in valid_cctv_keys):
+                                      seen_slow.add(did)
+                                      slow_cameras.append({
+                                          "key": did,
+                                          "label": clean_road_label(r_tc),
+                                          "kmh": kmh_i,
+                                          "cls": "bad" if kmh_i <= 25 else "warn",
+                                      })
                       else:
                           seg_out.append({"id": seg["id"], "label": seg["label"], "kmh": None, "count": 0})
                   if not all_vals:
@@ -261,10 +307,10 @@ jobs:
                   avg_kmh = round(sum(all_vals) / len(all_vals))
                   sorted_raw = sorted(all_raw, key=lambda x: x[0])
                   p10_idx = max(0, int(len(sorted_raw) * 0.1))
-                  b_speed, b_road = sorted_raw[p10_idx]
+                  b_speed, b_road = sorted_raw[p10_idx][0], sorted_raw[p10_idx][1]
                   b_speed = round(b_speed)
-                  lo_speed, lo_road = sorted_raw[0]
-                  hi_speed, hi_road = sorted_raw[-1]
+                  lo_speed, lo_road = sorted_raw[0][0], sorted_raw[0][1]
+                  hi_speed, hi_road = sorted_raw[-1][0], sorted_raw[-1][1]
 
                   ratio = max(1.0, min(2.6, cfg["free_kmh"] / max(15.0, float(avg_kmh))))
                   est_min = round(cfg["min"] * ratio)
@@ -284,6 +330,7 @@ jobs:
                       "live_min": est_min,
                       "extra_min": max(0, est_min - cfg["min"]),
                       "segments": seg_out,
+                      "slow_cameras": slow_cameras,
                   }
 
               for cid in ROUTE_SEGMENTS:
@@ -291,9 +338,50 @@ jobs:
                       "yl_to_tw": summarize_route(cid, "yl_to_tw"),
                       "tw_to_yl": summarize_route(cid, "tw_to_yl"),
                   }
-              print("4-Segment Speeds:", json.dumps(route_speeds, ensure_ascii=False))
+
+              # Co-located same-direction speed detector mapping for every curated Row-2 CCTV camera
+              CURATED_CAM_DETECTORS = {
+                  "SW113F": ["TDS90069", "TDS90070"],
+                  "BC101F": ["TDS90077", "TDS90076"],
+                  "BC102F": ["TDS90081", "TDS90083"],
+                  "FH104F": ["TDS90089", "TDS90090", "TDS90091"],
+                  "FH706F": ["AID09156", "AID09155"],
+                  "ST701F": ["TDS90002", "TDS90001"],
+                  "AID90009": ["AID90009"],
+                  "TDS90010": ["TDS90010"],
+                  "ST112F": ["TDS90010", "AID09112"],
+                  "TDS30006": ["TDS30006"],
+                  "TDS30002": ["TDS30002"],
+                  "AID03201": ["AID03201"],
+                  "TR105F": ["TDS91004", "TDS91005", "TDS91006"],
+                  "TR101F": ["AID09102", "AID09101"],
+                  "AID09104": ["AID09104"],
+                  "AID09109": ["AID09109"],
+                  "AID09110": ["AID09110"],
+                  "AID09112": ["AID09112"],
+                  "TW120F": ["AID05202", "AID05203"],
+                  "AID05207": ["AID05207"],
+                  "AID07201": ["AID07201"],
+                  "K802F": ["AID07205"],
+                  "SW112F": ["TDS91051", "TDS91052"],
+                  "SW109F": ["TDS91044", "TDS91045"],
+                  "SW108F": ["TDS91043", "TDS91042"],
+                  "TDS91041": ["TDS91041"],
+                  "TR706F": ["TDS91038"],
+                  "TR119F": ["TDS91030", "TDS91031"],
+                  "TR116F": ["TDS91020", "TDS91021", "TDS91022"],
+                  "TR107F": ["TDS91009", "TDS91010", "TDS91011"],
+              }
+              camera_speeds = {}
+              for cam_key, det_ids in CURATED_CAM_DETECTORS.items():
+                  vals = [latest_det_speed[d] for d in det_ids if d in latest_det_speed]
+                  if vals:
+                      camera_speeds[cam_key] = round(sum(vals) / len(vals))
+
+              print("4-Segment Speeds + Slow CCTVs:", json.dumps(route_speeds, ensure_ascii=False))
           except Exception as e:
               print("Speed detectors error:", e)
+              camera_speeds = {}
 
           out = {
               "updated_at": now.isoformat(),
@@ -303,6 +391,7 @@ jobs:
               "speeds_ok": speeds_ok,
               "incidents": incidents,
               "route_speeds": route_speeds,
+              "camera_speeds": camera_speeds,
           }
           with open("live-feed.json", "w", encoding="utf-8") as f:
               json.dump(out, f, ensure_ascii=False, indent=2)
