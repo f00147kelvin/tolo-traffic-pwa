@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v27";
+  const APP_VERSION = "v28";
   const STORAGE_KEY = "tolo_static_pwa_v3";
   const AUTO_REFRESH_SECONDS = 60;
 
@@ -31,8 +31,8 @@
   const ROUTE_TEMPLATES = [
     {
       id: "tolo",
-      name: "① 吐露港公路（主線）",
-      short_name: "吐露港",
+      name: "吐露港公路",
+      short_name: "吐露港公路",
       baseline_minutes: 29,
       distance_km: 32.5,
       via: [{ lat: 22.4265, lng: 114.2055 }],
@@ -43,7 +43,7 @@
     },
     {
       id: "tailam_shingmun",
-      name: "② 大欖隧道 ➔ 城門隧道",
+      name: "大欖隧道 ➔ 城門隧道",
       short_name: "大欖＋城隧",
       baseline_minutes: 32,
       distance_km: 28.6,
@@ -61,7 +61,7 @@
     },
     {
       id: "tailam_taiporoad",
-      name: "③ 大欖隧道 ➔ 大埔道",
+      name: "大欖隧道 ➔ 大埔道",
       short_name: "大欖＋大埔道",
       baseline_minutes: 34,
       distance_km: 29.4,
@@ -76,7 +76,7 @@
     },
     {
       id: "tmr_taiporoad",
-      name: "④ 屯門公路 ➔ 大埔道",
+      name: "屯門公路 ➔ 大埔道",
       short_name: "屯公＋大埔道",
       baseline_minutes: 42,
       distance_km: 39.8,
@@ -566,56 +566,96 @@
     }
   }
 
-  function ruleEngine(routes, incidents) {
-    const map = Object.fromEntries(routes.map((r) => [r.id, r]));
-    const tolo = map.tolo;
-    const altCandidates = routes.filter((r) => r.id !== "tolo");
-    const altBest = altCandidates.reduce((best, r) => (r.duration_min < best.duration_min ? r : best), altCandidates[0]);
-    const saved = tolo.duration_min - altBest.duration_min;
-    // Ignore low-severity non-disruptive notices (e.g. country park bus arrangements)
-    const activeTolo = incidents.filter(
-      (i) => !i.is_cleared && i.severity !== "low" && (!i.corridors || i.corridors.includes("tolo"))
+  function evaluateRouteHealth(r, incidents) {
+    const extra = r.extra_min || 0;
+    const routeIncs = (incidents || []).filter(
+      (i) => !i.is_cleared && i.severity !== "low" && Array.isArray(i.corridors) && i.corridors.includes(r.id)
     );
-    const hasAcc = activeTolo.some((i) => i.is_accident || i.severity === "high");
+    const hasSevere = routeIncs.some((i) => i.is_accident || i.severity === "high");
+    const hasMinor = routeIncs.length > 0;
+    const sp = r.speed_info;
+    const level =
+      hasSevere || extra >= 15 || (sp && sp.min_kmh <= 20)
+        ? 2
+        : hasMinor || extra >= 6 || (sp && sp.min_kmh <= 35)
+        ? 1
+        : 0;
+    // Ranking score: real travel time + penalty for active crash/jam so smooth fastest route always rises to top
+    const rankScore = r.duration_min + (level === 2 ? 25 : level === 1 ? 4 : 0);
+    return { level, routeIncs, hasSevere, rankScore };
+  }
+
+  function ruleEngine(routes, incidents) {
+    const evaluated = (routes || []).map((r) => ({ route: r, health: evaluateRouteHealth(r, incidents) }));
+    evaluated.sort((a, b) => {
+      if (a.health.rankScore !== b.health.rankScore) return a.health.rankScore - b.health.rankScore;
+      if (a.route.duration_min !== b.route.duration_min) return a.route.duration_min - b.route.duration_min;
+      return (a.route.toll?.total_hkd || 0) - (b.route.toll?.total_hkd || 0);
+    });
+
+    const best = evaluated[0];
+    const second = evaluated[1];
+    const bestR = best.route;
+    const bestLevel = best.health.level;
+    const crashedRoutes = evaluated.filter((e) => e.health.level === 2);
+    const slowedRoutes = evaluated.filter((e) => e.health.level === 1);
+    const diffMin = second ? Math.max(0, second.route.duration_min - bestR.duration_min) : 0;
+    const tollText = bestR.toll?.total_hkd === 0 ? "免隧道費 $0" : bestR.toll?.label || "";
 
     let status = "green";
-    let status_label = "暢順照行";
-    let recommended_route_id = "tolo";
-    let headline = "吐露港無撞車，照行主線最慳最快";
+    let status_label = "最快推薦";
+    let headline = `建議行${bestR.short_name}（約 ${bestR.duration_min} 分鐘）`;
+    let summary = "";
 
-    if (hasAcc || tolo.extra_min >= 15) {
+    if (bestLevel === 0 && crashedRoutes.length === 0) {
+      status = "green";
+      status_label = "最快推薦";
+      const fasterNote = diffMin > 0 && second ? `，比次選${second.route.short_name}快 ${diffMin} 分鐘` : "";
+      summary = `現時最快捷、沿途無撞車報告（${tollText}${fasterNote}），下方即睇此路線實時車速及 CCTV。`;
+    } else if (bestLevel === 0 && crashedRoutes.length > 0) {
       status = "red";
-      status_label = "撞車建議改道";
-      recommended_route_id = altBest.id;
-      headline = saved > 0
-        ? `吐露港撞車，立即改行${altBest.short_name}（快約 ${saved} 分）`
-        : `吐露港有撞車／封線，建議改行${altBest.short_name}`;
-    } else if (activeTolo.length > 0 || tolo.extra_min >= 7 || saved >= 6) {
+      status_label = "避開事故・最優路線";
+      const badNames = crashedRoutes.map((e) => e.route.short_name).join("／");
+      const firstBad = crashedRoutes[0].route;
+      const savedVsBad = Math.max(0, firstBad.duration_min - bestR.duration_min);
+      headline = `建議行${bestR.short_name}（約 ${bestR.duration_min} 分鐘）`;
+      summary =
+        savedVsBad > 0
+          ? `此路線暢順無撞車（${tollText}），避開受阻嘅${badNames}，快約 ${savedVsBad} 分鐘。`
+          : `此路線暢順無撞車（${tollText}），已避開有事故嘅${badNames}。`;
+    } else if (bestLevel === 1) {
       status = "yellow";
-      status_label = saved >= 6 ? "可考慮改道" : "留意慢車";
-      recommended_route_id = saved >= 6 ? altBest.id : "tolo";
-      headline = saved >= 6
-        ? `吐露港慢車（+${tolo.extra_min} 分），改行${altBest.short_name}快 ${saved} 分`
-        : "吐露港輕微受阻，望一眼下方 CCTV 決定";
+      status_label = "相對最快・留意慢車";
+      summary = `此路線約 ${bestR.duration_min} 分鐘為現時最快（${tollText}），但局部有慢車，請留意下方車速及 CCTV。`;
+    } else {
+      status = "red";
+      status_label = "全線受阻・相對較快";
+      summary = `多條路線受阻，相對以${bestR.short_name}較快（約 ${bestR.duration_min} 分鐘，${tollText}），出發前請先睇下方實時 CCTV。`;
     }
 
-    const first = activeTolo[0];
-    const accident_started_at = first?.time_display
-      ? first.elapsed_minutes != null
-        ? `${first.time_display}（約 ${first.elapsed_minutes} 分鐘前）`
-        : first.time_display
+    const firstAlert =
+      crashedRoutes[0]?.health.routeIncs[0] ||
+      best.health.routeIncs[0] ||
+      slowedRoutes[0]?.health.routeIncs[0] ||
+      null;
+    const accident_started_at = firstAlert?.time_display
+      ? firstAlert.elapsed_minutes != null
+        ? `${firstAlert.time_display}（約 ${firstAlert.elapsed_minutes} 分鐘前）`
+        : firstAlert.time_display
       : null;
 
-    const accident_summary = first
-      ? first.text
-      : "運輸署及 Telegram 均無吐露港撞車報告，可直接核對下方實時 CCTV。";
+    const tts_script = `${headline}。${summary}`;
 
-    const tts_script =
-      status === "red"
-        ? `注意！${headline}。${accident_summary}`
-        : `${headline}。吐露港暫無撞車報告。`;
-
-    return { status, status_label, headline, recommended_route_id, accident_started_at, accident_summary, tts_script };
+    return {
+      status,
+      status_label,
+      headline,
+      recommended_route_id: bestR.id,
+      sorted_route_ids: evaluated.map((e) => e.route.id),
+      accident_started_at,
+      accident_summary: summary,
+      tts_script,
+    };
   }
 
   function buildDemoData(mode, hktDate, origin, dest) {
@@ -1035,8 +1075,17 @@
     const newLevels = {};
     const escalations = [];
 
-    els.routesList.innerHTML = (data.routes || [])
-      .map((r) => {
+    // Sort route cards dynamically: shortest / recommended route ALWAYS appears first at the top!
+    const orderIds = Array.isArray(d.sorted_route_ids) ? d.sorted_route_ids : [];
+    const orderedRoutes = [...(data.routes || [])].sort((a, b) => {
+      const ia = orderIds.indexOf(a.id);
+      const ib = orderIds.indexOf(b.id);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      return a.duration_min - b.duration_min;
+    });
+
+    els.routesList.innerHTML = orderedRoutes
+      .map((r, idx) => {
         const isRec = r.id === d.recommended_route_id;
         const badge = getRouteStatusBadge(r);
         const curLevel = levelMap[badge.cls] ?? 0;
@@ -1096,7 +1145,7 @@
               <div class="route-left">
                 <div class="route-name-wrap">
                   <span class="route-name">${escapeHtml(r.name)}</span>
-                  ${isRec ? '<span class="rec-tag">★ 建議</span>' : ""}
+                  ${isRec ? '<span class="rec-tag">★ 最快推薦</span>' : ""}
                 </div>
                 <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
                 <div class="nav-actions">
@@ -1288,8 +1337,8 @@
       [
         {
           routeId: "tolo",
-          routeName: "① 吐露港公路（主線）",
-          routeShort: "吐露港",
+          routeName: "吐露港公路",
+          routeShort: "吐露港公路",
           fromLevel: 0,
           toLevel: 2,
           fromText: "🟢 暢順",
