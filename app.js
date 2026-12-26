@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v33";
+  const APP_VERSION = "v34";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -437,7 +437,11 @@
     const tabsHtml = trips
       .map((t) => {
         const active = t.id === activeTripId ? "active" : "";
-        return `<button class="trip-tab ${active}" data-trip-id="${escapeHtml(t.id)}" type="button">${escapeHtml(t.originName)} ➔ ${escapeHtml(t.destName)}</button>`;
+        const closeX =
+          trips.length > 1
+            ? `<span class="trip-tab-x" data-del-trip-id="${escapeHtml(t.id)}" role="button" aria-label="刪除此行程">✕</span>`
+            : "";
+        return `<button class="trip-tab ${active}" data-trip-id="${escapeHtml(t.id)}" type="button"><span class="trip-tab-label">${escapeHtml(t.originName)} ➔ ${escapeHtml(t.destName)}</span>${closeX}</button>`;
       })
       .join("");
     const addBtnHtml =
@@ -445,6 +449,24 @@
         ? `<button class="trip-tab add-trip-tab" id="addTripTabBtn" type="button">＋ 新增行程 (${trips.length}/${MAX_TRIPS})</button>`
         : "";
     els.tripTabsStrip.innerHTML = tabsHtml + addBtnHtml;
+
+    els.tripTabsStrip.querySelectorAll(".trip-tab-x[data-del-trip-id]").forEach((xEl) => {
+      xEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const delId = xEl.dataset.delTripId;
+        if (trips.length <= 1) return;
+        const targetTrip = trips.find((t) => t.id === delId);
+        if (!targetTrip) return;
+        if (!confirm(`確定刪除行程「${targetTrip.originName} ➔ ${targetTrip.destName}」及入面所有路線？`)) return;
+        trips = trips.filter((t) => t.id !== delId);
+        if (activeTripId === delId) activeTripId = trips[0].id;
+        currentDemo = "";
+        saveTrips();
+        renderTripTabs();
+        runCheck();
+        showToast("已刪除行程");
+      });
+    });
 
     els.tripTabsStrip.querySelectorAll(".trip-tab[data-trip-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -965,6 +987,7 @@
                 <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
                 <div class="nav-actions">
                   <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
+                  ${!data.is_demo ? `<button class="nav-link del-route-btn" data-del-card-route-id="${escapeHtml(r.id)}" data-del-card-route-name="${escapeHtml(r.name)}" type="button" aria-label="刪除此路線">✕ 刪除</button>` : ""}
                 </div>
               </div>
               <div class="route-right">
@@ -980,6 +1003,20 @@
           </article>`;
       })
       .join("");
+
+    els.routesList.querySelectorAll(".del-route-btn[data-del-card-route-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rid = btn.dataset.delCardRouteId;
+        const rname = btn.dataset.delCardRouteName || "此路線";
+        if (!confirm(`確定刪除路線「${rname}」？`)) return;
+        const trip = getActiveTrip();
+        trip.routes = (trip.routes || []).filter((rt) => rt.id !== rid);
+        saveTrips();
+        renderTripTabs();
+        runCheck();
+        showToast(`已刪除路線：${rname}`);
+      });
+    });
 
     els.routesList.querySelectorAll(".cctv-card img").forEach((img) => {
       img.addEventListener("error", () => {
