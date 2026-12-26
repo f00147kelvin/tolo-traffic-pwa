@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v52";
+  const APP_VERSION = "v53";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -279,13 +279,70 @@
     return /Android/i.test(navigator.userAgent || "");
   }
 
-  function buildGmapsNavLink(gmapsUrl, avoidTolls) {
-    // Keep Google Maps's exact expanded /maps/dir/.../data=... URL verbatim, while enforcing the route's exact toll flag (!2b0 allow tolls vs !2b1 avoid tolls)
-    // so tapping a free route never leaves "Avoid tolls" stuck ON for the next toll route (and vice versa)!
-    let clean = String(gmapsUrl || "https://www.google.com/maps").trim();
-    if (typeof avoidTolls === "boolean" && Engine && Engine.enforceGoogleMapsTollFlag) {
-      clean = Engine.enforceGoogleMapsTollFlag(clean, avoidTolls);
+  function toAndroidApi1Url(rawUrl) {
+    const clean = String(rawUrl || "https://www.google.com/maps").trim();
+    // Already ?api=1 -> normalize strict order (origin -> destination -> waypoints -> travelmode=driving)
+    if (/[?&]api=1\b/i.test(clean)) {
+      try {
+        const u = new URL(clean);
+        const o = u.searchParams.get("origin") || "";
+        const d = u.searchParams.get("destination") || "";
+        const w = u.searchParams.get("waypoints") || "";
+        if (o && d) {
+          const enc = (s) => encodeURIComponent(s).replace(/%2C/gi, ",");
+          let out = `https://www.google.com/maps/dir/?api=1&origin=${enc(o)}&destination=${enc(d)}`;
+          if (w) out += `&waypoints=${enc(w)}`;
+          out += "&travelmode=driving";
+          return out;
+        }
+      } catch {}
+      return clean;
     }
+    // Convert /maps/dir/A/B/C/data=... into official ?api=1&origin=A&destination=C&waypoints=B&travelmode=driving
+    // so Android native Google Maps App NEVER drops the final destination (C) on 3+ stop routes!
+    const dirM = clean.match(/\/maps\/dir\/([^?]+)/i);
+    if (dirM) {
+      const segs = dirM[1].split("/").filter((s) => s && !s.startsWith("@") && !s.startsWith("data="));
+      const dataPart = (clean.match(/\/data=([^?]+)/i) || [])[1] || "";
+      const dataCoords = [];
+      const reCoord = /!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g;
+      let cm;
+      while ((cm = reCoord.exec(dataPart)) !== null) {
+        dataCoords.push(`${parseFloat(cm[1]).toFixed(6)},${parseFloat(cm[2]).toFixed(6)}`);
+      }
+      let ci = 0;
+      const pts = segs.map((seg) => {
+        const dec = decodeURIComponent(seg.replace(/\+/g, " ")).trim();
+        const m = dec.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
+        if (m) return `${parseFloat(m[1]).toFixed(6)},${parseFloat(m[2]).toFixed(6)}`;
+        if (ci < dataCoords.length) return dataCoords[ci++];
+        return dec;
+      });
+      if (pts.length >= 2) {
+        const enc = (s) => encodeURIComponent(s).replace(/%2C/gi, ",");
+        const origin = pts[0];
+        const dest = pts[pts.length - 1];
+        const mids = pts.slice(1, -1);
+        let out = `https://www.google.com/maps/dir/?api=1&origin=${enc(origin)}&destination=${enc(dest)}`;
+        if (mids.length > 0) out += `&waypoints=${mids.map(enc).join("%7C")}`;
+        out += "&travelmode=driving";
+        return out;
+      }
+    }
+    return clean;
+  }
+
+  function buildGmapsNavLink(gmapsUrl, avoidTolls) {
+    // Convert 3+ stop /maps/dir/A/B/C/data=... into proven ?api=1&origin=A&destination=C&waypoints=B&travelmode=driving
+    // using ONLY the user's exact stops from their original link (prevents Android Maps App from dropping final stop C!).
+    // For 2-stop routes without waypoints, keep /maps/dir/A/B/data=... with explicit !2b0/!2b1.
+    let raw = String(gmapsUrl || "https://www.google.com/maps").trim();
+    if (typeof avoidTolls === "boolean" && Engine && Engine.enforceGoogleMapsTollFlag) {
+      raw = Engine.enforceGoogleMapsTollFlag(raw, avoidTolls);
+    }
+    const dirM = raw.match(/\/maps\/dir\/([^?]+)/i);
+    const stopCount = dirM ? dirM[1].split("/").filter((s) => s && !s.startsWith("@") && !s.startsWith("data=")).length : 0;
+    const clean = stopCount >= 3 ? toAndroidApi1Url(raw) : raw;
     if (isAndroid()) {
       const stripped = clean.replace(/^https?:\/\//i, "");
       return {
