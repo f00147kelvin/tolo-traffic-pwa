@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v22";
+  const APP_VERSION = "v23";
   const STORAGE_KEY = "tolo_static_pwa_v3";
   const AUTO_REFRESH_SECONDS = 60;
 
@@ -581,79 +581,88 @@
     const demoSpeeds = {
       crash: {
         tolo: {
-          avg_kmh: 52, min_kmh: 16, bottleneck_road: "吐露港公路近香港科學園",
+          avg_kmh: 54, min_kmh: 16, bottleneck_road: "吐露港公路近香港科學園",
           segments: [
-            { label: "新田／粉嶺", kmh: 84 },
+            { label: "新田公路", kmh: 84 },
+            { label: "粉嶺公路", kmh: 82 },
             { label: "吐露港公路", kmh: 16 },
-            { label: "沙田大埔道", kmh: 72 },
-          ],
-        },
-        tailam_shingmun: {
-          avg_kmh: 79, min_kmh: 64, bottleneck_road: "城門隧道公路",
-          segments: [
-            { label: "青朗／大欖", kmh: 85 },
-            { label: "汀九／荃灣", kmh: 78 },
-            { label: "象鼻山／城隧", kmh: 74 },
-          ],
-        },
-        tailam_taiporoad: {
-          avg_kmh: 73, min_kmh: 58, bottleneck_road: "呈祥道",
-          segments: [
-            { label: "青朗／大欖", kmh: 85 },
-            { label: "汀九／青葵", kmh: 76 },
-            { label: "呈祥／大埔道", kmh: 58 },
-          ],
-        },
-      },
-      busy: {
-        tolo: {
-          avg_kmh: 61, min_kmh: 32, bottleneck_road: "吐露港公路近馬料水",
-          segments: [
-            { label: "新田／粉嶺", kmh: 82 },
-            { label: "吐露港公路", kmh: 34 },
             { label: "沙田大埔道", kmh: 68 },
           ],
         },
         tailam_shingmun: {
           avg_kmh: 78, min_kmh: 66, bottleneck_road: "城門隧道公路",
           segments: [
-            { label: "青朗／大欖", kmh: 84 },
-            { label: "汀九／荃灣", kmh: 76 },
-            { label: "象鼻山／城隧", kmh: 74 },
+            { label: "青朗／大欖", kmh: 86 },
+            { label: "汀九／屯公", kmh: 74 },
+            { label: "象鼻山路", kmh: 78 },
+            { label: "城隧／大圍", kmh: 75 },
           ],
         },
         tailam_taiporoad: {
-          avg_kmh: 74, min_kmh: 60, bottleneck_road: "呈祥道",
+          avg_kmh: 74, min_kmh: 62, bottleneck_road: "呈祥道",
+          segments: [
+            { label: "青朗／大欖", kmh: 86 },
+            { label: "汀九／屯公", kmh: 74 },
+            { label: "荃灣路", kmh: 75 },
+            { label: "呈祥道", kmh: 62 },
+          ],
+        },
+      },
+      busy: {
+        tolo: {
+          avg_kmh: 63, min_kmh: 32, bottleneck_road: "吐露港公路近馬料水",
+          segments: [
+            { label: "新田公路", kmh: 82 },
+            { label: "粉嶺公路", kmh: 80 },
+            { label: "吐露港公路", kmh: 34 },
+            { label: "沙田大埔道", kmh: 66 },
+          ],
+        },
+        tailam_shingmun: {
+          avg_kmh: 77, min_kmh: 66, bottleneck_road: "城門隧道公路",
           segments: [
             { label: "青朗／大欖", kmh: 84 },
-            { label: "汀九／青葵", kmh: 77 },
-            { label: "呈祥／大埔道", kmh: 61 },
+            { label: "汀九／屯公", kmh: 73 },
+            { label: "象鼻山路", kmh: 77 },
+            { label: "城隧／大圍", kmh: 74 },
+          ],
+        },
+        tailam_taiporoad: {
+          avg_kmh: 73, min_kmh: 61, bottleneck_road: "呈祥道",
+          segments: [
+            { label: "青朗／大欖", kmh: 84 },
+            { label: "汀九／屯公", kmh: 73 },
+            { label: "荃灣路", kmh: 74 },
+            { label: "呈祥道", kmh: 61 },
           ],
         },
       },
       clear: {
         tolo: {
-          avg_kmh: 94, min_kmh: 78, bottleneck_road: "大埔公路沙田段",
+          avg_kmh: 84, min_kmh: 74, bottleneck_road: "大埔公路沙田段",
           segments: [
-            { label: "新田／粉嶺", kmh: 96 },
-            { label: "吐露港公路", kmh: 98 },
-            { label: "沙田大埔道", kmh: 86 },
+            { label: "新田公路", kmh: 84 },
+            { label: "粉嶺公路", kmh: 88 },
+            { label: "吐露港公路", kmh: 86 },
+            { label: "沙田大埔道", kmh: 77 },
           ],
         },
         tailam_shingmun: {
-          avg_kmh: 86, min_kmh: 72, bottleneck_road: "象鼻山路",
+          avg_kmh: 80, min_kmh: 70, bottleneck_road: "屯門公路近汀九",
           segments: [
             { label: "青朗／大欖", kmh: 90 },
-            { label: "汀九／荃灣", kmh: 85 },
-            { label: "象鼻山／城隧", kmh: 82 },
+            { label: "汀九／屯公", kmh: 73 },
+            { label: "象鼻山路", kmh: 80 },
+            { label: "城隧／大圍", kmh: 79 },
           ],
         },
         tailam_taiporoad: {
-          avg_kmh: 83, min_kmh: 68, bottleneck_road: "呈祥道",
+          avg_kmh: 78, min_kmh: 69, bottleneck_road: "呈祥道",
           segments: [
             { label: "青朗／大欖", kmh: 90 },
-            { label: "汀九／青葵", kmh: 84 },
-            { label: "呈祥／大埔道", kmh: 74 },
+            { label: "汀九／屯公", kmh: 73 },
+            { label: "荃灣路", kmh: 79 },
+            { label: "呈祥道", kmh: 72 },
           ],
         },
       },
@@ -869,7 +878,7 @@
       if (!sp || !Array.isArray(sp.segments) || sp.segments.length === 0) return "";
       const segs = prefs.direction === "tw_to_yl" ? [...sp.segments].reverse() : sp.segments;
       const segCells = segs
-        .slice(0, 3)
+        .slice(0, 4)
         .map((s) => {
           const cls = speedColorClass(s.kmh);
           const val = s.kmh != null ? `${s.kmh}<span class="speed-unit">km/h</span>` : "--";
