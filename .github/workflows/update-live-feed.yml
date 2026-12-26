@@ -295,28 +295,6 @@ jobs:
           except Exception as e:
               print("Speed detectors error:", e)
 
-          try:
-              cam_xml = urllib.request.urlopen(urllib.request.Request("https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.xml", headers=HEADERS), timeout=15).read().decode("utf-8", errors="replace")
-              croot = ET.fromstring(cam_xml)
-              cands = []
-              for img in croot.findall(".//image"):
-                  key = (img.findtext("key") or "").strip()
-                  desc = (img.findtext("description") or "").strip()
-                  if any(k in desc for k in ("吐露港", "新田公路", "粉嶺公路", "象鼻山", "城門隧道", "呈祥道", "大埔道", "琵琶山", "沙田嶺", "大圍", "美田路", "美林", "大埔公路沙田段", "大埔公路-沙田段", "大埔公路 - 沙田", "大埔公路大圍")):
-                      cands.append((key, desc))
-              print(f"AUDIT_CCTV_TOTAL={len(cands)}")
-              for key, desc in cands:
-                  try:
-                      b = urllib.request.urlopen(urllib.request.Request(f"https://tdcctv.data.one.gov.hk/{key}.JPG", headers=HEADERS), timeout=5).read()
-                      if len(b) > 7000:
-                          print(f"AUDIT_OK: {key} | {len(b)}B | {desc}")
-                      else:
-                          print(f"AUDIT_DEAD: {key} | {len(b)}B | {desc}")
-                  except Exception:
-                      pass
-          except Exception as e:
-              print("AUDIT_ERR:", e)
-
           out = {
               "updated_at": now.isoformat(),
               "updated_at_display": now.strftime("%H:%M"),
