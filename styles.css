@@ -75,6 +75,37 @@ body {
   color: var(--muted);
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.refresh-top-btn {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.refresh-top-btn:active {
+  transform: scale(0.95);
+}
+
+.refresh-top-btn.loading {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
 .icon-btn {
   background: var(--surface);
   border: 1px solid var(--border);
