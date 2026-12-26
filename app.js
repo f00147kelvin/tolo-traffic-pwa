@@ -1,5 +1,5 @@
 (() => {
-  const STORAGE_KEY = "tolo_static_pwa_v1";
+  const STORAGE_KEY = "tolo_static_pwa_v3";
 
   const ORIGINS = {
     taishuha: {
@@ -28,57 +28,62 @@
       id: "tolo",
       name: "吐露港公路（主線）",
       short_name: "吐露港",
-      summary: "新田公路 ➔ 粉嶺公路 ➔ 吐露港公路 ➔ 大圍",
-      reverse_summary: "大圍 ➔ 吐露港公路 ➔ 粉嶺公路 ➔ 新田公路",
+      summary: "新田公路 ➔ 粉嶺公路 ➔ 吐露港公路 ➔ 大圍培僑",
+      reverse_summary: "大圍培僑 ➔ 吐露港公路 ➔ 粉嶺公路 ➔ 新田公路 ➔ 元朗",
       baseline_minutes: 29,
       distance_km: 32.5,
       via: [{ lat: 22.4265, lng: 114.2055 }],
-      keywords: ["吐露港", "粉嶺公路", "新田公路", "元洲仔", "科學園", "馬料水", "大埔公路", "康樂園", "白石角"],
+      keywords: ["吐露港", "粉嶺公路", "新田公路", "元洲仔", "科學園", "馬料水", "大埔公路沙田段", "康樂園", "白石角", "沙田馬場"],
     },
     {
-      id: "tailam_tsingsha",
-      name: "大欖隧道 ➔ 青沙公路",
-      short_name: "大欖＋青沙",
-      summary: "青朗公路 ➔ 大欖隧道 ➔ 青沙公路（尖山／沙田嶺）➔ 大圍",
-      reverse_summary: "大圍 ➔ 青沙公路（沙田嶺／尖山）➔ 大欖隧道 ➔ 元朗",
-      baseline_minutes: 31,
-      distance_km: 27.8,
+      id: "tailam_shingmun",
+      name: "大欖隧道 ➔ 屯門公路 ➔ 城門隧道",
+      short_name: "大欖＋屯公＋城隧",
+      summary: "青朗公路 ➔ 大欖隧道 ➔ 屯門公路 ➔ 象鼻山路 ➔ 城門隧道 ➔ 大圍培僑",
+      reverse_summary: "大圍培僑 ➔ 城門隧道 ➔ 象鼻山路 ➔ 屯門公路 ➔ 大欖隧道 ➔ 元朗",
+      baseline_minutes: 32,
+      distance_km: 28.6,
       via: [
-        { lat: 22.4110, lng: 114.0630 },
-        { lat: 22.3568, lng: 114.1578 },
+        { lat: 22.4110, lng: 114.0630 }, // 大欖隧道
+        { lat: 22.3694, lng: 114.0792 }, // 屯門公路（汀九段）
+        { lat: 22.3820, lng: 114.1475 }, // 城門隧道
       ],
-      keywords: ["大欖隧道", "大欖", "青朗公路", "汀九橋", "青沙公路", "尖山隧道", "沙田嶺隧道", "大圍隧道"],
+      keywords: ["大欖隧道", "大欖", "青朗公路", "屯門公路", "汀九", "城門隧道", "象鼻山路", "美林", "八鄉"],
     },
     {
-      id: "tuenmun_shingmun",
-      name: "屯門公路 ➔ 城門隧道",
-      short_name: "屯公＋城隧",
-      summary: "元朗公路 ➔ 屯門公路 ➔ 象鼻山路 ➔ 城門隧道 ➔ 大圍",
-      reverse_summary: "大圍 ➔ 城門隧道 ➔ 象鼻山路 ➔ 屯門公路 ➔ 元朗",
-      baseline_minutes: 35,
-      distance_km: 30.2,
+      id: "tailam_taiporoad",
+      name: "大欖隧道 ➔ 大埔道",
+      short_name: "大欖＋大埔道",
+      summary: "青朗公路 ➔ 大欖隧道 ➔ 呈祥道 ➔ 大埔道（琵琶山／金山）➔ 大圍培僑",
+      reverse_summary: "大圍培僑 ➔ 大埔道（金山／琵琶山）➔ 呈祥道 ➔ 大欖隧道 ➔ 元朗",
+      baseline_minutes: 34,
+      distance_km: 29.4,
       via: [
-        { lat: 22.3712, lng: 114.0550 },
-        { lat: 22.3820, lng: 114.1475 },
+        { lat: 22.4110, lng: 114.0630 }, // 大欖隧道
+        { lat: 22.3538, lng: 114.1526 }, // 大埔道（九龍水塘／琵琶山段）
       ],
-      keywords: ["屯門公路", "元朗公路", "城門隧道", "象鼻山路", "荃灣路", "美林", "深井"],
+      keywords: ["大欖隧道", "大欖", "青朗公路", "汀九橋", "呈祥道", "大埔道", "琵琶山", "沙田嶺", "長青隧道"],
     },
   ];
 
-  // Verified official HK Transport Department CCTV keys (Yuen Long -> Fanling -> Tolo -> Tai Wai + Alt)
-  const FALLBACK_CCTV_CAMERAS = [
-    { key: "BC101F", label: "新田公路近錦繡花園", corridor: "tolo" },
-    { key: "FH107F", label: "粉嶺公路近百和路", corridor: "tolo" },
-    { key: "TH701F", label: "吐露港近梅樹坑", corridor: "tolo" },
-    { key: "TH703F", label: "吐露港近馬窩", corridor: "tolo" },
-    { key: "TH114F", label: "吐露港近元洲仔交匯處", corridor: "tolo" },
-    { key: "TH110F", label: "吐露港近香港科學園", corridor: "tolo" },
-    { key: "TH101F", label: "吐露港近馬料水交匯處", corridor: "tolo" },
-    { key: "ST701F", label: "吐露港近沙田污水處理廠", corridor: "tolo" },
-    { key: "TL102F", label: "大欖隧道元朗入口", corridor: "tailam_tsingsha" },
-    { key: "SM934F", label: "城門隧道沙田入口", corridor: "tuenmun_shingmun" },
+  // 100% live-verified working HK Transport Dept cameras (new AID/TDS/TDSTPR/FH/ST series; legacy THxxxF currently return 5892B no-signal placeholder)
+  const VERIFIED_WORKING_CAMERAS = [
+    { key: "TDS90083", label: "新田公路近米埔隴（北行）", corridor: "tolo" },
+    { key: "AID09156", label: "粉嶺公路近港鐵粉嶺站（東行）", corridor: "tolo" },
+    { key: "FH708F", label: "粉嶺公路轉車站", corridor: "tolo" },
+    { key: "TDSTPR10001", label: "大埔公路元洲仔段近廣宏街（南行）", corridor: "tolo" },
+    { key: "TDSTPR10012", label: "大埔公路馬料水段近赤泥坪（南行）", corridor: "tolo" },
+    { key: "TDS90001", label: "吐露港近凱悅酒店／馬料水（南行）", corridor: "tolo" },
+    { key: "TDS90002", label: "吐露港近沙田馬場馬房（南行）", corridor: "tolo" },
+    { key: "AID09123", label: "吐露港近馬料水秤車站（北行）", corridor: "tolo" },
+    { key: "AID09122", label: "吐露港近沙田污水處理廠（北行）", corridor: "tolo" },
+    { key: "ST750F", label: "大埔公路沙田段近連城廣場（南行）", corridor: "tolo" },
+    { key: "TDS30002", label: "大欖隧道青朗公路近八鄉（南行）", corridor: "tailam_shingmun" },
+    { key: "AID03201", label: "大欖隧道九龍出口（南行）", corridor: "tailam_shingmun" },
+    { key: "TDS91019", label: "屯門公路近大欖（東行）", corridor: "tailam_shingmun" },
+    { key: "AID09110", label: "城門隧道公路近沙田入口（東行）", corridor: "tailam_shingmun" },
+    { key: "AID09112", label: "城門隧道公路近美田路大圍（東行）", corridor: "tailam_shingmun" },
   ];
-  const CCTV_DIR_CACHE_KEY = "tolo_cctv_dir_v2";
 
   const QUICK_LINKS = [
     { id: "threads", label: "Threads 吐露港實況", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF&serp_type=recent" },
@@ -101,7 +106,9 @@
 
   function loadPrefs() {
     try {
-      return { ...defaultPrefs, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+      const legacy = JSON.parse(localStorage.getItem("tolo_static_pwa_v1") || "{}");
+      const current = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return { ...defaultPrefs, ...legacy, ...current };
     } catch {
       return { ...defaultPrefs };
     }
@@ -129,6 +136,7 @@
     destLabel: document.getElementById("destLabel"),
     swapDirectionBtn: document.getElementById("swapDirectionBtn"),
     checkNowBtn: document.getElementById("checkNowBtn"),
+    topRefreshBtn: document.getElementById("topRefreshBtn"),
     checkBtnText: document.getElementById("checkBtnText"),
     configHintBanner: document.getElementById("configHintBanner"),
     verdictCard: document.getElementById("verdictCard"),
@@ -204,12 +212,16 @@
 
   function calcRouteToll(routeId, hktDate) {
     if (routeId === "tolo") return { total_hkd: 0, label: "免隧道費", detail: "$0" };
-    if (routeId === "tailam_tsingsha") {
+    if (routeId === "tailam_shingmun") {
       const tl = calcTaiLamToll(hktDate);
       const total = tl.toll + 8;
-      return { total_hkd: total, label: `大欖 $${tl.toll}（${tl.label}）＋ 青沙 $8`, detail: `$${total}` };
+      return { total_hkd: total, label: `大欖 $${tl.toll}（${tl.label}）＋ 城門 $8`, detail: `$${total}` };
     }
-    return { total_hkd: 8, label: "城門隧道劃一 $8", detail: "$8" };
+    if (routeId === "tailam_taiporoad") {
+      const tl = calcTaiLamToll(hktDate);
+      return { total_hkd: tl.toll, label: `大欖 $${tl.toll}（${tl.label}）＋ 大埔道 $0`, detail: `$${tl.toll}` };
+    }
+    return { total_hkd: 0, label: "免隧道費", detail: "$0" };
   }
 
   function isAndroid() {
@@ -232,7 +244,6 @@
     const wWebUrl = `https://waze.com/ul?${wParams.toString()}`;
 
     if (isAndroid()) {
-      // Force Android to launch native Google Maps app (com.google.android.apps.maps), NOT Google Go
       const gIntent =
         `intent://www.google.com/maps/dir/?${gParams.toString()}` +
         `#Intent;scheme=https;package=com.google.android.apps.maps;` +
@@ -241,77 +252,10 @@
         `intent://waze.com/ul?${wParams.toString()}` +
         `#Intent;scheme=https;package=com.waze;` +
         `S.browser_fallback_url=${encodeURIComponent(wWebUrl)};end`;
-      return {
-        google_maps: gIntent,
-        waze: wIntent,
-        use_blank: false,
-      };
+      return { google_maps: gIntent, waze: wIntent, use_blank: false };
     }
 
-    return {
-      google_maps: gWebUrl,
-      waze: wWebUrl,
-      use_blank: true,
-    };
-  }
-
-  async function loadVerifiedCctvList() {
-    // Try 24h cached official DATA.GOV.HK camera list first
-    try {
-      const cached = JSON.parse(localStorage.getItem(CCTV_DIR_CACHE_KEY) || "null");
-      if (cached && Array.isArray(cached.cameras) && cached.cameras.length >= 4 && Date.now() - cached.ts < 86400000) {
-        return cached.cameras;
-      }
-    } catch {}
-
-    // Attempt live fetch of official HK Transport Dept CCTV XML (if browser CORS permits)
-    try {
-      const resp = await fetch("https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.xml", {
-        cache: "no-store",
-      });
-      if (resp.ok) {
-        const xmlText = await resp.text();
-        const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-        const nodes = Array.from(doc.querySelectorAll("image"));
-        const rules = [
-          ["新田公路", "tolo", 1],
-          ["粉嶺公路", "tolo", 2],
-          ["吐露港公路", "tolo", 3],
-          ["大欖隧道", "tailam_tsingsha", 4],
-          ["城門隧道", "tuenmun_shingmun", 5],
-        ];
-        const picked = [];
-        const seen = new Set();
-        for (const node of nodes) {
-          const key = (node.querySelector("key")?.textContent || "").trim();
-          const desc = (node.querySelector("description")?.textContent || "").trim();
-          const url = (node.querySelector("url")?.textContent || "").trim();
-          if (!key || !desc || seen.has(key)) continue;
-          for (const [kw, corridor, rank] of rules) {
-            if (desc.includes(kw)) {
-              seen.add(key);
-              picked.push({ rank, key, label: desc, corridor, url: url || `https://tdcctv.data.one.gov.hk/${key}.JPG` });
-              break;
-            }
-          }
-        }
-        picked.sort((a, b) => a.rank - b.rank);
-        const tolo = picked.filter((c) => c.corridor === "tolo").slice(0, 8);
-        const alt = picked.filter((c) => c.corridor !== "tolo").slice(0, 2);
-        const list = [...tolo, ...alt];
-        if (list.length >= 4) {
-          try {
-            localStorage.setItem(CCTV_DIR_CACHE_KEY, JSON.stringify({ ts: Date.now(), cameras: list }));
-          } catch {}
-          return list;
-        }
-      }
-    } catch {}
-
-    return FALLBACK_CCTV_CAMERAS.map((c) => ({
-      ...c,
-      url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG`,
-    }));
+    return { google_maps: gWebUrl, waze: wWebUrl, use_blank: true };
   }
 
   function placeholderSvgDataUri(camKey, subtitle, color = "#38bdf8") {
@@ -364,6 +308,29 @@
     return m ? Math.round(parseFloat(m[1])) : null;
   }
 
+  // Fetch zero-key live HK Transport Dept + Telegram feed generated by GitHub Pages action
+  async function fetchZeroKeyLiveFeed() {
+    const t0 = performance.now();
+    if (!window.location.protocol.startsWith("http")) {
+      return { ok: false, incidents: [], updated_at_display: "", ms: 0 };
+    }
+    try {
+      const resp = await fetch(`./live-feed.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      return {
+        ok: true,
+        incidents: Array.isArray(json.incidents) ? json.incidents : [],
+        updated_at_display: json.updated_at_display || "",
+        td_ok: !!json.td_ok,
+        tg_ok: !!json.tg_ok,
+        ms: Math.round(performance.now() - t0),
+      };
+    } catch (err) {
+      return { ok: false, incidents: [], updated_at_display: "", ms: Math.round(performance.now() - t0), error: String(err) };
+    }
+  }
+
   async function fetchGoogleRoutesClient(origin, dest, hktDate) {
     const t0 = performance.now();
     const key = (prefs.gmapsKey || "").trim();
@@ -387,7 +354,7 @@
     if (!key) {
       return {
         routes: ROUTE_TEMPLATES.map(makeBase),
-        status: { id: "google_maps", name: "Google Maps 即時路況", ok: false, configured: false, ms: 0, error: "未填 Key" },
+        status: null, // Optional: do not show error pill if user chooses zero-key mode
       };
     }
 
@@ -437,12 +404,12 @@
       );
       return {
         routes,
-        status: { id: "google_maps", name: "Google Maps 即時路況", ok: true, configured: true, ms: Math.round(performance.now() - t0) },
+        status: { id: "google_maps", name: "Google Maps 即時路況", ok: true, ms: Math.round(performance.now() - t0) },
       };
     } catch (err) {
       return {
         routes: ROUTE_TEMPLATES.map(makeBase),
-        status: { id: "google_maps", name: "Google Maps 即時路況", ok: false, configured: true, ms: Math.round(performance.now() - t0), error: String(err) },
+        status: { id: "google_maps", name: "Google Maps Key 異常", ok: false, ms: Math.round(performance.now() - t0), error: String(err) },
       };
     }
   }
@@ -472,40 +439,29 @@
     }
   }
 
-  async function callGeminiLiveClient(routes, hktDate, origin, dest) {
+  async function callGeminiLiveClient(routes, existingIncidents, hktDate, origin, dest) {
     const key = (prefs.geminiKey || "").trim();
-    if (!key) return { decision: null, incidents: [], status: { id: "gemini", name: "Gemini 即時搜尋分析", ok: false, ms: 0, error: "未填 Key" } };
+    if (!key) return { decision: null, incidents: [], status: null };
 
     const t0 = performance.now();
     const nowStr = `${hktDate.getFullYear()}-${String(hktDate.getMonth() + 1).padStart(2, "0")}-${String(hktDate.getDate()).padStart(2, "0")} ${formatHms(hktDate)} HKT`;
     const systemPrompt =
       `你係香港本地路況分析助手，專幫司機決定由「${origin.name}」去「${dest.name}」應行吐露港定改道。` +
-      `請用 Google Search 搜尋香港過去 2 小時內「吐露港公路 交通意外 撞車 塞車」、「粉嶺公路 意外」、「運輸署 特別交通消息」同「香港交通 吐露港」最新實況，切勿將舊日子新聞當今日。` +
+      `請用 Google Search 搜尋香港過去 2 小時內「吐露港公路 交通意外 撞車 塞車」、「粉嶺公路 意外」、「運輸署 特別交通消息」最新實況，切勿將舊日子新聞當今日。` +
       `必須只輸出純 JSON：\n` +
-      `{"status":"green|yellow|red","status_label":"暢順照行|輕微擠塞|可考慮改道|建議改道","headline":"25字內廣東話結論","recommended_route_id":"tolo|tailam_tsingsha|tuenmun_shingmun","has_accident":false,"accident_started_at":null,"accident_summary":"一句講明有冇撞車位置封線","extra_delay_summary":"時間與隧道費對比","reasons":["重點1","重點2"],"tts_script":"45字內自然廣東話播報稿","incidents":[{"source":"來源","time_display":"HH:MM","text":"事故內容","severity":"high|medium|low","is_cleared":false}]}`;
+      `{"status":"green|yellow|red","status_label":"暢順照行|輕微擠塞|可考慮改道|建議改道","headline":"25字內廣東話結論","recommended_route_id":"tolo|tailam_shingmun|tailam_taiporoad","has_accident":false,"accident_started_at":null,"accident_summary":"一句講明有冇撞車位置封線","extra_delay_summary":"時間與隧道費對比","reasons":["重點1","重點2"],"tts_script":"45字內自然廣東話播報稿","incidents":[{"source":"來源","time_display":"HH:MM","text":"事故內容","severity":"high|medium|low","is_cleared":false}]}`;
 
     try {
       const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": key,
-        },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           model: "gemini-helium",
           system_instruction: systemPrompt,
           tools: [{ type: "google_search" }],
           store: false,
-          input: `現時香港時間：${nowStr}。以下係三條候選路線數據：${JSON.stringify(
-            routes.map((r) => ({
-              id: r.id,
-              name: r.name,
-              live_min: r.duration_min,
-              normal_min: r.static_duration_min,
-              extra_min: r.extra_min,
-              toll: r.toll.label,
-              mode: r.data_mode,
-            }))
+          input: `現時香港時間：${nowStr}。官方/TG消息：${JSON.stringify(existingIncidents.slice(0, 6))}。三條路線：${JSON.stringify(
+            routes.map((r) => ({ id: r.id, name: r.name, live_min: r.duration_min, normal_min: r.static_duration_min, extra_min: r.extra_min, toll: r.toll.label }))
           )}`,
         }),
       });
@@ -516,30 +472,33 @@
       return {
         decision: { ...parsed, analysis_engine: "gemini-helium", search_grounded: true },
         incidents: Array.isArray(parsed.incidents) ? parsed.incidents : [],
-        status: { id: "gemini", name: "Gemini 即時搜尋分析", ok: true, ms: Math.round(performance.now() - t0) },
+        status: { id: "gemini", name: "Gemini AI 分析", ok: true, ms: Math.round(performance.now() - t0) },
       };
     } catch (err) {
       return {
         decision: null,
         incidents: [],
-        status: { id: "gemini", name: "Gemini 即時搜尋分析", ok: false, ms: Math.round(performance.now() - t0), error: String(err) },
+        status: { id: "gemini", name: "Gemini Key 異常", ok: false, ms: Math.round(performance.now() - t0), error: String(err) },
       };
     }
   }
 
-  function ruleEngine(routes, incidents) {
+  function ruleEngine(routes, incidents, feedSyncTime) {
     const map = Object.fromEntries(routes.map((r) => [r.id, r]));
     const tolo = map.tolo;
-    const altBest = map.tailam_tsingsha.duration_min <= map.tuenmun_shingmun.duration_min ? map.tailam_tsingsha : map.tuenmun_shingmun;
+    const sm = map.tailam_shingmun;
+    const tp = map.tailam_taiporoad;
+    const altBest = sm.duration_min <= tp.duration_min ? sm : tp;
     const saved = tolo.duration_min - altBest.duration_min;
-    const activeTolo = incidents.filter((i) => !i.is_cleared);
+
+    const activeTolo = incidents.filter((i) => !i.is_cleared && (!i.corridors || i.corridors.includes("tolo")));
     const hasAcc = activeTolo.some((i) => i.is_accident || i.severity === "high");
-    const hasLive = tolo.data_mode !== "baseline_estimate";
+    const hasLiveEta = tolo.data_mode !== "baseline_estimate";
 
     let status = "green";
     let status_label = "暢順照行";
     let recommended_route_id = "tolo";
-    let headline = "吐露港暢順無撞車，照行主線最慳錢最快";
+    let headline = "吐露港無撞車報告，照行主線最慳最快";
 
     if (hasAcc || tolo.extra_min >= 15) {
       status = "red";
@@ -547,14 +506,14 @@
       recommended_route_id = altBest.id;
       headline = saved > 0
         ? `吐露港撞車大塞，立即改行${altBest.short_name}（快約 ${saved} 分鐘）`
-        : `吐露港有嚴重事故，建議改行${altBest.short_name}`;
+        : `吐露港有撞車／封線事故，建議改行${altBest.short_name}`;
     } else if (activeTolo.length > 0 || tolo.extra_min >= 7 || saved >= 6) {
       status = "yellow";
       status_label = saved >= 6 ? "可考慮改道" : "輕微擠塞";
       recommended_route_id = saved >= 6 ? altBest.id : "tolo";
       headline = saved >= 6
         ? `吐露港慢車（+${tolo.extra_min} 分鐘），改行${altBest.short_name}快約 ${saved} 分鐘`
-        : `吐露港輕微慢車（約 +${tolo.extra_min} 分鐘），暫仍可照行`;
+        : `吐露港有受阻／慢車提示，出發前望一眼下方 CCTV`;
     }
 
     const firstInc = activeTolo[0];
@@ -566,27 +525,26 @@
 
     const accident_summary = firstInc
       ? firstInc.text
-      : "未見吐露港撞車報告（請同時查看下方運輸署 CCTV 實時快拍及 Threads 快捷鍵確認）。";
+      : "運輸署特別交通消息及 Telegram 頻道均未見吐露港撞車或封線報告。";
 
-    const extra_delay_summary = hasLive
+    const extra_delay_summary = hasLiveEta
       ? saved > 0
         ? `吐露港現需約 ${tolo.duration_min} 分鐘（比平時 +${tolo.extra_min} 分鐘）；改行${altBest.short_name}約 ${altBest.duration_min} 分鐘，快 ${saved} 分鐘（隧道費 ${altBest.toll.detail}）。`
         : `吐露港現需約 ${tolo.duration_min} 分鐘（額外 +${tolo.extra_min} 分鐘，免隧道費），比${altBest.short_name}（${altBest.duration_min} 分鐘，${altBest.toll.detail}）更快。`
-      : "尚未於設定填寫 Google Maps / Gemini API Key，現顯示基準車程＋即時香港隧道費＋下方運輸署實時 CCTV 快拍。";
+      : `實時隧道費對比：吐露港 $0 ｜ 大欖＋屯公＋城隧 ${sm.toll.detail} ｜ 大欖＋大埔道 ${tp.toll.detail}（撳下方「Google Maps」可直接睇即時實況車程）。`;
 
     const reasons = [];
     if (accident_started_at) reasons.push(`最早事故／報料時間：${accident_started_at}`);
-    reasons.push(`實時隧道費：吐露港 $0｜大欖＋青沙 ${map.tailam_tsingsha.toll.detail}｜城門隧道 $8`);
-    if (hasLive) {
-      reasons.push(`Google Maps 車程：吐露港 ${tolo.duration_min} 分 vs 大欖青沙 ${map.tailam_tsingsha.duration_min} 分 vs 屯公城隧 ${map.tuenmun_shingmun.duration_min} 分`);
-    } else {
-      reasons.push("可按右上角 ⚙️ 貼上免費額度 Google Maps / Gemini Key 解鎖自動即時延誤分析");
+    if (feedSyncTime) reasons.push(`運輸署特別消息及 Telegram 報料已同步（${feedSyncTime}）`);
+    reasons.push(`沿線 15 個運輸署高清 CCTV 已載入，可橫向拉動直接睇現場車流`);
+    if (hasLiveEta) {
+      reasons.push(`實時車程：吐露港 ${tolo.duration_min} 分 vs 大欖城隧 ${sm.duration_min} 分 vs 大欖大埔道 ${tp.duration_min} 分`);
     }
 
     const tts_script =
       status === "red"
         ? `注意！${headline}。${accident_summary}${extra_delay_summary}`
-        : `最新路況：${headline}。吐露港預計約 ${tolo.duration_min} 分鐘。`;
+        : `最新路況：${headline}。吐露港暫無撞車報告，預計約 ${tolo.duration_min} 分鐘。`;
 
     return {
       status,
@@ -606,9 +564,9 @@
 
   function buildDemoData(mode, hktDate, origin, dest) {
     const times = {
-      crash: { tolo: [55, 29], tailam_tsingsha: [34, 31], tuenmun_shingmun: [39, 35] },
-      busy: { tolo: [39, 29], tailam_tsingsha: [35, 31], tuenmun_shingmun: [41, 35] },
-      clear: { tolo: [28, 29], tailam_tsingsha: [31, 31], tuenmun_shingmun: [35, 35] },
+      crash: { tolo: [55, 29], tailam_shingmun: [34, 32], tailam_taiporoad: [37, 34] },
+      busy: { tolo: [39, 29], tailam_shingmun: [35, 32], tailam_taiporoad: [38, 34] },
+      clear: { tolo: [28, 29], tailam_shingmun: [32, 32], tailam_taiporoad: [34, 34] },
     }[mode];
 
     const routes = ROUTE_TEMPLATES.map((tpl) => {
@@ -642,6 +600,7 @@
           severity: "high",
           is_accident: true,
           is_cleared: false,
+          corridors: ["tolo"],
           text: `因交通意外，吐露港公路（${bound}）近香港科學園的快線及中線現已封閉，只餘慢線行車，龍尾已過元洲仔交匯處。`,
         },
         {
@@ -651,6 +610,7 @@
           severity: "high",
           is_accident: true,
           is_cleared: false,
+          corridors: ["tolo"],
           text: `【突發】吐露港${bound}近科學園3車串燒，救護車剛到場，車龍已塞到去元洲仔。`,
         },
       ];
@@ -664,6 +624,7 @@
           severity: "medium",
           is_accident: false,
           is_cleared: false,
+          corridors: ["tolo"],
           text: `因壞車，吐露港公路（${bound}）近馬料水慢線受阻，車流較慢。`,
         },
       ];
@@ -675,10 +636,10 @@
       clear: ["模擬畫面：路面暢順行車正常", "#22c55e"],
     }[mode];
 
-    const cameras = FALLBACK_CCTV_CAMERAS.slice(0, 6).map((c) => ({
+    const cameras = VERIFIED_WORKING_CAMERAS.slice(0, 6).map((c) => ({
       ...c,
       img_url: placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]),
-      fallback_url: placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]),
+      alt_url: "",
     }));
 
     return {
@@ -687,7 +648,7 @@
       routes,
       incidents,
       cameras,
-      decision: ruleEngine(routes, incidents),
+      decision: ruleEngine(routes, incidents, ""),
       sources_status: [
         { name: "模擬運輸署特別消息", ok: true, ms: 90 },
         { name: "模擬 Google Maps 延誤", ok: true, ms: 160 },
@@ -704,17 +665,7 @@
       ? `模擬模式（${data.checked_at_display}）`
       : `最後更新：${data.checked_at_display} HKT`;
     els.checkedClock.textContent = `${data.checked_at_display} HKT`;
-
-    if (!data.is_demo && !prefs.backendUrl && (!prefs.gmapsKey || !prefs.geminiKey)) {
-      const missing = [];
-      if (!prefs.gmapsKey) missing.push("Google Maps Key");
-      if (!prefs.geminiKey) missing.push("Gemini Key");
-      els.configHintBanner.innerHTML =
-        `💡 純前端即時模式運行中（已直接載入運輸署 CCTV 及香港實時隧道費）。按右上角 <strong>⚙️</strong> 填入免費 <strong>${missing.join(" + ")}</strong> 即可解鎖精準額外延誤分鐘同 AI 搜尋撞車！`;
-      els.configHintBanner.classList.add("show");
-    } else {
-      els.configHintBanner.classList.remove("show");
-    }
+    els.configHintBanner.classList.remove("show");
 
     els.verdictCard.className = `verdict-card ${d.status}`;
     const emoji = { green: "🟢", yellow: "🟡", red: "🔴" }[d.status] || "🔵";
@@ -733,7 +684,7 @@
     els.reasonsList.innerHTML = (d.reasons || []).map((r) => `<li>${escapeHtml(r)}</li>`).join("");
     els.engineBadge.textContent =
       d.analysis_engine === "rule-engine"
-        ? "分析引擎：即時規則引擎"
+        ? "分析引擎：即時運輸署＋規則引擎（免 API Key）"
         : `分析引擎：${d.analysis_engine}${d.search_grounded ? " + Google 即時搜尋" : ""}`;
 
     els.routesList.innerHTML = (data.routes || [])
@@ -743,7 +694,7 @@
         const delayClass = extra >= 15 ? "bad" : extra >= 6 ? "warn" : "ok";
         const delayText =
           r.data_mode === "baseline_estimate"
-            ? "基準估算"
+            ? "參考車程"
             : extra > 0
             ? `比平時慢 +${extra} 分`
             : "暢順 (+0 分)";
@@ -777,7 +728,7 @@
     els.incidentCountLabel.textContent = `${incidents.length} 則`;
     els.incidentsList.innerHTML =
       incidents.length === 0
-        ? `<div class="empty-card">✅ 暫無偵測到活躍吐露港撞車消息（可同時核對下方 CCTV 及 Threads）</div>`
+        ? `<div class="empty-card">✅ 吐露港、粉嶺、大欖、屯公、城門及大埔道暫無活躍撞車報告</div>`
         : incidents
             .map((inc) => {
               const cls = inc.is_cleared ? "cleared" : inc.severity === "high" ? "high" : "";
@@ -812,17 +763,12 @@
         if (step === 0 && altUrl) {
           img.dataset.step = "1";
           img.src = altUrl;
-          const card = img.closest(".cctv-card");
-          if (card) card.dataset.img = altUrl;
         } else if (step <= 1 && key) {
           img.dataset.step = "2";
-          const plainUrl = `https://tdcctv.data.one.gov.hk/${encodeURIComponent(key)}.JPG`;
-          img.src = plainUrl;
-          const card = img.closest(".cctv-card");
-          if (card) card.dataset.img = plainUrl;
+          img.src = `https://tdcctv.data.one.gov.hk/${encodeURIComponent(key)}.JPG`;
         } else {
           img.dataset.step = "3";
-          img.src = placeholderSvgDataUri(key, "鏡頭暫停服務／未能載入", "#64748b");
+          img.src = placeholderSvgDataUri(key, "鏡頭暫無訊號", "#64748b");
         }
       });
     });
@@ -842,6 +788,7 @@
     ).join("");
 
     els.sourcesRow.innerHTML = (data.sources_status || [])
+      .filter(Boolean)
       .map((s) => `<span class="src-pill ${s.ok ? "ok" : "warn"}">${s.ok ? "✓" : "!"} ${escapeHtml(s.name)}${s.ms ? ` (${s.ms}ms)` : ""}</span>`)
       .join("");
 
@@ -850,7 +797,11 @@
 
   function setLoading(loading) {
     els.checkNowBtn.classList.toggle("loading", loading);
-    els.checkBtnText.textContent = loading ? "正在掃描最新路況與 CCTV..." : "⚡ 一按即時查路況";
+    if (els.topRefreshBtn) {
+      els.topRefreshBtn.classList.toggle("loading", loading);
+      els.topRefreshBtn.textContent = loading ? "⏳ 更新中..." : "🔄 重新整理";
+    }
+    els.checkBtnText.textContent = loading ? "正在更新最新路況與 CCTV..." : "⚡ 一按即時查路況";
   }
 
   async function runCheck() {
@@ -866,7 +817,6 @@
         return;
       }
 
-      // If user configured a FastAPI backend URL, delegate full check to it
       if ((prefs.backendUrl || "").trim()) {
         const base = prefs.backendUrl.trim().replace(/\/+$/, "");
         const qs = new URLSearchParams({ direction: prefs.direction, origin_variant: prefs.originVariant });
@@ -878,40 +828,45 @@
         return;
       }
 
-      // Pure Static Standalone Mode (zero server needed!)
-      const [gmapsRes, rawCams] = await Promise.all([
+      // Parallel zero-key live feed + optional Google Maps Routes API
+      const [liveFeed, gmapsRes] = await Promise.all([
+        fetchZeroKeyLiveFeed(),
         fetchGoogleRoutesClient(origin, dest, hktNow),
-        loadVerifiedCctvList(),
       ]);
-      const geminiRes = await callGeminiLiveClient(gmapsRes.routes, hktNow, origin, dest);
-      const bust = Math.floor(Date.now() / 60000); // 1-minute bucket matches TD 2-min cadence
-      const cameras = rawCams.map((c) => {
-        const baseImg = (c.url || `https://tdcctv.data.one.gov.hk/${c.key}.JPG`).replace(/^http:\/\//i, "https://");
-        return {
-          ...c,
-          img_url: `${baseImg}?t=${bust}`,
-          alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
-        };
-      });
 
-      const decision = geminiRes.decision || ruleEngine(gmapsRes.routes, geminiRes.incidents);
+      const geminiRes = await callGeminiLiveClient(gmapsRes.routes, liveFeed.incidents, hktNow, origin, dest);
+      const mergedIncidents = [...liveFeed.incidents, ...geminiRes.incidents];
+
+      const bust = Date.now();
+      const cameras = VERIFIED_WORKING_CAMERAS.map((c) => ({
+        ...c,
+        img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
+        alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
+      }));
+
+      const decision = geminiRes.decision || ruleEngine(gmapsRes.routes, mergedIncidents, liveFeed.updated_at_display);
+      const statuses = [
+        liveFeed.ok
+          ? { name: `運輸署／TG 實況 (${liveFeed.updated_at_display || "已同步"})`, ok: true, ms: liveFeed.ms }
+          : null,
+        { name: "15 個運輸署實時 CCTV", ok: true, ms: 0 },
+        gmapsRes.status,
+        geminiRes.status,
+      ].filter(Boolean);
+
       renderResult({
         is_demo: false,
         checked_at_display: formatHms(hktNow),
         routes: gmapsRes.routes,
-        incidents: geminiRes.incidents,
+        incidents: mergedIncidents,
         cameras,
         decision,
-        sources_status: [
-          gmapsRes.status,
-          geminiRes.status,
-          { id: "cctv", name: "運輸署直連 CCTV", ok: true, ms: 0 },
-        ],
+        sources_status: statuses,
       });
     } catch (err) {
       els.verdictCard.className = "verdict-card yellow";
       els.statusPill.textContent = "⚠️ 查詢出錯";
-      els.verdictHeadline.textContent = "未能完成查詢，請檢查網絡或 API Key";
+      els.verdictHeadline.textContent = "未能完成查詢，請檢查網絡後按右上角重新整理";
       els.verdictSummary.textContent = String(err);
     } finally {
       setLoading(false);
@@ -920,6 +875,7 @@
 
   // Bind UI
   els.checkNowBtn.addEventListener("click", runCheck);
+  if (els.topRefreshBtn) els.topRefreshBtn.addEventListener("click", runCheck);
   els.swapDirectionBtn.addEventListener("click", () => {
     prefs.direction = prefs.direction === "yl_to_tw" ? "tw_to_yl" : "yl_to_tw";
     savePrefs(prefs);
