@@ -1,9 +1,9 @@
-const CACHE_NAME = "tolo-static-pwa-v17";
+const CACHE_NAME = "tolo-static-pwa-v18";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=17",
-  "./app.js?v=17",
+  "./styles.css?v=18",
+  "./app.js?v=18",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
