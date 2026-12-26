@@ -471,7 +471,7 @@ body {
   color: #e0f2fe;
 }
 
-/* Top-Right Compact 2x2 Live Speed Matrix (3 Major Segments + Overall Average) */
+/* Top-Right Compact 2x2 + Full-Width Avg Live Speed Matrix (4 Verified Segments + Overall Average) */
 .speed-grid-tr {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -491,6 +491,11 @@ body {
 }
 
 .speed-cell.avg {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 7px;
   background: rgba(56, 189, 248, 0.14);
   border-color: rgba(56, 189, 248, 0.42);
 }
