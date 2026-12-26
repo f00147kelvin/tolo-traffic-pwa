@@ -145,7 +145,6 @@
     autoCheck: true,
     autoSpeak: false,
     gmapsKey: "",
-    geminiKey: "",
   };
 
   function loadPrefs() {
@@ -199,7 +198,6 @@
     autoCheckToggle: document.getElementById("autoCheckToggle"),
     autoSpeakToggle: document.getElementById("autoSpeakToggle"),
     gmapsKeyInput: document.getElementById("gmapsKeyInput"),
-    geminiKeyInput: document.getElementById("geminiKeyInput"),
     saveSettingsBtn: document.getElementById("saveSettingsBtn"),
     cctvModal: document.getElementById("cctvModal"),
     cctvModalTitle: document.getElementById("cctvModalTitle"),
@@ -800,8 +798,7 @@
         fetchGoogleRoutesClient(origin, dest, hktNow),
       ]);
 
-      const geminiRes = await callGeminiLiveClient(routes, liveFeed.incidents, hktNow, origin, dest);
-      const mergedIncidents = [...liveFeed.incidents, ...geminiRes.incidents];
+      const mergedIncidents = [...liveFeed.incidents];
       const bust = Date.now();
       const routesWithCams = routes.map((r) => ({
         ...r,
@@ -814,7 +811,7 @@
         sync_display: liveFeed.updated_at_display,
         routes: routesWithCams,
         incidents: mergedIncidents,
-        decision: geminiRes.decision || ruleEngine(routesWithCams, mergedIncidents),
+        decision: ruleEngine(routesWithCams, mergedIncidents),
       });
     } catch (err) {
       els.verdictCard.className = "verdict-card yellow";
@@ -861,7 +858,6 @@
     els.autoCheckToggle.checked = prefs.autoCheck;
     els.autoSpeakToggle.checked = prefs.autoSpeak;
     els.gmapsKeyInput.value = prefs.gmapsKey || "";
-    els.geminiKeyInput.value = prefs.geminiKey || "";
     syncDemoButtons();
   }
   syncSettingsUI();
@@ -878,7 +874,6 @@
     prefs.autoCheck = els.autoCheckToggle.checked;
     prefs.autoSpeak = els.autoSpeakToggle.checked;
     prefs.gmapsKey = els.gmapsKeyInput.value.trim();
-    prefs.geminiKey = els.geminiKeyInput.value.trim();
     savePrefs(prefs);
     updateEndpointLabels();
     els.settingsModal.classList.remove("open");
