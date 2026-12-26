@@ -104,13 +104,55 @@
     ],
   };
 
-  const QUICK_LINKS = [
-    { label: "Threads 吐露港", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF&serp_type=recent" },
-    { label: "FB 撞車報料", url: "https://m.facebook.com/search/posts/?q=%E5%90%90%E9%9C%B2%E6%B8%AF%20%E6%92%9E%E8%BB%8A" },
-    { label: "商台 881", url: "https://www.881903.com/news/traffic" },
-    { label: "港台交通", url: "https://news.rthk.hk/rthk/ch/traffic-news.htm" },
-    { label: "運輸署消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
-    { label: "TG 報料台", url: "https://t.me/s/HK_Traffic_News" },
+  const QUICK_SOURCE_GROUPS = [
+    {
+      title: "🧵 Threads 即時實況",
+      items: [
+        { label: "吐露港（最新）", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF&serp_type=recent" },
+        { label: "吐露港撞車", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF%20%E6%92%9E%E8%BB%8A&serp_type=recent" },
+        { label: "粉嶺／大欖塞車", url: "https://www.threads.net/search?q=%E7%B2%89%E5%B6%BA%E5%85%AC%E8%B7%AF%20OR%20%E5%A4%A7%E6%AC%96%E9%9A%A7%E9%81%93&serp_type=recent" },
+      ],
+    },
+    {
+      title: "📘 Facebook 交通群組／報料",
+      items: [
+        { label: "馬路的事（即時交通資訊台）", url: "https://m.facebook.com/search/groups/?q=%E9%A6%AC%E8%B7%AF%E7%9A%84%E4%BA%8B" },
+        { label: "大埔 TAI PO 群組", url: "https://m.facebook.com/search/groups/?q=%E5%A4%A7%E5%9F%94%20TAI%20PO" },
+        { label: "香港突發事故報料區", url: "https://m.facebook.com/search/groups/?q=%E9%A6%99%E6%B8%AF%E7%AA%81%E7%99%BC%E4%BA%8B%E6%95%85%E5%A0%B1%E6%96%99%E5%8D%80" },
+        { label: "車cam L（香港群組）", url: "https://m.facebook.com/search/groups/?q=%E8%BB%8Acam%20L" },
+        { label: "FB 搜「吐露港撞車」", url: "https://m.facebook.com/search/posts/?q=%E5%90%90%E9%9C%B2%E6%B8%AF%20%E6%92%9E%E8%BB%8A" },
+      ],
+    },
+    {
+      title: "✈️ Telegram 交通頻道",
+      items: [
+        { label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
+        { label: "新界西交通 @NWemptyR", url: "https://t.me/s/NWemptyR" },
+        { label: "有苦車主知 @hkyellowcar", url: "https://t.me/s/hkyellowcar" },
+      ],
+    },
+    {
+      title: "📻 商台 881《馬路的事》",
+      items: [
+        { label: "881903 即時交通文字", url: "https://www.881903.com/news/traffic" },
+        { label: "雷霆 881 直播電台", url: "https://www.881903.com/live/881" },
+      ],
+    },
+    {
+      title: "📡 港台 RTHK 交通消息",
+      items: [
+        { label: "RTHK 即時交通消息", url: "https://news.rthk.hk/rthk/ch/traffic-news.htm" },
+        { label: "港台第一台直播", url: "https://www.rthk.hk/radio/radio1" },
+      ],
+    },
+    {
+      title: "🏛️ 運輸署及官方實時工具",
+      items: [
+        { label: "運輸署特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
+        { label: "香港出行易 CCTV", url: "https://www.hkemobility.gov.hk/tc/traffic-information/live/cctv" },
+        { label: "HKTrafficPulse 車速", url: "https://hktrafficpulse.com/" },
+      ],
+    },
   ];
 
   const defaultPrefs = {
@@ -711,9 +753,20 @@
       els.incidentsWrap.style.display = "none";
     }
 
-    // Quick external links
-    els.quickLinksGrid.innerHTML = QUICK_LINKS.map(
-      (lnk) => `<a class="quick-link" href="${lnk.url}" target="_blank" rel="noopener">${lnk.label}</a>`
+    // Categorized 6-group external quick links
+    els.quickLinksGrid.innerHTML = QUICK_SOURCE_GROUPS.map(
+      (grp) => `
+        <div class="source-group">
+          <div class="source-group-title">${escapeHtml(grp.title)}</div>
+          <div class="source-pills">
+            ${grp.items
+              .map(
+                (item) =>
+                  `<a class="source-pill" href="${escapeHtml(item.url)}" target="_blank" rel="noopener"><span>${escapeHtml(item.label)}</span><span class="source-pill-arrow">↗</span></a>`
+              )
+              .join("")}
+          </div>
+        </div>`
     ).join("");
 
     // Minimal footer
