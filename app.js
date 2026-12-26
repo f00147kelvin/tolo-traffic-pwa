@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v53";
+  const APP_VERSION = "v54";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -516,15 +516,19 @@
     }
   }
 
+  let lastLiveFeedCache = null;
+
   async function fetchLiveFeed() {
     if (!window.location.protocol.startsWith("http")) {
       return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
     }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 9000);
     try {
-      const resp = await fetch(`./live-feed.json?t=${Date.now()}`, { cache: "no-store" });
+      const resp = await fetch(`./live-feed.json?t=${Date.now()}`, { cache: "no-store", signal: ctrl.signal });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = await resp.json();
-      return {
+      const parsed = {
         ok: true,
         incidents: Array.isArray(json.incidents) ? json.incidents : [],
         route_speeds: json.route_speeds && typeof json.route_speeds === "object" ? json.route_speeds : {},
@@ -532,8 +536,12 @@
         all_speeds: json.all_speeds && typeof json.all_speeds === "object" ? json.all_speeds : {},
         updated_at_display: json.updated_at_display || "",
       };
+      lastLiveFeedCache = parsed;
+      return parsed;
     } catch {
-      return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
+      return lastLiveFeedCache || { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -630,7 +638,7 @@
         currentDemo = "";
         saveTrips();
         renderTripTabs();
-        runCheck();
+        runCheck(true);
         showToast("已刪除行程");
       });
     });
@@ -643,7 +651,7 @@
         syncDemoButtons();
         saveTrips();
         renderTripTabs();
-        runCheck();
+        runCheck(true);
       });
     });
     const addBtn = document.getElementById("addTripTabBtn");
@@ -1227,9 +1235,37 @@
     els.topRefreshBtn.textContent = loading ? "⏳ 更新中" : "🔄 更新";
   }
 
-  async function runCheck() {
-    if (isChecking) return;
+  let checkSeq = 0;
+  let pendingRecheck = false;
+
+  function renderActiveTripImmediate() {
+    if (currentDemo) return;
+    const hktNow = getHktNow();
+    const trip = getActiveTrip();
+    const feed = lastLiveFeedCache || { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
+    const routes = buildRoutesForTrip(trip, feed, hktNow);
+    renderResult({
+      is_demo: false,
+      checked_at_display: formatHm(hktNow),
+      sync_display: feed.updated_at_display,
+      routes,
+      incidents: feed.incidents,
+    });
+  }
+
+  async function runCheck(force = false) {
+    // Always immediately render the currently selected trip's own routes (never show another trip's routes while loading!)
+    if (force && !currentDemo) {
+      renderActiveTripImmediate();
+    }
+    if (isChecking) {
+      if (force) pendingRecheck = true;
+      return;
+    }
+    const mySeq = ++checkSeq;
+    const requestedTripId = activeTripId;
     isChecking = true;
+    pendingRecheck = false;
     monitorCountdown = AUTO_REFRESH_SECONDS;
     setLoading(true);
     try {
@@ -1238,8 +1274,10 @@
         renderResult(buildDemoData(currentDemo, hktNow));
         return;
       }
-      const trip = getActiveTrip();
       const liveFeed = await fetchLiveFeed();
+      if (mySeq !== checkSeq) return;
+      // Always read the LATEST activeTripId AFTER awaiting network (prevents stale Trip A overwriting Trip B!)
+      const trip = getActiveTrip();
       const routes = buildRoutesForTrip(trip, liveFeed, hktNow);
       renderResult({
         is_demo: false,
@@ -1249,11 +1287,17 @@
         incidents: liveFeed.incidents,
       });
     } catch (err) {
-      els.lastCheckedText.textContent = "⚠️ 連線失敗 · 請按更新";
-      els.routesList.innerHTML = `<article class="route-card"><div class="route-name">⚠️ 暫時未能載入路況</div><p style="font-size:12px;color:#94a3b8;margin:6px 0 0;">請檢查網絡後按右上角「🔄 更新」（${escapeHtml(String(err))}）</p></article>`;
+      if (mySeq === checkSeq) {
+        els.lastCheckedText.textContent = "⚠️ 連線失敗 · 請按更新";
+        els.routesList.innerHTML = `<article class="route-card"><div class="route-name">⚠️ 暫時未能載入路況</div><p style="font-size:12px;color:#94a3b8;margin:6px 0 0;">請檢查網絡後按右上角「🔄 更新」（${escapeHtml(String(err))}）</p></article>`;
+      }
     } finally {
       isChecking = false;
       setLoading(false);
+      if (pendingRecheck || activeTripId !== requestedTripId) {
+        pendingRecheck = false;
+        runCheck(false);
+      }
     }
   }
 
@@ -1521,7 +1565,7 @@
     renderTripTabs();
     pendingCompiledRoute = null;
     els.addRouteModal.classList.remove("open");
-    runCheck();
+    runCheck(true);
     showToast(`已加入路線：${toSave.name}`);
   });
 
