@@ -71,6 +71,7 @@
         { lat: 22.4110, lng: 114.0630 }, // 大欖隧道
         { lat: 22.3552, lng: 114.1582 }, // 大埔道（九龍水塘／琵琶山段）
       ],
+      gmaps_direct_url: { yl_to_tw: "https://maps.app.goo.gl/YQ92UBqJv7EzHhsW7" },
       // Exact carriageway coordinates on Tai Po Road (Piper's Hill / Kowloon Reservoir)
       nav_waypoint: { yl_to_tw: "22.3552,114.1582", tw_to_yl: "22.3544,114.1580" },
       keywords: ["大欖隧道", "大欖", "青朗公路", "汀九橋", "呈祥道", "大埔道", "琵琶山", "沙田嶺", "長青隧道"],
