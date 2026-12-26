@@ -478,7 +478,10 @@
     const tolo = map.tolo;
     const altBest = map.tailam_shingmun.duration_min <= map.tailam_taiporoad.duration_min ? map.tailam_shingmun : map.tailam_taiporoad;
     const saved = tolo.duration_min - altBest.duration_min;
-    const activeTolo = incidents.filter((i) => !i.is_cleared && (!i.corridors || i.corridors.includes("tolo")));
+    // Ignore low-severity non-disruptive notices (e.g. country park bus arrangements)
+    const activeTolo = incidents.filter(
+      (i) => !i.is_cleared && i.severity !== "low" && (!i.corridors || i.corridors.includes("tolo"))
+    );
     const hasAcc = activeTolo.some((i) => i.is_accident || i.severity === "high");
 
     let status = "green";
@@ -628,9 +631,20 @@
     const incidentsAll = data.incidents || [];
     function getRouteStatusBadge(r) {
       const extra = r.extra_min || 0;
-      const routeIncs = incidentsAll.filter(
-        (i) => !i.is_cleared && Array.isArray(i.corridors) && i.corridors.includes(r.id)
-      );
+      const routeIncs = incidentsAll
+        .filter(
+          (i) =>
+            !i.is_cleared &&
+            i.severity !== "low" &&
+            Array.isArray(i.corridors) &&
+            i.corridors.includes(r.id)
+        )
+        .sort((a, b) => {
+          const rank = (x) => (x.severity === "high" ? 0 : x.is_accident ? 1 : 2);
+          const diff = rank(a) - rank(b);
+          if (diff !== 0) return diff;
+          return (a.elapsed_minutes ?? 9999) - (b.elapsed_minutes ?? 9999);
+        });
       const hasSevere = routeIncs.some((i) => i.is_accident || i.severity === "high");
       const hasMinor = routeIncs.length > 0;
       const hasLiveEta = r.data_mode !== "baseline_estimate";
@@ -640,6 +654,7 @@
           cls: "bad",
           text: hasLiveEta && extra > 0 ? `🔴 塞車 +${extra}分` : "🔴 撞車封線",
           incidents: routeIncs,
+          extra_min: extra,
         };
       }
       if (hasMinor || extra >= 6) {
@@ -647,12 +662,14 @@
           cls: "warn",
           text: hasLiveEta && extra > 0 ? `🟡 慢車 +${extra}分` : "🟡 輕微慢車",
           incidents: routeIncs,
+          extra_min: extra,
         };
       }
       return {
         cls: "ok",
         text: "🟢 暢順正常",
         incidents: [],
+        extra_min: 0,
       };
     }
 
@@ -662,15 +679,34 @@
 
       const bulletItems = [];
 
-      // 1. Direct links for actual detected incidents on this route
-      (badge.incidents || []).forEach((inc) => {
-        const t = inc.time_display ? `${inc.time_display}${inc.elapsed_minutes != null ? `・${inc.elapsed_minutes}分前` : ""}` : "";
+      // 1. Direct links for actual detected incidents on this route (highlight #1 primary trigger with ★)
+      (badge.incidents || []).forEach((inc, idx) => {
+        const freshness =
+          inc.elapsed_minutes != null
+            ? inc.elapsed_minutes <= 15
+              ? `・啱啱 ${inc.elapsed_minutes} 分鐘前`
+              : `・${inc.elapsed_minutes} 分鐘前`
+            : "";
+        const t = inc.time_display ? `${inc.time_display}${freshness}` : "";
         const srcTag = `[${escapeHtml(inc.source || "即時消息")}${t ? " " + escapeHtml(t) : ""}]`;
         const href = resolveIncidentUrl(inc);
-        bulletItems.push(
-          `<li><span class="evidence-tag">${srcTag}</span><a class="evidence-link" href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(inc.text)} ↗</a></li>`
-        );
+        if (idx === 0) {
+          bulletItems.push(
+            `<li class="evidence-primary-item"><span class="primary-star">★ 最主要觸發：</span><span class="evidence-tag">${srcTag}</span><a class="evidence-link" href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(inc.text)} ↗</a></li>`
+          );
+        } else {
+          bulletItems.push(
+            `<li><span class="evidence-tag">${srcTag}</span><a class="evidence-link" href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(inc.text)} ↗</a></li>`
+          );
+        }
       });
+
+      // If triggered purely by Google Maps live delay (no text incident yet), highlight that as ★ primary reason!
+      if ((badge.incidents || []).length === 0 && badge.extra_min >= 6) {
+        bulletItems.push(
+          `<li class="evidence-primary-item"><span class="primary-star">★ 最主要觸發：</span>Google Maps 實時偵測此路線比平時慢 <strong>+${badge.extra_min} 分鐘</strong>（暫未有官方文字通告，可能啱啱發生事故或車多）。</li>`
+        );
+      }
 
       // 2. Relevant instant-check links for this affected route
       (ROUTE_VERIFY_LINKS[r.id] || []).forEach((lnk) => {
@@ -679,7 +715,7 @@
         );
       });
 
-      const title = badge.cls === "bad" ? "🚨 撞車／嚴重擠塞證據及即時核實：" : "⚠️ 慢車／受阻證據及即時核實：";
+      const title = badge.cls === "bad" ? "🚨 撞車／嚴重擠塞證據（★ 為最主要原因）：" : "⚠️ 慢車／受阻證據（★ 為最主要原因）：";
       return `
         <div class="route-evidence-block ${badge.cls}">
           <div class="route-evidence-title">${title}</div>
