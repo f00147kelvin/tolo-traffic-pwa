@@ -168,7 +168,7 @@ jobs:
                       lat, lng = 0.0, 0.0
                   if not did or not road_tc:
                       continue
-                  if any(k in road_tc for k in ("呈祥", "大埔", "琵琶", "沙田嶺")):
+                  if any(k in road_tc for k in ("元朗公路", "新田", "粉嶺", "吐露港", "青朗", "大欖", "汀九", "屯門公路", "荃灣路", "象鼻山", "城門", "長青", "青葵", "呈祥", "青沙", "尖山", "沙田嶺", "沙田路", "大埔公路", "大埔道", "美田", "車公廟")):
                       det_meta_all[did] = (road_tc, direction, round(lat, 5), round(lng, 5))
                   hits = []
                   for cid, segs in ROUTE_SEGMENTS.items():
