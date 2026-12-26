@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v32";
+  const APP_VERSION = "v33";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -210,7 +210,9 @@
     addRouteStatus: document.getElementById("addRouteStatus"),
     shortLinkHelper: document.getElementById("shortLinkHelper"),
     openShortLinkBtn: document.getElementById("openShortLinkBtn"),
+    routePreviewBox: document.getElementById("routePreviewBox"),
     analyzeAndAddRouteBtn: document.getElementById("analyzeAndAddRouteBtn"),
+    confirmAddRouteBtn: document.getElementById("confirmAddRouteBtn"),
     // Settings Modal
     settingsModal: document.getElementById("settingsModal"),
     closeSettingsBtn: document.getElementById("closeSettingsBtn"),
@@ -1195,19 +1197,25 @@
     els.addRouteStatus.textContent = msg;
   }
 
+  let pendingCompiledRoute = null;
+
   function openAddRouteModal() {
     const trip = getActiveTrip();
     if ((trip.routes || []).length >= MAX_ROUTES_PER_TRIP) {
       showToast(`每個行程最多可加 ${MAX_ROUTES_PER_TRIP} 條路線，請先喺 ✏️ 刪除舊路線`);
       return;
     }
+    pendingCompiledRoute = null;
     els.addRouteModalTitle.textContent = `➕ 加入路線到「${trip.originName} ➔ ${trip.destName}」`;
     els.routeNameInput.value = "";
     els.routeUrlInput.value = "";
     setAddRouteStatus("", "");
     els.shortLinkHelper.classList.remove("show");
+    els.routePreviewBox.className = "form-status-box";
+    els.routePreviewBox.innerHTML = "";
+    els.confirmAddRouteBtn.style.display = "none";
     els.analyzeAndAddRouteBtn.disabled = false;
-    els.analyzeAndAddRouteBtn.textContent = "🔍 自動分析並加入此路線";
+    els.analyzeAndAddRouteBtn.textContent = "🔍 分析此路線";
     els.addRouteModal.classList.add("open");
   }
 
@@ -1228,43 +1236,69 @@
       return;
     }
 
+    pendingCompiledRoute = null;
+    els.confirmAddRouteBtn.style.display = "none";
+    els.routePreviewBox.className = "form-status-box";
+    els.routePreviewBox.innerHTML = "";
     els.shortLinkHelper.classList.remove("show");
     els.analyzeAndAddRouteBtn.disabled = true;
-    els.analyzeAndAddRouteBtn.textContent = "⏳ 自動分析全港路線中...";
+    els.analyzeAndAddRouteBtn.textContent = "⏳ 分析中...";
 
     try {
       const parsed = await Engine.expandAndParseMapsUrl(rawUrl, (st) => setAddRouteStatus(st, ""));
       const catalog = await ensureHkCatalog();
-      const traced = await Engine.traceDrivingRoute(parsed.stops, (st) => setAddRouteStatus(st, ""));
-      setAddRouteStatus("正在從全港 800+ 探測器及 1,000+ CCTV 配對沿途同向路段...", "");
+      const traced = await Engine.traceDrivingRoute(parsed.stops, parsed.avoidTolls, (st) => setAddRouteStatus(st, ""));
+      setAddRouteStatus("正在以高精準同向規則配對全港車速探測器及沿途高清 CCTV...", "");
       const compiled = Engine.compileCustomRoute(catalog, traced, {
         cleanUrl: parsed.cleanUrl,
         avoidTolls: parsed.avoidTolls,
         customName,
       });
 
-      trip.routes.push(compiled);
-      saveTrips();
-      renderTripTabs();
-      setAddRouteStatus(
-        `✅ 成功加入「${compiled.name}」！自動配對 ${compiled.segments_def.length} 個主要路段、${compiled.ordered_detectors.length} 部同向車速探測器、${compiled.curated_cameras.length} 支沿途精選 CCTV。`,
-        "ok"
-      );
-      setTimeout(() => {
-        els.addRouteModal.classList.remove("open");
-        runCheck();
-        showToast(`已加入路線：${compiled.name}`);
-      }, 950);
+      pendingCompiledRoute = compiled;
+      const pv = compiled._preview || {};
+      const segTags = (compiled.segments_def || []).map((s) => s.label).join(" · ") || "（無主要幹道探測器）";
+      const tollInfo = Engine.calcTunnelsToll(compiled.tunnels, getHktNow()).label;
+      setAddRouteStatus("", "");
+      els.routePreviewBox.className = `form-status-box show ${pv.loopWarning ? "err" : "ok"}`;
+      els.routePreviewBox.innerHTML = `
+        <div style="font-weight:800;margin-bottom:4px;">📋 分析預覽：${escapeHtml(compiled.name)}</div>
+        <div><strong>4 段監測：</strong>${escapeHtml(segTags)}</div>
+        <div><strong>距離／基準車程：</strong>${compiled.distance_km} km · 約 ${compiled.baseline_minutes} 分鐘 · ${escapeHtml(tollInfo)}</div>
+        <div><strong>已配對：</strong>${compiled.ordered_detectors.length} 部同向車速探測器 · ${compiled.curated_cameras.length} 支沿途精選 CCTV${pv.avoidTolls ? "（已啟用免收費避開收費隧道）" : ""}</div>
+        ${pv.loopWarning ? `<div style="margin-top:6px;color:#fde68a;font-weight:700;">${escapeHtml(pv.loopWarning)}</div>` : ""}
+      `;
+      els.confirmAddRouteBtn.style.display = "block";
+      els.analyzeAndAddRouteBtn.textContent = "🔄 重新分析";
     } catch (err) {
       setAddRouteStatus(err.message || "解析失敗，請確認連結是否完整。", "err");
       if (err && err.code === "SHORT_LINK_NEEDS_EXPAND" && err.shortUrl) {
         els.openShortLinkBtn.href = err.shortUrl;
         els.shortLinkHelper.classList.add("show");
       }
+      els.analyzeAndAddRouteBtn.textContent = "🔍 分析此路線";
     } finally {
       els.analyzeAndAddRouteBtn.disabled = false;
-      els.analyzeAndAddRouteBtn.textContent = "🔍 自動分析並加入此路線";
     }
+  });
+
+  els.confirmAddRouteBtn.addEventListener("click", () => {
+    if (!pendingCompiledRoute) return;
+    const trip = getActiveTrip();
+    const toSave = { ...pendingCompiledRoute };
+    delete toSave._preview;
+    const editedName = els.routeNameInput.value.trim();
+    if (editedName) {
+      toSave.name = editedName;
+      toSave.short_name = editedName.slice(0, 10);
+    }
+    trip.routes.push(toSave);
+    saveTrips();
+    renderTripTabs();
+    pendingCompiledRoute = null;
+    els.addRouteModal.classList.remove("open");
+    runCheck();
+    showToast(`已加入路線：${toSave.name}`);
   });
 
   // --- 1-Tap Trip Share & Import ---
