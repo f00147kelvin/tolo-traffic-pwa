@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v61";
+  const APP_VERSION = "v62";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
@@ -242,6 +242,8 @@
     ambientSwatchesWrap: document.getElementById("ambientSwatchesWrap"),
     ambientSwatchLabel: document.getElementById("ambientSwatchLabel"),
     ambientSwatches: document.getElementById("ambientSwatches"),
+    ambientBrightnessSlider: document.getElementById("ambientBrightnessSlider"),
+    ambientBrightnessVal: document.getElementById("ambientBrightnessVal"),
     ambientMusicStatus: document.getElementById("ambientMusicStatus"),
     ambientLayer: document.getElementById("ambientLayer"),
     ambientEqDock: document.getElementById("ambientEqDock"),
@@ -1940,13 +1942,36 @@
     runAmbientMusicLoop();
   }
 
+  function getAmbientBrightness() {
+    if (typeof prefs.ambientBrightness === "number" && !Number.isNaN(prefs.ambientBrightness)) {
+      return Math.min(150, Math.max(15, Math.round(prefs.ambientBrightness)));
+    }
+    if (prefs.ambientLevel === "low") return 55;
+    if (prefs.ambientLevel === "high") return 140;
+    return 100;
+  }
+
+  function applyAmbientBrightnessVars(pct) {
+    const clamped = Math.min(150, Math.max(15, Number(pct) || 100));
+    // Alpha ramps 0.22 -> 1.00 across 15%..100% and stays 1.00 above 100%
+    const alpha = Math.min(1, 0.14 + (clamped / 100) * 0.86);
+    // Glow spread ramps smoothly 0.45 -> 1.65 across 15%..150%
+    const spread = 0.35 + (clamped / 100) * 0.85;
+    document.documentElement.style.setProperty("--amb-alpha", alpha.toFixed(2));
+    document.documentElement.style.setProperty("--amb-spread", spread.toFixed(2));
+    if (els.ambientBrightnessVal) els.ambientBrightnessVal.textContent = `${Math.round(clamped)}%`;
+    if (els.ambientBrightnessSlider && Number(els.ambientBrightnessSlider.value) !== Math.round(clamped)) {
+      els.ambientBrightnessSlider.value = String(Math.round(clamped));
+    }
+  }
+
   function applyAmbientLighting(userTriggered = false) {
     const mode = prefs.ambientMode || "off";
-    const level = prefs.ambientLevel || "med";
+    const pct = getAmbientBrightness();
     const colorId = prefs.ambientColor || "ice";
     const gradId = prefs.ambientGradient || "aurora";
 
-    document.body.classList.remove("ambient-on", "amb-solid", "amb-gradient", "amb-breathe", "amb-music", "amb-lvl-low", "amb-lvl-med", "amb-lvl-high");
+    document.body.classList.remove("ambient-on", "amb-solid", "amb-gradient", "amb-breathe", "amb-music");
 
     if (mode !== "music") {
       stopAmbientAudio();
@@ -1956,9 +1981,11 @@
       }
     }
 
+    applyAmbientBrightnessVars(pct);
+
     if (mode === "off") return;
 
-    document.body.classList.add("ambient-on", `amb-${mode}`, `amb-lvl-${level}`);
+    document.body.classList.add("ambient-on", `amb-${mode}`);
 
     if (mode === "gradient") {
       const g = AMBIENT_GRADIENTS.find((x) => x.id === gradId) || AMBIENT_GRADIENTS[0];
@@ -1977,9 +2004,9 @@
   function syncThemeAndAmbientUI() {
     const tMode = prefs.themeMode || "dark";
     const aMode = prefs.ambientMode || "off";
-    const aLevel = prefs.ambientLevel || "med";
     const aColor = prefs.ambientColor || "ice";
     const aGrad = prefs.ambientGradient || "aurora";
+    const aPct = getAmbientBrightness();
 
     if (els.themeModeRow) {
       els.themeModeRow.querySelectorAll("[data-theme]").forEach((btn) => {
@@ -1991,9 +2018,7 @@
         btn.classList.toggle("active", btn.dataset.ambient === aMode);
       });
     }
-    document.querySelectorAll("[data-amb-level]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.ambLevel === aLevel);
-    });
+    applyAmbientBrightnessVars(aPct);
 
     if (els.ambientSwatchesWrap) {
       els.ambientSwatchesWrap.style.display = aMode === "off" ? "none" : "flex";
@@ -2059,14 +2084,17 @@
     });
   }
 
-  document.querySelectorAll("[data-amb-level]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      prefs.ambientLevel = btn.dataset.ambLevel;
-      savePrefs(prefs);
-      syncThemeAndAmbientUI();
-      applyAmbientLighting(false);
+  if (els.ambientBrightnessSlider) {
+    els.ambientBrightnessSlider.addEventListener("input", () => {
+      const val = Number(els.ambientBrightnessSlider.value) || 100;
+      prefs.ambientBrightness = val;
+      applyAmbientBrightnessVars(val);
     });
-  });
+    els.ambientBrightnessSlider.addEventListener("change", () => {
+      prefs.ambientBrightness = Number(els.ambientBrightnessSlider.value) || 100;
+      savePrefs(prefs);
+    });
+  }
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && (prefs.ambientMode || "off") === "music") {
