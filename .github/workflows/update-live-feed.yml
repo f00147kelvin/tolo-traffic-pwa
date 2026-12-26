@@ -1,0 +1,139 @@
+name: Update HK Live Traffic Feed
+on:
+  workflow_dispatch:
+  schedule:
+    # Every 10 mins during Hong Kong daytime (06:00-23:59 HKT = 22:00-15:59 UTC)
+    - cron: '*/10 22-23,0-15 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  update-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch HK TD Special Traffic News and Telegram
+        run: |
+          python3 - << 'PY'
+          import html, json, re, urllib.request, xml.etree.ElementTree as ET
+          from datetime import datetime, timezone, timedelta
+
+          HKT = timezone(timedelta(hours=8))
+          now = datetime.now(HKT)
+          CORRIDOR_KWS = {
+              "tolo": ["吐露港", "粉嶺公路", "新田公路", "元洲仔", "科學園", "馬料水", "大埔公路沙田段", "康樂園", "白石角", "沙田馬場"],
+              "tailam_shingmun": ["大欖隧道", "大欖", "青朗公路", "屯門公路", "汀九", "城門隧道", "象鼻山路", "美林", "八鄉"],
+              "tailam_taiporoad": ["大欖隧道", "大欖", "青朗公路", "呈祥道", "大埔道", "琵琶山", "沙田嶺"],
+          }
+          CLEARED = ["已解封", "已清理", "恢復正常", "重開", "回復正常"]
+          ACC = ["交通意外", "意外", "撞車", "相撞", "翻側", "碰撞"]
+          CLOSURE = ["封閉", "快線", "慢線", "中線", "全線", "部分行車線"]
+
+          def classify(txt):
+              corridors = [cid for cid, kws in CORRIDOR_KWS.items() if any(w in txt for w in kws)]
+              is_cleared = any(w in txt for w in CLEARED)
+              is_acc = any(w in txt for w in ACC)
+              has_cl = any(w in txt for w in CLOSURE)
+              if is_cleared:
+                  sev = "low"
+              elif is_acc and (has_cl or "龍尾" in txt):
+                  sev = "high"
+              elif is_acc or "壞車" in txt or "擠塞" in txt or "車龍" in txt:
+                  sev = "medium"
+              else:
+                  sev = "low"
+              return corridors, is_cleared, is_acc, sev
+
+          def parse_td_dt(raw):
+              m = re.match(r"^(\d{4})[/-](\d{1,2})[/-](\d{1,2})\s+(AM|PM)\s+(\d{1,2}):(\d{2}):(\d{2})$", (raw or "").strip(), re.I)
+              if m:
+                  y, mo, d, ap, h, mi, s = int(m[1]), int(m[2]), int(m[3]), m[4].upper(), int(m[5]), int(m[6]), int(m[7])
+                  if ap == "PM" and h != 12:
+                      h += 12
+                  elif ap == "AM" and h == 12:
+                      h = 0
+                  return datetime(y, mo, d, h, mi, s, tzinfo=HKT)
+              return None
+
+          incidents = []
+          td_ok = False
+          try:
+              req = urllib.request.Request("https://www.td.gov.hk/tc/special_news/trafficnews.xml", headers={"User-Agent": "Mozilla/5.0"})
+              xml_txt = urllib.request.urlopen(req, timeout=12).read().decode("utf-8", errors="replace")
+              root = ET.fromstring(xml_txt)
+              td_ok = True
+              for msg in root.findall(".//message"):
+                  txt = (msg.findtext("ChinText") or msg.findtext("ChinShort") or "").strip()
+                  if not txt:
+                      continue
+                  corridors, is_cl, is_acc, sev = classify(txt)
+                  if not corridors:
+                      continue
+                  raw_dt = (msg.findtext("ReferenceDate") or "").strip()
+                  dt = parse_td_dt(raw_dt)
+                  elapsed = max(0, int((now - dt).total_seconds() // 60)) if dt else None
+                  incidents.append({
+                      "source": "運輸署特別交通消息",
+                      "text": txt,
+                      "time_display": dt.strftime("%H:%M") if dt else raw_dt,
+                      "elapsed_minutes": elapsed,
+                      "corridors": corridors,
+                      "is_cleared": is_cl,
+                      "is_accident": is_acc,
+                      "severity": sev,
+                  })
+          except Exception as e:
+              print("TD error:", e)
+
+          tg_ok = False
+          try:
+              req = urllib.request.Request("https://t.me/s/HK_Traffic_News", headers={"User-Agent": "Mozilla/5.0"})
+              pg = urllib.request.urlopen(req, timeout=10).read().decode("utf-8", errors="replace")
+              tg_ok = True
+              for blk in re.split(r'<div class="tgme_widget_message_wrap', pg)[1:][-25:]:
+                  tm = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', blk, re.S)
+                  dt_m = re.search(r'<time[^>]+datetime="([^"]+)"', blk)
+                  if not tm:
+                      continue
+                  clean = html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", "\n", tm.group(1)))).strip()
+                  corridors, is_cl, is_acc, sev = classify(clean)
+                  if not corridors:
+                      continue
+                  elapsed, tdisp = None, ""
+                  if dt_m:
+                      dt = datetime.fromisoformat(dt_m.group(1).replace("Z", "+00:00")).astimezone(HKT)
+                      elapsed = max(0, int((now - dt).total_seconds() // 60))
+                      if elapsed > 180:
+                          continue
+                      tdisp = dt.strftime("%H:%M")
+                  incidents.append({
+                      "source": "Telegram @HK_Traffic_News",
+                      "text": clean[:260],
+                      "time_display": tdisp,
+                      "elapsed_minutes": elapsed,
+                      "corridors": corridors,
+                      "is_cleared": is_cl,
+                      "is_accident": is_acc,
+                      "severity": sev,
+                  })
+          except Exception as e:
+              print("TG error:", e)
+
+          out = {
+              "updated_at": now.isoformat(),
+              "updated_at_display": now.strftime("%H:%M"),
+              "td_ok": td_ok,
+              "tg_ok": tg_ok,
+              "incidents": incidents,
+          }
+          with open("live-feed.json", "w", encoding="utf-8") as f:
+              json.dump(out, f, ensure_ascii=False, indent=2)
+          print("Wrote live-feed.json:", len(incidents), "incidents, td_ok=", td_ok, "tg_ok=", tg_ok)
+          PY
+      - name: Commit live-feed.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live-feed.json
+          git diff --cached --quiet || (git commit -m "Update live-feed.json" && git push)
