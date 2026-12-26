@@ -1,4 +1,5 @@
 (() => {
+  const APP_VERSION = "v21";
   const STORAGE_KEY = "tolo_static_pwa_v3";
 
   const ORIGINS = {
@@ -696,7 +697,7 @@
       if (hasSevere || extra >= 15 || (sp && sp.min_kmh <= 20)) {
         return {
           cls: "bad",
-          text: extra > 0 ? `🔴 塞車 +${extra}分` : `🔴 撞車封線${kmhTag}`,
+          text: extra > 0 ? `🔴 塞車 +${extra}分` : "🔴 撞車封線",
           incidents: routeIncs,
           extra_min: extra,
           speed_info: sp,
@@ -705,7 +706,7 @@
       if (hasMinor || extra >= 6 || (sp && sp.min_kmh <= 35)) {
         return {
           cls: "warn",
-          text: extra > 0 ? `🟡 慢車 +${extra}分` : `🟡 輕微慢車${kmhTag}`,
+          text: extra > 0 ? `🟡 慢車 +${extra}分` : "🟡 輕微慢車",
           incidents: routeIncs,
           extra_min: extra,
           speed_info: sp,
@@ -713,7 +714,7 @@
       }
       return {
         cls: "ok",
-        text: sp && sp.avg_kmh ? `🟢 暢順 ${sp.avg_kmh}km/h` : "🟢 暢順正常",
+        text: "🟢 暢順",
         incidents: [],
         extra_min: 0,
         speed_info: sp,
@@ -797,10 +798,10 @@
       const avgCls = speedColorClass(sp.avg_kmh);
       const avgVal = sp.avg_kmh != null ? `${sp.avg_kmh}<span class="speed-unit">km/h</span>` : "--";
       const avgCell = `<div class="speed-cell avg"><div class="speed-seg-label">全程平均</div><div class="speed-seg-val ${avgCls}">${avgVal}</div></div>`;
-      return `<div class="speed-grid">${segCells}${avgCell}</div>`;
+      return `<div class="speed-grid-tr">${segCells}${avgCell}</div>`;
     }
 
-    // Route cards + 4-cell live speed breakdown + embedded CCTV strips + conditional Yellow/Red evidence bullets
+    // Route cards: Top-left (title + toll + Google Maps), Top-right (ETA + traffic light + 2x2 3-segment & avg speeds)
     els.routesList.innerHTML = (data.routes || [])
       .map((r) => {
         const isRec = r.id === d.recommended_route_id;
@@ -829,23 +830,25 @@
 
         return `
           <article class="route-card ${isRec ? "recommended" : ""}">
-            <div class="route-card-head">
-              <div class="route-name-wrap">
-                <span class="route-name">${escapeHtml(r.name)}</span>
-                ${isRec ? '<span class="rec-tag">★ 建議</span>' : ""}
+            <div class="route-card-top">
+              <div class="route-left">
+                <div class="route-name-wrap">
+                  <span class="route-name">${escapeHtml(r.name)}</span>
+                  ${isRec ? '<span class="rec-tag">★ 建議</span>' : ""}
+                </div>
+                <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
+                <div class="nav-actions">
+                  <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
+                </div>
               </div>
-              <div class="eta-inline">
-                <span class="eta-min">${r.duration_min}</span><span class="eta-unit">分</span>
-                <span class="delay-pill ${badge.cls}">${badge.text}</span>
+              <div class="route-right">
+                <div class="eta-inline">
+                  <span class="eta-min">${r.duration_min}</span><span class="eta-unit">分</span>
+                  <span class="delay-pill ${badge.cls}">${badge.text}</span>
+                </div>
+                ${speedGridHtml}
               </div>
             </div>
-            <div class="route-meta-row">
-              <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
-              <div class="nav-actions">
-                <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
-              </div>
-            </div>
-            ${speedGridHtml}
             ${cctvHtml}
             ${evidenceHtml}
           </article>`;
@@ -881,10 +884,10 @@
       });
     });
 
-    // Minimal footer
+    // Minimal footer with version badge so user knows PWA is up-to-date
     els.footerMeta.textContent = data.sync_display
-      ? `運輸署／TG 同步 ${data.sync_display} · CCTV 每 2 分鐘更新 · 撳圖放大`
-      : "運輸署實時 CCTV 每 2 分鐘更新 · 撳圖可放大";
+      ? `${APP_VERSION} · 運輸署／TG 同步 ${data.sync_display} · CCTV 每 2 分鐘更新`
+      : `${APP_VERSION} · 運輸署實時 CCTV 每 2 分鐘更新 · 撳圖放大`;
 
     if (prefs.autoSpeak && latestTtsScript) speakCantonese(latestTtsScript);
   }
@@ -1007,9 +1010,29 @@
     els.installBanner.classList.remove("show");
   });
 
+  let swReg = null;
   if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then((reg) => {
+        swReg = reg;
+        reg.update().catch(() => {});
+      })
+      .catch(() => {});
+    // Auto-reload once when a newer PWA version activates
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!reloaded) {
+        reloaded = true;
+        window.location.reload();
+      }
+    });
   }
+
+  // Also check for new PWA version whenever user taps top Refresh button
+  els.topRefreshBtn.addEventListener("click", () => {
+    if (swReg) swReg.update().catch(() => {});
+  });
 
   updateEndpointLabels();
   if (prefs.autoCheck || params.get("autocheck") === "1") runCheck();
