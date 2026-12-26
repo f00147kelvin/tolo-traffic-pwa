@@ -36,7 +36,9 @@
       baseline_minutes: 29,
       distance_km: 32.5,
       via: [{ lat: 22.4265, lng: 114.2055 }],
-      gmaps_direct_url: { yl_to_tw: "https://maps.app.goo.gl/b7KLjpWwvHNWf5EH8" },
+      gmaps_direct_url: {
+        yl_to_tw: "https://www.google.com/maps/dir/22.430695,114.0373031/%E5%A4%A7%E5%9C%8D/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m19!4m18!1m1!4e1!1m5!1m4!1s0x3404070974c05b8d:0x88fb0052e6a45f00!8m2!3d22.371979!4d114.1750433!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m2!2b1!11b1!3e0",
+      },
       nav_waypoint: { yl_to_tw: "吐露港公路, 香港", tw_to_yl: "吐露港公路, 香港" },
       keywords: ["吐露港", "粉嶺公路", "新田公路", "元洲仔", "科學園", "馬料水", "大埔公路沙田段", "康樂園", "白石角", "沙田馬場"],
     },
@@ -52,7 +54,9 @@
         { lat: 22.4110, lng: 114.0630 }, // 大欖隧道
         { lat: 22.3820, lng: 114.1475 }, // 城門隧道
       ],
-      gmaps_direct_url: { yl_to_tw: "https://maps.app.goo.gl/ewEjvT5wSRgDb4sH6" },
+      gmaps_direct_url: {
+        yl_to_tw: "https://www.google.com/maps/dir/22.4306744,114.0373271/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m12!4m11!1m1!4e1!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
+      },
       nav_waypoint: {
         yl_to_tw: "大欖隧道, 香港|城門隧道, 香港",
         tw_to_yl: "城門隧道, 香港|大欖隧道, 香港",
@@ -71,7 +75,9 @@
         { lat: 22.4110, lng: 114.0630 }, // 大欖隧道
         { lat: 22.3552, lng: 114.1582 }, // 大埔道（九龍水塘／琵琶山段）
       ],
-      gmaps_direct_url: { yl_to_tw: "https://maps.app.goo.gl/YQ92UBqJv7EzHhsW7" },
+      gmaps_direct_url: {
+        yl_to_tw: "https://www.google.com/maps/dir/22.4306901,114.0373293/Tai+Po+Road/%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2/data=!4m18!4m17!1m1!4e1!1m5!1m4!1s0x3404074c55c2617b:0x8b4a1b8e004444b4!8m2!3d22.3535889!4d114.1572807!1m5!1m4!1s0x3404070a1c7b4797:0x6b3ad51bc06ae438!8m2!3d22.374391199999998!4d114.17345239999999!2m1!11b1!3e0",
+      },
       // Exact carriageway coordinates on Tai Po Road (Piper's Hill / Kowloon Reservoir)
       nav_waypoint: { yl_to_tw: "22.3552,114.1582", tw_to_yl: "22.3544,114.1580" },
       keywords: ["大欖隧道", "大欖", "青朗公路", "汀九橋", "呈祥道", "大埔道", "琵琶山", "沙田嶺", "長青隧道"],
@@ -290,13 +296,13 @@
 
     if (isAndroid()) {
       const gStripped = gWebUrl.replace(/^https?:\/\//i, "");
+      // Launch full native Google Maps app (com.google.android.apps.maps) directly without falling back to Chrome Maps Go
       const gIntent =
         `intent://${gStripped}` +
-        `#Intent;scheme=https;package=com.google.android.apps.maps;` +
-        `S.browser_fallback_url=${encodeURIComponent(gWebUrl)};end`;
+        `#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`;
       const wIntent =
         `intent://waze.com/ul?${wParams.toString()}` +
-        `#Intent;scheme=https;package=com.waze;` +
+        `#Intent;scheme=https;action=android.intent.action.VIEW;package=com.waze;` +
         `S.browser_fallback_url=${encodeURIComponent(wWebUrl)};end`;
       return { google_maps: gIntent, waze: wIntent, use_blank: false };
     }
