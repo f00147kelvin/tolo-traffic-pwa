@@ -1,21 +1,7 @@
 {
-  "updated_at": "2026-12-26T15:12:03.839432+08:00",
-  "updated_at_display": "15:12",
+  "updated_at": "2026-12-26T15:38:33.952045+08:00",
+  "updated_at_display": "15:38",
   "td_ok": true,
   "tg_ok": true,
-  "incidents": [
-    {
-      "source": "Telegram @HK_Traffic_News",
-      "text": "元朗大棠臨時交通安排：直至19:00，大棠山道介乎避雨亭至大棠山道停車場間歇性封閉，封路改道安排或會視乎情況臨時調整。港鐵巴士K66A、以及九巴68R加強服務，以為方便遊人前往大欖郊野公園。\n2026-12-26 HKT 13:05",
-      "time_display": "13:06",
-      "elapsed_minutes": 125,
-      "corridors": [
-        "tailam_shingmun",
-        "tailam_taiporoad"
-      ],
-      "is_cleared": false,
-      "is_accident": false,
-      "severity": "low"
-    }
-  ]
+  "incidents": []
 }
