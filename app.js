@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v50";
+  const APP_VERSION = "v51";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -1401,11 +1401,13 @@
     try {
       const parsed = await Engine.expandAndParseMapsUrl(rawUrl, (st) => setAddRouteStatus(st, ""));
       const catalog = await ensureHkCatalog();
-      const traced = await Engine.traceDrivingRoute(parsed.stops, parsed.avoidTolls, (st) => setAddRouteStatus(st, ""));
+      const nameMentionsToll = Engine.detectTunnelsFromText ? Engine.detectTunnelsFromText("", customName).length > 0 : false;
+      const effectiveTraceAvoidTolls = nameMentionsToll ? false : parsed.avoidTolls;
+      const traced = await Engine.traceDrivingRoute(parsed.stops, effectiveTraceAvoidTolls, (st) => setAddRouteStatus(st, ""));
       setAddRouteStatus("正在以高精準同向規則配對全港車速探測器及沿途高清 CCTV...", "");
       const compiled = Engine.compileCustomRoute(catalog, traced, {
         cleanUrl: parsed.cleanUrl,
-        avoidTolls: parsed.avoidTolls,
+        avoidTolls: effectiveTraceAvoidTolls,
         customName,
       });
 
