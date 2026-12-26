@@ -34,6 +34,30 @@
     ).map((t) => t.id);
   }
 
+  function inferStopsRequireTolls(catalog, stops, customName) {
+    if (detectTunnelsFromText("", customName || "").length > 0) return true;
+    const list = Array.isArray(stops) ? stops : [];
+    if (list.length < 2) return false;
+    // Crossing Victoria Harbour in Hong Kong always uses a toll tunnel (CHT/EHC/WHC)
+    const lats = list.map((s) => s.lat);
+    if (Math.min(...lats) < 22.292 && Math.max(...lats) > 22.298) return true;
+    // Check if any intermediate waypoint sits directly on a HK toll-tunnel corridor
+    const mids = list.slice(1, -1);
+    const dets = (catalog && catalog.detectors) || [];
+    const TOLL_APPROACH_KWS = [
+      "大老山", "大欖隧道", "青朗公路", "城門隧道", "獅子山隧道",
+      "尖山隧道", "沙田嶺隧道", "青沙公路", "西區海底", "東區海底", "海底隧道", "香港仔隧道",
+    ];
+    for (const mp of mids) {
+      for (const d of dets) {
+        const road = String(d[1] || "");
+        if (!TOLL_APPROACH_KWS.some((kw) => road.includes(kw))) continue;
+        if (haversineM(mp.lat, mp.lng, d[3], d[4]) <= 400) return true;
+      }
+    }
+    return false;
+  }
+
   function enforceGoogleMapsTollFlag(rawUrl, avoidTolls) {
     const url = String(rawUrl || "").trim();
     if (!url || !/\/maps\/dir\/.+\/data=/i.test(url)) return url;
@@ -870,6 +894,7 @@
     evaluateCustomRoute,
     calcTunnelsToll,
     detectTunnelsFromText,
+    inferStopsRequireTolls,
     enforceGoogleMapsTollFlag,
     shortenSpotName,
     encodeTripShare,
