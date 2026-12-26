@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v25";
+  const APP_VERSION = "v26";
   const STORAGE_KEY = "tolo_static_pwa_v3";
   const AUTO_REFRESH_SECONDS = 60;
 
@@ -125,6 +125,9 @@
     tmr_taiporoad: [
       { key: "SW112F", label: "元朗公路十八鄉" },
       { key: "SW109F", label: "元朗公路洪天路" },
+      { key: "SW108F", label: "元朗公路丹桂村" },
+      { key: "TDS91041", label: "元公港深西部公路" },
+      { key: "TR706F", label: "屯門公路兆康站" },
       { key: "TR119F", label: "屯門公路三聖墟" },
       { key: "TR116F", label: "屯門公路小欖段" },
       { key: "TR107F", label: "屯門公路深井段" },
