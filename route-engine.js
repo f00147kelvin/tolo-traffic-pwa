@@ -308,7 +308,21 @@
       });
     }
 
-    return { cleanUrl, avoidTolls, stops: hkStops };
+    // Always build official Google Maps URLs v1 (?api=1&origin=...&waypoints=...&destination=...)
+    // so Android native Google Maps App opens directly (never Google Maps Go) with 100% of waypoints preserved!
+    const fmtStop = (s) => `${Number(s.lat).toFixed(6)},${Number(s.lng).toFixed(6)}`;
+    const originStr = fmtStop(hkStops[0]);
+    const destStr = fmtStop(hkStops[hkStops.length - 1]);
+    const midStrs = hkStops.slice(1, -1).map(fmtStop);
+    let api1Url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(originStr)}&destination=${encodeURIComponent(destStr)}&travelmode=driving`;
+    if (midStrs.length > 0) {
+      api1Url += `&waypoints=${encodeURIComponent(midStrs.join("|"))}`;
+    }
+    if (avoidTolls) {
+      api1Url += `&avoid=tolls`;
+    }
+
+    return { cleanUrl: api1Url, avoidTolls, stops: hkStops };
   }
 
   async function traceDrivingRoute(stops, avoidTolls, onStatus) {
