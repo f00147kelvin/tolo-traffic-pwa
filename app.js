@@ -104,56 +104,40 @@
     ],
   };
 
-  const QUICK_SOURCE_GROUPS = [
-    {
-      title: "🧵 Threads 即時實況",
-      items: [
-        { label: "吐露港（最新）", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF&serp_type=recent" },
-        { label: "吐露港撞車", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF%20%E6%92%9E%E8%BB%8A&serp_type=recent" },
-        { label: "粉嶺／大欖塞車", url: "https://www.threads.net/search?q=%E7%B2%89%E5%B6%BA%E5%85%AC%E8%B7%AF%20OR%20%E5%A4%A7%E6%AC%96%E9%9A%A7%E9%81%93&serp_type=recent" },
-      ],
-    },
-    {
-      title: "📘 Facebook 交通群組／報料",
-      items: [
-        { label: "馬路的事（即時交通資訊台）", url: "https://m.facebook.com/search/groups/?q=%E9%A6%AC%E8%B7%AF%E7%9A%84%E4%BA%8B" },
-        { label: "大埔 TAI PO 群組", url: "https://m.facebook.com/search/groups/?q=%E5%A4%A7%E5%9F%94%20TAI%20PO" },
-        { label: "香港突發事故報料區", url: "https://m.facebook.com/search/groups/?q=%E9%A6%99%E6%B8%AF%E7%AA%81%E7%99%BC%E4%BA%8B%E6%95%85%E5%A0%B1%E6%96%99%E5%8D%80" },
-        { label: "車cam L（香港群組）", url: "https://m.facebook.com/search/groups/?q=%E8%BB%8Acam%20L" },
-        { label: "FB 搜「吐露港撞車」", url: "https://m.facebook.com/search/posts/?q=%E5%90%90%E9%9C%B2%E6%B8%AF%20%E6%92%9E%E8%BB%8A" },
-      ],
-    },
-    {
-      title: "✈️ Telegram 交通頻道",
-      items: [
-        { label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
-        { label: "新界西交通 @NWemptyR", url: "https://t.me/s/NWemptyR" },
-        { label: "有苦車主知 @hkyellowcar", url: "https://t.me/s/hkyellowcar" },
-      ],
-    },
-    {
-      title: "📻 商台 881《馬路的事》",
-      items: [
-        { label: "881903 即時交通文字", url: "https://www.881903.com/news/traffic" },
-        { label: "雷霆 881 直播電台", url: "https://www.881903.com/live/881" },
-      ],
-    },
-    {
-      title: "📡 港台 RTHK 交通消息",
-      items: [
-        { label: "RTHK 即時交通消息", url: "https://news.rthk.hk/rthk/ch/traffic-news.htm" },
-        { label: "港台第一台直播", url: "https://www.rthk.hk/radio/radio1" },
-      ],
-    },
-    {
-      title: "🏛️ 運輸署及官方實時工具",
-      items: [
-        { label: "運輸署特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
-        { label: "香港出行易 CCTV", url: "https://www.hkemobility.gov.hk/tc/traffic-information/live/cctv" },
-        { label: "HKTrafficPulse 車速", url: "https://hktrafficpulse.com/" },
-      ],
-    },
-  ];
+  // Corridor-specific verification links shown ONLY under a route's CCTV when Yellow or Red
+  const ROUTE_VERIFY_LINKS = {
+    tolo: [
+      { tag: "Threads", label: "吐露港最新實況貼文", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF&serp_type=recent" },
+      { tag: "Facebook", label: "搜尋「吐露港 撞車」即時報料", url: "https://m.facebook.com/search/posts/?q=%E5%90%90%E9%9C%B2%E6%B8%AF%20%E6%92%9E%E8%BB%8A" },
+      { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
+      { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
+      { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
+    ],
+    tailam_shingmun: [
+      { tag: "Threads", label: "大欖／城門隧道最新實況貼文", url: "https://www.threads.net/search?q=%E5%A4%A7%E6%AC%96%E9%9A%A7%E9%81%93%20OR%20%E5%9F%8E%E9%96%80%E9%9A%A7%E9%81%93&serp_type=recent" },
+      { tag: "Facebook", label: "搜尋「大欖／城門隧道 撞車」報料", url: "https://m.facebook.com/search/posts/?q=%E5%A4%A7%E6%AC%96%E9%9A%A7%E9%81%93%20%E6%92%9E%E8%BB%8A" },
+      { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
+      { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
+      { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
+    ],
+    tailam_taiporoad: [
+      { tag: "Threads", label: "大欖／大埔道最新實況貼文", url: "https://www.threads.net/search?q=%E5%A4%A7%E6%AC%96%E9%9A%A7%E9%81%93%20OR%20%E5%A4%A7%E5%9F%94%E9%81%93&serp_type=recent" },
+      { tag: "Facebook", label: "搜尋「大埔道 撞車／塞車」報料", url: "https://m.facebook.com/search/posts/?q=%E5%A4%A7%E5%9F%94%E9%81%93%20%E6%92%9E%E8%BB%8A" },
+      { tag: "Telegram", label: "全港交通消息 @HK_Traffic_News", url: "https://t.me/s/HK_Traffic_News" },
+      { tag: "商台 881", label: "《馬路的事》即時交通消息", url: "https://www.881903.com/news/traffic" },
+      { tag: "運輸署", label: "官方特別交通消息", url: "https://www.td.gov.hk/tc/special_news/spnews.htm" },
+    ],
+  };
+
+  function resolveIncidentUrl(inc) {
+    if (inc.url) return inc.url;
+    const src = String(inc.source || "");
+    if (src.includes("Telegram") || src.includes("TG")) return "https://t.me/s/HK_Traffic_News";
+    if (src.includes("運輸署")) return "https://www.td.gov.hk/tc/special_news/spnews.htm";
+    if (src.includes("881") || src.includes("商台")) return "https://www.881903.com/news/traffic";
+    if (src.includes("RTHK") || src.includes("港台")) return "https://news.rthk.hk/rthk/ch/traffic-news.htm";
+    return "https://www.td.gov.hk/tc/special_news/spnews.htm";
+  }
 
   const defaultPrefs = {
     direction: "yl_to_tw",
@@ -205,10 +189,6 @@
     verdictSummary: document.getElementById("verdictSummary"),
     speakBtn: document.getElementById("speakBtn"),
     routesList: document.getElementById("routesList"),
-    incidentsWrap: document.getElementById("incidentsWrap"),
-    incidentsList: document.getElementById("incidentsList"),
-    incidentCountLabel: document.getElementById("incidentCountLabel"),
-    quickLinksGrid: document.getElementById("quickLinksGrid"),
     footerMeta: document.getElementById("footerMeta"),
     installBanner: document.getElementById("installBanner"),
     installPwaBtn: document.getElementById("installPwaBtn"),
@@ -661,21 +641,55 @@
         return {
           cls: "bad",
           text: hasLiveEta && extra > 0 ? `🔴 塞車 +${extra}分` : "🔴 撞車封線",
+          incidents: routeIncs,
         };
       }
       if (hasMinor || extra >= 6) {
         return {
           cls: "warn",
           text: hasLiveEta && extra > 0 ? `🟡 慢車 +${extra}分` : "🟡 輕微慢車",
+          incidents: routeIncs,
         };
       }
       return {
         cls: "ok",
         text: "🟢 暢順正常",
+        incidents: [],
       };
     }
 
-    // Route cards + embedded CCTV strips
+    function buildEvidenceHtml(r, badge) {
+      // ONLY display evidence bullet links when Yellow (warn) or Red (bad)
+      if (badge.cls === "ok") return "";
+
+      const bulletItems = [];
+
+      // 1. Direct links for actual detected incidents on this route
+      (badge.incidents || []).forEach((inc) => {
+        const t = inc.time_display ? `${inc.time_display}${inc.elapsed_minutes != null ? `・${inc.elapsed_minutes}分前` : ""}` : "";
+        const srcTag = `[${escapeHtml(inc.source || "即時消息")}${t ? " " + escapeHtml(t) : ""}]`;
+        const href = resolveIncidentUrl(inc);
+        bulletItems.push(
+          `<li><span class="evidence-tag">${srcTag}</span><a class="evidence-link" href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(inc.text)} ↗</a></li>`
+        );
+      });
+
+      // 2. Relevant instant-check links for this affected route
+      (ROUTE_VERIFY_LINKS[r.id] || []).forEach((lnk) => {
+        bulletItems.push(
+          `<li><span class="evidence-tag">[${escapeHtml(lnk.tag)}]</span><a class="evidence-link" href="${escapeHtml(lnk.url)}" target="_blank" rel="noopener">${escapeHtml(lnk.label)} ↗</a></li>`
+        );
+      });
+
+      const title = badge.cls === "bad" ? "🚨 撞車／嚴重擠塞證據及即時核實：" : "⚠️ 慢車／受阻證據及即時核實：";
+      return `
+        <div class="route-evidence-block ${badge.cls}">
+          <div class="route-evidence-title">${title}</div>
+          <ul class="evidence-bullets">${bulletItems.join("")}</ul>
+        </div>`;
+    }
+
+    // Route cards + embedded CCTV strips + conditional Yellow/Red evidence bullets
     els.routesList.innerHTML = (data.routes || [])
       .map((r) => {
         const isRec = r.id === d.recommended_route_id;
@@ -699,6 +713,8 @@
              </div>`
           : "";
 
+        const evidenceHtml = buildEvidenceHtml(r, badge);
+
         return `
           <article class="route-card ${isRec ? "recommended" : ""}">
             <div class="route-card-head">
@@ -719,6 +735,7 @@
               </div>
             </div>
             ${cctvHtml}
+            ${evidenceHtml}
           </article>`;
       })
       .join("");
@@ -751,45 +768,6 @@
         els.cctvModal.classList.add("open");
       });
     });
-
-    // Only show incidents section when there are actual incidents!
-    const incidents = data.incidents || [];
-    if (incidents.length > 0) {
-      els.incidentsWrap.style.display = "block";
-      els.incidentCountLabel.textContent = `${incidents.length} 則`;
-      els.incidentsList.innerHTML = incidents
-        .map((inc) => {
-          const cls = inc.is_cleared ? "cleared" : inc.severity === "high" ? "high" : "";
-          const elapsed = inc.elapsed_minutes != null ? `・${inc.elapsed_minutes}分鐘前` : "";
-          return `
-            <article class="incident-card ${cls}">
-              <div class="incident-meta">
-                <span>${escapeHtml(inc.source || "即時路況")}</span>
-                <span>${escapeHtml(inc.time_display || "")}${elapsed}</span>
-              </div>
-              <p class="incident-text">${escapeHtml(inc.text)}</p>
-            </article>`;
-        })
-        .join("");
-    } else {
-      els.incidentsWrap.style.display = "none";
-    }
-
-    // Categorized 6-group external quick links
-    els.quickLinksGrid.innerHTML = QUICK_SOURCE_GROUPS.map(
-      (grp) => `
-        <div class="source-group">
-          <div class="source-group-title">${escapeHtml(grp.title)}</div>
-          <div class="source-pills">
-            ${grp.items
-              .map(
-                (item) =>
-                  `<a class="source-pill" href="${escapeHtml(item.url)}" target="_blank" rel="noopener"><span>${escapeHtml(item.label)}</span><span class="source-pill-arrow">↗</span></a>`
-              )
-              .join("")}
-          </div>
-        </div>`
-    ).join("");
 
     // Minimal footer
     els.footerMeta.textContent = data.sync_display
