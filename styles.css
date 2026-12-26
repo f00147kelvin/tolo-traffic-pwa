@@ -457,6 +457,70 @@ body {
   color: #e0f2fe;
 }
 
+/* 4-Cell Live Speed Breakdown (3 Major Segments + Overall Average) */
+.speed-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 8px;
+}
+
+.speed-cell {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 5px 4px;
+  text-align: center;
+  min-width: 0;
+}
+
+.speed-cell.avg {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.speed-seg-label {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 2px;
+}
+
+.speed-cell.avg .speed-seg-label {
+  color: #bae6fd;
+  font-weight: 700;
+}
+
+.speed-seg-val {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.speed-seg-val.ok {
+  color: #86efac;
+}
+
+.speed-seg-val.warn {
+  color: #fde68a;
+}
+
+.speed-seg-val.bad {
+  color: #fca5a5;
+}
+
+.speed-seg-val.na {
+  color: #64748b;
+}
+
+.speed-unit {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 /* Compact Embedded CCTV Strip inside each route card */
 .route-cctv-block {
   margin-top: 9px;
