@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v57";
+  const APP_VERSION = "v58";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
@@ -1826,8 +1826,29 @@
 
   // --- Live Time-Varying Tunnel Toll Board (Topbar Pill + Modal) ---
   const WEEKDAYS_HK = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+  const TOLL_AUTO_REFRESH_SEC = 15;
   let selectedVehicle = prefs.vehicleType || "private_car";
   let tollBoardTimerId = null;
+  let tollCountdownSec = TOLL_AUTO_REFRESH_SEC;
+  let tollLastMinute = -1;
+
+  function formatHms(d) {
+    return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
+  }
+
+  function updateTollClockDisplay(nowHkt, isHoliday) {
+    if (!els.tollBoardClock) return;
+    const dayName = WEEKDAYS_HK[nowHkt.getDay()];
+    const holTag = isHoliday
+      ? nowHkt.getDay() === 0
+        ? "假日"
+        : "公眾假期"
+      : "平日／周六";
+    const cdText = tollCountdownSec <= 0 ? "即時更新中…" : `${tollCountdownSec}s 後自動更新`;
+    els.tollBoardClock.innerHTML =
+      `<span style="font-variant-numeric:tabular-nums;">🕒 ${formatHms(nowHkt)} · ${dayName}（${holTag}）</span>` +
+      `<span class="toll-live-countdown"><span class="toll-live-pulse"></span>${cdText}</span>`;
+  }
 
   function renderTollBoard(updateModalContent = false) {
     if (!Engine || typeof Engine.getLiveTimeVaryingTolls !== "function") return;
@@ -1841,15 +1862,8 @@
 
     if (!updateModalContent || !els.tollBoardList) return;
 
-    const dayName = WEEKDAYS_HK[nowHkt.getDay()];
-    const holTag = data.isHoliday
-      ? nowHkt.getDay() === 0
-        ? "（假日收費）"
-        : "（公眾假期收費）"
-      : "（平日／周六收費）";
-    if (els.tollBoardClock) {
-      els.tollBoardClock.textContent = `🕒 ${formatHm(nowHkt)} · ${dayName}${holTag}`;
-    }
+    tollLastMinute = nowHkt.getMinutes();
+    updateTollClockDisplay(nowHkt, data.isHoliday);
 
     if (els.vehiclePickerRow) {
       els.vehiclePickerRow.innerHTML = (Engine.VEHICLE_CLASSES || [])
@@ -1866,6 +1880,7 @@
           selectedVehicle = btn.dataset.vehicle || "private_car";
           prefs.vehicleType = selectedVehicle;
           savePrefs(prefs);
+          tollCountdownSec = TOLL_AUTO_REFRESH_SEC;
           renderTollBoard(true);
         });
       });
@@ -1899,10 +1914,24 @@
 
   if (els.openTollBoardBtn && els.tollBoardModal) {
     els.openTollBoardBtn.addEventListener("click", () => {
+      tollCountdownSec = TOLL_AUTO_REFRESH_SEC;
       renderTollBoard(true);
       els.tollBoardModal.classList.add("open");
       if (tollBoardTimerId) clearInterval(tollBoardTimerId);
-      tollBoardTimerId = setInterval(() => renderTollBoard(true), 15000);
+      tollBoardTimerId = setInterval(() => {
+        if (!els.tollBoardModal.classList.contains("open")) {
+          closeTollBoardModal();
+          return;
+        }
+        const nowHkt = getHktNow();
+        tollCountdownSec -= 1;
+        if (tollCountdownSec <= 0 || nowHkt.getMinutes() !== tollLastMinute) {
+          tollCountdownSec = TOLL_AUTO_REFRESH_SEC;
+          renderTollBoard(true);
+        } else {
+          updateTollClockDisplay(nowHkt, Engine.isHkHoliday ? Engine.isHkHoliday(nowHkt) : nowHkt.getDay() === 0);
+        }
+      }, 1000);
     });
     if (els.closeTollBoardBtn) els.closeTollBoardBtn.addEventListener("click", closeTollBoardModal);
     els.tollBoardModal.addEventListener("click", (e) => {
