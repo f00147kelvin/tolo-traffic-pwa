@@ -9,7 +9,7 @@
   <title>香港路況通｜多行程實時路線比較</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=32" />
+  <link rel="stylesheet" href="./styles.css?v=33" />
 </head>
 <body>
   <main class="app-shell">
@@ -113,7 +113,11 @@
         <div>📱 <strong>點樣 3 秒展開短連結：</strong>先按下面按鈕用瀏覽器打開路線，等畫面跳轉完成後複製頂部完整網址（<code>www.google.com/maps/dir/...</code>）貼返入上面即刻搞掂！</div>
         <a class="short-link-btn" id="openShortLinkBtn" href="#" target="_blank" rel="noopener">🌐 在瀏覽器展開連結 ↗</a>
       </div>
-      <button class="save-btn" id="analyzeAndAddRouteBtn" style="margin-top:4px;">🔍 自動分析並加入此路線</button>
+      <div id="routePreviewBox" class="form-status-box" style="margin-top:4px;"></div>
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button class="save-btn" id="analyzeAndAddRouteBtn" style="flex:1;margin-top:0;">🔍 分析此路線</button>
+        <button class="save-btn" id="confirmAddRouteBtn" style="display:none;flex:1;margin-top:0;background:linear-gradient(135deg,#16a34a,#15803d);">✅ 確認加入</button>
+      </div>
     </div>
   </div>
 
@@ -177,7 +181,7 @@
 
   <div class="toast-banner" id="toastBanner"></div>
 
-  <script src="./route-engine.js?v=32"></script>
-  <script src="./app.js?v=32"></script>
+  <script src="./route-engine.js?v=33"></script>
+  <script src="./app.js?v=33"></script>
 </body>
 </html>
