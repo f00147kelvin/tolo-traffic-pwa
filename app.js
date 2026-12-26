@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v51";
+  const APP_VERSION = "v52";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -1377,7 +1377,7 @@
   els.closeAddRouteBtn.addEventListener("click", () => els.addRouteModal.classList.remove("open"));
   els.addRouteModal.addEventListener("click", (e) => e.target === els.addRouteModal && els.addRouteModal.classList.remove("open"));
 
-  els.analyzeAndAddRouteBtn.addEventListener("click", async () => {
+  async function runRouteAnalysis(overrideAvoidTolls = null) {
     const trip = getActiveTrip();
     if ((trip.routes || []).length >= MAX_ROUTES_PER_TRIP) {
       setAddRouteStatus(`已達上限 ${MAX_ROUTES_PER_TRIP} 條路線。`, "err");
@@ -1401,8 +1401,11 @@
     try {
       const parsed = await Engine.expandAndParseMapsUrl(rawUrl, (st) => setAddRouteStatus(st, ""));
       const catalog = await ensureHkCatalog();
-      const nameMentionsToll = Engine.detectTunnelsFromText ? Engine.detectTunnelsFromText("", customName).length > 0 : false;
-      const effectiveTraceAvoidTolls = nameMentionsToll ? false : parsed.avoidTolls;
+      const autoNeedsToll = Engine.inferStopsRequireTolls
+        ? Engine.inferStopsRequireTolls(catalog, parsed.stops, customName)
+        : false;
+      const effectiveTraceAvoidTolls =
+        typeof overrideAvoidTolls === "boolean" ? overrideAvoidTolls : autoNeedsToll ? false : parsed.avoidTolls;
       const traced = await Engine.traceDrivingRoute(parsed.stops, effectiveTraceAvoidTolls, (st) => setAddRouteStatus(st, ""));
       setAddRouteStatus("正在以高精準同向規則配對全港車速探測器及沿途高清 CCTV...", "");
       const compiled = Engine.compileCustomRoute(catalog, traced, {
@@ -1415,15 +1418,21 @@
       const pv = compiled._preview || {};
       const segTags = (compiled.segments_def || []).map((s) => s.label).join(" · ") || "（無主要幹道探測器）";
       const tollInfo = Engine.calcTunnelsToll(compiled.tunnels, getHktNow()).label;
+      const flipLabel = pv.avoidTolls ? "💰 其實要行收費隧道？撳呢度自動切換" : "🆓 其實想行免費路（避開收費）？撳呢度自動切換";
       setAddRouteStatus("", "");
       els.routePreviewBox.className = `form-status-box show ${pv.loopWarning ? "err" : "ok"}`;
       els.routePreviewBox.innerHTML = `
         <div style="font-weight:800;margin-bottom:4px;">📋 分析預覽：${escapeHtml(compiled.name)}</div>
         <div><strong>4 段監測：</strong>${escapeHtml(segTags)}</div>
         <div><strong>距離／基準車程：</strong>${compiled.distance_km} km · 約 ${compiled.baseline_minutes} 分鐘 · ${escapeHtml(tollInfo)}</div>
-        <div><strong>已配對：</strong>${compiled.ordered_detectors.length} 部同向車速探測器 · ${compiled.curated_cameras.length} 支沿途精選 CCTV${pv.avoidTolls ? "（已啟用免收費避開收費隧道）" : ""}</div>
+        <div><strong>已配對：</strong>${compiled.ordered_detectors.length} 部同向車速探測器 · ${compiled.curated_cameras.length} 支沿途精選 CCTV${pv.avoidTolls ? "（自動設為避開收費）" : "（自動設為允許收費）"}</div>
+        <button class="chip" id="flipRouteTollBtn" type="button" style="margin-top:8px;width:100%;font-size:12px;border-color:rgba(56,189,248,0.45);color:#bae6fd;">${flipLabel}</button>
         ${pv.loopWarning ? `<div style="margin-top:6px;color:#fde68a;font-weight:700;">${escapeHtml(pv.loopWarning)}</div>` : ""}
       `;
+      const flipBtn = document.getElementById("flipRouteTollBtn");
+      if (flipBtn) {
+        flipBtn.addEventListener("click", () => runRouteAnalysis(!pv.avoidTolls));
+      }
       els.confirmAddRouteBtn.style.display = "block";
       els.analyzeAndAddRouteBtn.textContent = "🔄 重新分析";
     } catch (err) {
@@ -1436,7 +1445,9 @@
     } finally {
       els.analyzeAndAddRouteBtn.disabled = false;
     }
-  });
+  }
+
+  els.analyzeAndAddRouteBtn.addEventListener("click", () => runRouteAnalysis(null));
 
   els.confirmAddRouteBtn.addEventListener("click", () => {
     if (!pendingCompiledRoute) return;
