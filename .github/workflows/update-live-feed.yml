@@ -2,8 +2,8 @@ name: Update HK Live Traffic Feed
 on:
   workflow_dispatch:
   schedule:
-    # Every 10 mins during Hong Kong daytime (06:00-23:59 HKT = 22:00-15:59 UTC)
-    - cron: '*/10 22-23,0-15 * * *'
+    # Every 5 mins during Hong Kong daytime (06:00-23:59 HKT = 22:00-15:59 UTC)
+    - cron: '*/5 22-23,0-15 * * *'
 
 permissions:
   contents: write
