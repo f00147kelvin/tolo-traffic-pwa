@@ -127,7 +127,7 @@ jobs:
           except Exception as e:
               print("TG error:", e)
 
-          # 3. Free HK Transport Department Live Road Speed Detectors (3 major segments + overall avg per route)
+          # 3. Free HK Transport Department Live Road Speed Detectors (4 verified segments + overall avg per route)
           speeds_ok = False
           route_speeds = {}
           try:
@@ -135,48 +135,56 @@ jobs:
               raw_url = "https://resource.data.one.gov.hk/td/traffic-detectors/rawSpeedVol-all.xml"
               info_csv = urllib.request.urlopen(urllib.request.Request(info_url, headers=HEADERS), timeout=15).read().decode("utf-8-sig", errors="replace")
 
-              # Define exact 3 segments for each route (with optional min_lng filter to exclude unrelated west sections)
+              # 4 verified, real-detector-backed segments per route with explicit bound directions from Road_TC
               ROUTE_SEGMENTS = {
                   "tolo": [
-                      {"id": "santin_fanling", "label": "新田／粉嶺", "roads": ["新田公路", "粉嶺公路"]},
-                      {"id": "tolo_main", "label": "吐露港公路", "roads": ["吐露港公路"]},
-                      {"id": "shatin_tpr", "label": "沙田大埔道", "roads": ["大埔公路-沙田段", "大埔公路沙田段"]},
+                      {"id": "santin", "label": "新田公路", "roads": ["新田公路"], "dir_yl_to_tw": ["北行"], "dir_tw_to_yl": ["南行"]},
+                      {"id": "fanling", "label": "粉嶺公路", "roads": ["粉嶺公路"], "exclude": ["粉嶺繞道"], "dir_yl_to_tw": ["東行"], "dir_tw_to_yl": ["西行"]},
+                      {"id": "tolo_main", "label": "吐露港公路", "roads": ["吐露港公路"], "dir_yl_to_tw": ["南行"], "dir_tw_to_yl": ["北行"]},
+                      {"id": "shatin_tpr", "label": "沙田大埔道", "roads": ["大埔公路沙田段", "大埔公路-沙田段"], "dir_yl_to_tw": ["南行", "西行"], "dir_tw_to_yl": ["北行"]},
                   ],
                   "tailam_shingmun": [
-                      {"id": "tailam", "label": "青朗／大欖", "roads": ["青朗公路", "大欖隧道"]},
-                      # Only Ting Kau eastwards -> Tsuen Wan (exclude Tuen Mun west / Harrow!)
-                      {"id": "tmr_east", "label": "汀九／荃灣", "roads": ["屯門公路", "荃灣路"], "min_lng": 114.072},
-                      {"id": "shingmun", "label": "象鼻山／城隧", "roads": ["象鼻山路", "城門隧道公路", "城門隧道"]},
+                      {"id": "tailam", "label": "青朗／大欖", "roads": ["青朗公路"], "dir_yl_to_tw": ["南行"], "dir_tw_to_yl": ["北行"]},
+                      {"id": "tingkau_tmr", "label": "汀九／屯公", "roads": ["屯門公路"], "min_lng": 114.071, "dir_yl_to_tw": ["東行"], "dir_tw_to_yl": ["西行"]},
+                      {"id": "cheungpeishan", "label": "象鼻山路", "roads": ["象鼻山路"], "dir_yl_to_tw": ["東行"], "dir_tw_to_yl": ["西行"]},
+                      {"id": "shingmun", "label": "城隧／大圍", "roads": ["城門隧道公路", "城門隧道"], "dir_yl_to_tw": ["東行"], "dir_tw_to_yl": ["西行"]},
                   ],
                   "tailam_taiporoad": [
-                      {"id": "tailam", "label": "青朗／大欖", "roads": ["青朗公路", "大欖隧道"]},
-                      {"id": "tsingkwai", "label": "汀九／青葵", "roads": ["汀九橋", "長青公路", "長青隧道", "青葵公路", "荃灣路"]},
-                      {"id": "chingcheung_tpr", "label": "呈祥／大埔道", "roads": ["呈祥道", "大埔公路-琵琶山段", "大埔公路-沙田嶺段", "大埔道"]},
+                      {"id": "tailam", "label": "青朗／大欖", "roads": ["青朗公路"], "dir_yl_to_tw": ["南行"], "dir_tw_to_yl": ["北行"]},
+                      {"id": "tingkau_tmr", "label": "汀九／屯公", "roads": ["屯門公路"], "min_lng": 114.071, "dir_yl_to_tw": ["東行"], "dir_tw_to_yl": ["西行"]},
+                      {"id": "tsuenwan_rd", "label": "荃灣路", "roads": ["荃灣路"], "dir_yl_to_tw": ["南行"], "dir_tw_to_yl": ["北行"]},
+                      {"id": "chingcheung", "label": "呈祥道", "roads": ["呈祥道"], "exclude": ["龍翔道"], "dir_yl_to_tw": ["東行"], "dir_tw_to_yl": ["西行"]},
                   ],
               }
 
-              det_matches = {}  # did -> list of (cid, seg_id, road_tc, meta_dir)
-              det_meta_all = {}
+              def extract_tc_bound(road_tc):
+                  m = re.search(r"([東西南北]行)", road_tc)
+                  return m.group(1) if m else ""
+
+              det_matches = {}  # did -> list of (cid, seg_id, dir_key, road_tc)
               for row in csv.DictReader(io.StringIO(info_csv)):
                   did = (row.get("Device_ID") or row.get("AID_ID_Number") or "").strip()
                   road_tc = (row.get("Road_TC") or row.get("Road_EN") or "").strip()
-                  direction = (row.get("Direction") or "").strip().lower()
+                  bound = extract_tc_bound(road_tc)
                   try:
-                      lat = float(row.get("Latitude") or 0)
                       lng = float(row.get("Longitude") or 0)
                   except ValueError:
-                      lat, lng = 0.0, 0.0
+                      lng = 0.0
                   if not did or not road_tc:
                       continue
-                  if any(k in road_tc for k in ("元朗公路", "新田", "粉嶺", "吐露港", "青朗", "大欖", "汀九", "屯門公路", "荃灣路", "象鼻山", "城門", "長青", "青葵", "呈祥", "青沙", "尖山", "沙田嶺", "沙田路", "大埔公路", "大埔道", "美田", "車公廟")):
-                      det_meta_all[did] = (road_tc, direction, round(lat, 5), round(lng, 5))
                   hits = []
                   for cid, segs in ROUTE_SEGMENTS.items():
                       for seg in segs:
-                          if any(r in road_tc for r in seg["roads"]):
-                              if "min_lng" in seg and lng and lng < seg["min_lng"]:
-                                  continue
-                              hits.append((cid, seg["id"], road_tc, direction))
+                          if not any(r in road_tc for r in seg["roads"]):
+                              continue
+                          if any(ex in road_tc for ex in seg.get("exclude", [])):
+                              continue
+                          if "min_lng" in seg and lng and lng < seg["min_lng"]:
+                              continue
+                          if bound in seg["dir_yl_to_tw"]:
+                              hits.append((cid, seg["id"], "yl_to_tw", road_tc))
+                          if bound in seg["dir_tw_to_yl"]:
+                              hits.append((cid, seg["id"], "tw_to_yl", road_tc))
                   if hits:
                       det_matches[did] = hits
 
@@ -184,14 +192,12 @@ jobs:
               root_s = ET.fromstring(raw_xml)
               speeds_ok = True
 
-              # Store samples per (cid, seg_id)
-              seg_samples = {cid: {seg["id"]: [] for seg in segs} for cid, segs in ROUTE_SEGMENTS.items()}
-              diag_rows = []
+              # Keep ONLY the latest valid period per detector_id, using ALL-LANE AVERAGE speed
+              latest_det_speed = {}
               for det in root_s.findall(".//detector"):
                   did = (det.findtext("detector_id") or "").strip()
-                  if did not in det_matches and did not in det_meta_all:
+                  if did not in det_matches:
                       continue
-                  xml_dir = (det.findtext("direction") or "").strip().lower()
                   lane_speeds = []
                   for lane in det.findall(".//lane"):
                       if (lane.findtext("valid") or "").strip().upper() != "Y":
@@ -202,33 +208,24 @@ jobs:
                               lane_speeds.append(sp)
                       except ValueError:
                           pass
-                  if did in det_meta_all:
-                      r_tc, m_dir, la, lo = det_meta_all[did]
-                      matched_tags = [f"{c}:{s}" for c, s, _, _ in det_matches.get(did, [])]
-                      diag_rows.append(f"{did} | {r_tc} | xml={xml_dir} csv={m_dir} | ({la},{lo}) | lanes={lane_speeds} | matched={matched_tags}")
-                  if did not in det_matches or not lane_speeds:
+                  if not lane_speeds:
                       continue
-                  lane_speeds.sort()
-                  rep_speed = lane_speeds[-1] if len(lane_speeds) >= 2 else lane_speeds[0]
-                  for cid, seg_id, road_tc, meta_dir in det_matches[did]:
-                      seg_samples[cid][seg_id].append((rep_speed, road_tc, xml_dir or meta_dir))
-              print("=== DIAG_TPR_CC_BEGIN ===")
-              for dr in sorted(diag_rows):
-                  print(dr)
-              print("=== DIAG_TPR_CC_END ===")
+                  avg_lane_speed = sum(lane_speeds) / len(lane_speeds)
+                  latest_det_speed[did] = avg_lane_speed
+
+              seg_samples = {
+                  cid: {seg["id"]: {"yl_to_tw": [], "tw_to_yl": []} for seg in segs}
+                  for cid, segs in ROUTE_SEGMENTS.items()
+              }
+              for did, avg_sp in latest_det_speed.items():
+                  for cid, seg_id, dir_key, road_tc in det_matches[did]:
+                      seg_samples[cid][seg_id][dir_key].append((avg_sp, road_tc))
 
               BASELINES = {
                   "tolo": {"min": 29, "free_kmh": 72.0},
                   "tailam_shingmun": {"min": 32, "free_kmh": 65.0},
-                  "tailam_taiporoad": {"min": 34, "free_kmh": 58.0},
+                  "tailam_taiporoad": {"min": 34, "free_kmh": 60.0},
               }
-
-              def pick_dir(samples, direction_key):
-                  if direction_key == "yl_to_tw":
-                      sub = [s for s in samples if any(d in s[2] for d in ("south", "east", "南", "東"))]
-                  else:
-                      sub = [s for s in samples if any(d in s[2] for d in ("north", "west", "北", "西"))]
-                  return sub if len(sub) >= 2 else samples
 
               def summarize_route(cid, direction_key):
                   cfg = BASELINES[cid]
@@ -236,7 +233,7 @@ jobs:
                   all_vals = []
                   all_raw = []
                   for seg in ROUTE_SEGMENTS[cid]:
-                      chosen = pick_dir(seg_samples[cid][seg["id"]], direction_key)
+                      chosen = seg_samples[cid][seg["id"]][direction_key]
                       if chosen:
                           avg_s = round(sum(x[0] for x in chosen) / len(chosen))
                           seg_out.append({"id": seg["id"], "label": seg["label"], "kmh": avg_s, "count": len(chosen)})
@@ -249,7 +246,7 @@ jobs:
                   avg_kmh = round(sum(all_vals) / len(all_vals))
                   sorted_raw = sorted(all_raw, key=lambda x: x[0])
                   p10_idx = max(0, int(len(sorted_raw) * 0.1))
-                  b_speed, b_road, _ = sorted_raw[p10_idx]
+                  b_speed, b_road = sorted_raw[p10_idx]
                   b_speed = round(b_speed)
 
                   ratio = max(1.0, min(2.6, cfg["free_kmh"] / max(15.0, float(avg_kmh))))
@@ -273,7 +270,7 @@ jobs:
                       "yl_to_tw": summarize_route(cid, "yl_to_tw"),
                       "tw_to_yl": summarize_route(cid, "tw_to_yl"),
                   }
-              print("3-Segment Speeds:", json.dumps(route_speeds, ensure_ascii=False))
+              print("4-Segment Speeds:", json.dumps(route_speeds, ensure_ascii=False))
           except Exception as e:
               print("Speed detectors error:", e)
 
