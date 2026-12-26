@@ -1,7 +1,7 @@
 {
-  "name": "元圍路況通 — 元朗天后廟 ➔ 大圍培僑",
-  "short_name": "元圍路況通",
-  "description": "元朗天后廟 ➔ 大圍培僑書院：一按即時比較 4 條路線車程、實時路段車速、最新隧道費及沿途高清 CCTV。",
+  "name": "香港路況通 — 全港多行程實時路況",
+  "short_name": "香港路況通",
+  "description": "自訂最多 10 個香港日常行程、每個行程最多 10 條 Google Maps 候選路線，實時比較 4 段車速、最高／最低位、沿途慢車與精選高清 CCTV。",
   "start_url": "./index.html?autocheck=1",
   "scope": "./",
   "display": "standalone",
@@ -25,7 +25,7 @@
   ],
   "shortcuts": [
     {
-      "name": "即時比較 4 條路線",
+      "name": "即查實時路況",
       "short_name": "即查路況",
       "url": "./index.html?autocheck=1",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
