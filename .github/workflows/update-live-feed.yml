@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch HK TD News, Telegram, and Live Highway Speed Detectors
+      - name: Fetch HK TD News, Telegram, and 3-Segment Live Highway Speeds
         run: |
           python3 - << 'PY'
           import csv, html, io, json, re, urllib.request, xml.etree.ElementTree as ET
@@ -127,7 +127,7 @@ jobs:
           except Exception as e:
               print("TG error:", e)
 
-          # 3. Free HK Transport Department Live Road Speed Detectors (rawSpeedVol-all.xml + info CSV)
+          # 3. Free HK Transport Department Live Road Speed Detectors (3 major segments + overall avg per route)
           speeds_ok = False
           route_speeds = {}
           try:
@@ -135,53 +135,74 @@ jobs:
               raw_url = "https://resource.data.one.gov.hk/td/traffic-detectors/rawSpeedVol-all.xml"
               info_csv = urllib.request.urlopen(urllib.request.Request(info_url, headers=HEADERS), timeout=15).read().decode("utf-8-sig", errors="replace")
 
-              # Map Device_ID -> (road_tc, direction_str, matched_corridors)
-              DETECTOR_ROAD_RULES = {
-                  "tolo": ["吐露港公路", "粉嶺公路", "新田公路", "大埔公路-沙田段", "大埔公路沙田段"],
-                  "tailam_shingmun": ["青朗公路", "大欖隧道", "屯門公路", "城門隧道公路", "象鼻山路"],
-                  "tailam_taiporoad": ["青朗公路", "大欖隧道", "呈祥道", "大埔公路-琵琶山段", "大埔公路-沙田嶺段", "大埔道"],
+              # Define exact 3 segments for each route (with optional min_lng filter to exclude unrelated west sections)
+              ROUTE_SEGMENTS = {
+                  "tolo": [
+                      {"id": "santin_fanling", "label": "新田／粉嶺", "roads": ["新田公路", "粉嶺公路"]},
+                      {"id": "tolo_main", "label": "吐露港公路", "roads": ["吐露港公路"]},
+                      {"id": "shatin_tpr", "label": "沙田大埔道", "roads": ["大埔公路-沙田段", "大埔公路沙田段"]},
+                  ],
+                  "tailam_shingmun": [
+                      {"id": "tailam", "label": "青朗／大欖", "roads": ["青朗公路", "大欖隧道"]},
+                      # Only Ting Kau eastwards -> Tsuen Wan (exclude Tuen Mun west / Harrow!)
+                      {"id": "tmr_east", "label": "汀九／荃灣", "roads": ["屯門公路", "荃灣路"], "min_lng": 114.072},
+                      {"id": "shingmun", "label": "象鼻山／城隧", "roads": ["象鼻山路", "城門隧道公路", "城門隧道"]},
+                  ],
+                  "tailam_taiporoad": [
+                      {"id": "tailam", "label": "青朗／大欖", "roads": ["青朗公路", "大欖隧道"]},
+                      {"id": "tsingkwai", "label": "汀九／青葵", "roads": ["汀九橋", "長青公路", "長青隧道", "青葵公路", "荃灣路"]},
+                      {"id": "chingcheung_tpr", "label": "呈祥／大埔道", "roads": ["呈祥道", "大埔公路-琵琶山段", "大埔公路-沙田嶺段", "大埔道"]},
+                  ],
               }
-              det_meta = {}
+
+              det_matches = {}  # did -> list of (cid, seg_id, road_tc, meta_dir)
               for row in csv.DictReader(io.StringIO(info_csv)):
                   did = (row.get("Device_ID") or row.get("AID_ID_Number") or "").strip()
                   road_tc = (row.get("Road_TC") or row.get("Road_EN") or "").strip()
                   direction = (row.get("Direction") or "").strip().lower()
+                  try:
+                      lng = float(row.get("Longitude") or 0)
+                  except ValueError:
+                      lng = 0.0
                   if not did or not road_tc:
                       continue
-                  matched = [cid for cid, roads in DETECTOR_ROAD_RULES.items() if any(r in road_tc for r in roads)]
-                  if matched:
-                      det_meta[did] = (road_tc, direction, matched)
+                  hits = []
+                  for cid, segs in ROUTE_SEGMENTS.items():
+                      for seg in segs:
+                          if any(r in road_tc for r in seg["roads"]):
+                              if "min_lng" in seg and lng and lng < seg["min_lng"]:
+                                  continue
+                              hits.append((cid, seg["id"], road_tc, direction))
+                  if hits:
+                      det_matches[did] = hits
 
               raw_xml = urllib.request.urlopen(urllib.request.Request(raw_url, headers=HEADERS), timeout=20).read().decode("utf-8", errors="replace")
               root_s = ET.fromstring(raw_xml)
               speeds_ok = True
 
-              # Collect (speed_kmh, road_tc, dir_str) per corridor
-              per_corridor = {"tolo": [], "tailam_shingmun": [], "tailam_taiporoad": []}
+              # Store samples per (cid, seg_id)
+              seg_samples = {cid: {seg["id"]: [] for seg in segs} for cid, segs in ROUTE_SEGMENTS.items()}
               for det in root_s.findall(".//detector"):
                   did = (det.findtext("detector_id") or "").strip()
-                  if did not in det_meta:
+                  if did not in det_matches:
                       continue
-                  road_tc, meta_dir, matched_cids = det_meta[did]
-                  det_dir = (det.findtext("direction") or meta_dir or "").strip().lower()
+                  xml_dir = (det.findtext("direction") or "").strip().lower()
                   lane_speeds = []
                   for lane in det.findall(".//lane"):
                       if (lane.findtext("valid") or "").strip().upper() != "Y":
                           continue
-                      sp_txt = (lane.findtext("speed") or "").strip()
                       try:
-                          sp = float(sp_txt)
+                          sp = float((lane.findtext("speed") or "").strip())
                           if 1 <= sp <= 130:
                               lane_speeds.append(sp)
                       except ValueError:
                           pass
                   if not lane_speeds:
                       continue
-                  # Use max/median-ish upper lane speed so one slow truck lane doesn't false-alarm
                   lane_speeds.sort()
                   rep_speed = lane_speeds[-1] if len(lane_speeds) >= 2 else lane_speeds[0]
-                  for cid in matched_cids:
-                      per_corridor[cid].append((rep_speed, road_tc, det_dir))
+                  for cid, seg_id, road_tc, meta_dir in det_matches[did]:
+                      seg_samples[cid][seg_id].append((rep_speed, road_tc, xml_dir or meta_dir))
 
               BASELINES = {
                   "tolo": {"min": 29, "free_kmh": 72.0},
@@ -189,44 +210,57 @@ jobs:
                   "tailam_taiporoad": {"min": 34, "free_kmh": 58.0},
               }
 
-              def summarize(samples, base_min, free_kmh):
-                  if not samples:
+              def pick_dir(samples, direction_key):
+                  if direction_key == "yl_to_tw":
+                      sub = [s for s in samples if any(d in s[2] for d in ("south", "east", "南", "東"))]
+                  else:
+                      sub = [s for s in samples if any(d in s[2] for d in ("north", "west", "北", "西"))]
+                  return sub if len(sub) >= 2 else samples
+
+              def summarize_route(cid, direction_key):
+                  cfg = BASELINES[cid]
+                  seg_out = []
+                  all_vals = []
+                  all_raw = []
+                  for seg in ROUTE_SEGMENTS[cid]:
+                      chosen = pick_dir(seg_samples[cid][seg["id"]], direction_key)
+                      if chosen:
+                          avg_s = round(sum(x[0] for x in chosen) / len(chosen))
+                          seg_out.append({"id": seg["id"], "label": seg["label"], "kmh": avg_s, "count": len(chosen)})
+                          all_vals.extend(x[0] for x in chosen)
+                          all_raw.extend(chosen)
+                      else:
+                          seg_out.append({"id": seg["id"], "label": seg["label"], "kmh": None, "count": 0})
+                  if not all_vals:
                       return None
-                  vals = sorted(x[0] for x in samples)
-                  avg_kmh = round(sum(vals) / len(vals))
-                  # Use 10th percentile as robust bottleneck (avoids 1 glitchy sensor)
-                  p10_idx = max(0, int(len(samples) * 0.1))
-                  sorted_samples = sorted(samples, key=lambda x: x[0])
-                  b_speed, b_road, _ = sorted_samples[p10_idx]
+                  avg_kmh = round(sum(all_vals) / len(all_vals))
+                  sorted_raw = sorted(all_raw, key=lambda x: x[0])
+                  p10_idx = max(0, int(len(sorted_raw) * 0.1))
+                  b_speed, b_road, _ = sorted_raw[p10_idx]
                   b_speed = round(b_speed)
 
-                  ratio = max(1.0, min(2.6, free_kmh / max(15.0, float(avg_kmh))))
-                  est_min = round(base_min * ratio)
-                  # Add bottleneck penalty if a real segment is heavily jammed
+                  ratio = max(1.0, min(2.6, cfg["free_kmh"] / max(15.0, float(avg_kmh))))
+                  est_min = round(cfg["min"] * ratio)
                   if b_speed <= 22:
                       est_min += 8
                   elif b_speed <= 35:
                       est_min += 4
-                  extra_min = max(0, est_min - base_min)
                   return {
                       "avg_kmh": avg_kmh,
                       "min_kmh": b_speed,
                       "bottleneck_road": b_road,
-                      "detector_count": len(samples),
+                      "detector_count": len(all_raw),
                       "live_min": est_min,
-                      "extra_min": extra_min,
+                      "extra_min": max(0, est_min - cfg["min"]),
+                      "segments": seg_out,
                   }
 
-              for cid, all_samples in per_corridor.items():
-                  cfg = BASELINES[cid]
-                  # Direction split: yl_to_tw (south/east bound) vs tw_to_yl (north/west bound)
-                  fwd = [s for s in all_samples if any(d in s[2] for d in ("south", "east", "南", "東"))]
-                  rev = [s for s in all_samples if any(d in s[2] for d in ("north", "west", "北", "西"))]
+              for cid in ROUTE_SEGMENTS:
                   route_speeds[cid] = {
-                      "yl_to_tw": summarize(fwd if len(fwd) >= 3 else all_samples, cfg["min"], cfg["free_kmh"]),
-                      "tw_to_yl": summarize(rev if len(rev) >= 3 else all_samples, cfg["min"], cfg["free_kmh"]),
+                      "yl_to_tw": summarize_route(cid, "yl_to_tw"),
+                      "tw_to_yl": summarize_route(cid, "tw_to_yl"),
                   }
-              print("Speed detectors summary:", json.dumps(route_speeds, ensure_ascii=False))
+              print("3-Segment Speeds:", json.dumps(route_speeds, ensure_ascii=False))
           except Exception as e:
               print("Speed detectors error:", e)
 
