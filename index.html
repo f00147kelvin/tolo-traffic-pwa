@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest?v=55" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png?v=55" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=55" />
-  <link rel="stylesheet" href="./styles.css?v=55" />
+  <link rel="stylesheet" href="./styles.css?v=56" />
 </head>
 <body>
   <main class="app-shell">
@@ -149,6 +149,18 @@
         <div>惡化時自動廣東話讀出</div>
         <input type="checkbox" id="autoSpeakToggle" />
       </div>
+      <div class="setting-row app-download-box">
+        <div class="app-download-title">📲 下載 / 分享《今日行邊》App</div>
+        <div class="app-download-url-row">
+          <a class="app-download-url" id="appDownloadUrlLink" href="https://f00147kelvin.github.io/tolo-traffic-pwa/" target="_blank" rel="noopener">https://f00147kelvin.github.io/tolo-traffic-pwa/</a>
+          <button class="app-dl-copy-btn" id="copyAppUrlBtn" type="button">📋 複製</button>
+        </div>
+        <div class="app-download-actions">
+          <button class="app-dl-btn share" id="shareAppDownloadBtn" type="button">📤 分享畀朋友下載</button>
+          <button class="app-dl-btn install" id="settingsInstallPwaBtn" type="button">📲 安裝到桌面</button>
+        </div>
+        <div class="app-download-hint">Android（Chrome）：撳右上角 ⋮ ➔「安裝應用程式」｜iPhone（Safari）：撳底部「分享 ↑」➔「加入主畫面」</div>
+      </div>
       <div class="setting-row" style="flex-direction:column;align-items:stretch;">
         <div style="font-weight:700;margin-bottom:4px;">測試模擬畫面（示範行程）</div>
         <div class="demo-btn-row">
@@ -205,7 +217,7 @@
 
   <div class="toast-banner" id="toastBanner"></div>
 
-  <script src="./route-engine.js?v=55"></script>
-  <script src="./app.js?v=55"></script>
+  <script src="./route-engine.js?v=56"></script>
+  <script src="./app.js?v=56"></script>
 </body>
 </html>
