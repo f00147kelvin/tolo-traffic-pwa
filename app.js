@@ -52,6 +52,7 @@
         { lat: 22.4110, lng: 114.0630 }, // 大欖隧道
         { lat: 22.3820, lng: 114.1475 }, // 城門隧道
       ],
+      gmaps_direct_url: { yl_to_tw: "https://maps.app.goo.gl/ewEjvT5wSRgDb4sH6" },
       nav_waypoint: {
         yl_to_tw: "大欖隧道, 香港|城門隧道, 香港",
         tw_to_yl: "城門隧道, 香港|大欖隧道, 香港",
