@@ -5,7 +5,7 @@
     taishuha: {
       id: "taishuha",
       name: "元朗天后廟（大樹下天后古廟）",
-      gmaps_query: "大樹下天后古廟, 元朗",
+      gmaps_query: "元朗大樹下天后古廟",
       lat: 22.4288,
       lng: 114.0346,
     },
@@ -21,7 +21,7 @@
   const DEST = {
     id: "puikiu",
     name: "大圍培僑書院",
-    gmaps_query: "培僑書院, 大圍",
+    gmaps_query: "大圍培僑書院",
     lat: 22.3746,
     lng: 114.1733,
   };
@@ -41,18 +41,20 @@
     },
     {
       id: "tailam_shingmun",
-      name: "大欖隧道 ➔ 屯門公路 ➔ 城門隧道",
-      short_name: "大欖＋屯公＋城隧",
-      summary: "青朗公路 ➔ 大欖隧道 ➔ 屯門公路 ➔ 象鼻山路 ➔ 城門隧道 ➔ 大圍培僑",
-      reverse_summary: "大圍培僑 ➔ 城門隧道 ➔ 象鼻山路 ➔ 屯門公路 ➔ 大欖隧道 ➔ 元朗",
+      name: "大欖隧道 ➔ 城門隧道",
+      short_name: "大欖＋城隧",
+      summary: "天后古廟 ➔ 大欖隧道 ➔ 城門隧道 ➔ 大圍培僑",
+      reverse_summary: "大圍培僑 ➔ 城門隧道 ➔ 大欖隧道 ➔ 天后古廟",
       baseline_minutes: 32,
       distance_km: 28.6,
       via: [
         { lat: 22.4110, lng: 114.0630 }, // 大欖隧道
-        { lat: 22.3694, lng: 114.0792 }, // 屯門公路（汀九段）
         { lat: 22.3820, lng: 114.1475 }, // 城門隧道
       ],
-      nav_waypoint: { yl_to_tw: "城門隧道, 香港", tw_to_yl: "城門隧道, 香港" },
+      nav_waypoint: {
+        yl_to_tw: "大欖隧道, 香港|城門隧道, 香港",
+        tw_to_yl: "城門隧道, 香港|大欖隧道, 香港",
+      },
       keywords: ["大欖隧道", "大欖", "青朗公路", "屯門公路", "汀九", "城門隧道", "象鼻山路", "美林", "八鄉"],
     },
     {
@@ -567,7 +569,7 @@
       ? saved > 0
         ? `吐露港現需約 ${tolo.duration_min} 分鐘（比平時 +${tolo.extra_min} 分鐘）；改行${altBest.short_name}約 ${altBest.duration_min} 分鐘，快 ${saved} 分鐘（隧道費 ${altBest.toll.detail}）。`
         : `吐露港現需約 ${tolo.duration_min} 分鐘（額外 +${tolo.extra_min} 分鐘，免隧道費），比${altBest.short_name}（${altBest.duration_min} 分鐘，${altBest.toll.detail}）更快。`
-      : `實時隧道費對比：吐露港 $0 ｜ 大欖＋屯公＋城隧 ${sm.toll.detail} ｜ 大欖＋大埔道 ${tp.toll.detail}（撳下方「Google Maps」可直接睇即時實況車程）。`;
+      : `實時隧道費對比：吐露港 $0 ｜ 大欖＋城隧 ${sm.toll.detail} ｜ 大欖＋大埔道 ${tp.toll.detail}（撳下方「Google Maps」可直接睇即時實況車程）。`;
 
     const reasons = [];
     if (accident_started_at) reasons.push(`最早事故／報料時間：${accident_started_at}`);
