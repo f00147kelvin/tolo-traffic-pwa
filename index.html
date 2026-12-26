@@ -3,147 +3,126 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#090d16" />
+  <meta name="theme-color" content="#080c14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>吐露港一鍵通｜元朗天后廟 ↔ 大圍培僑書院</title>
+  <title>吐露港一鍵通｜元朗天后廟 ↔ 大圍培僑</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body>
   <main class="app-shell">
+    <!-- Compact Header with Top Refresh Button -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon">吐</div>
         <div>
           <div class="brand-title">吐露港一鍵通</div>
-          <div class="brand-sub" id="lastCheckedText">未查詢</div>
+          <div class="brand-sub" id="lastCheckedText">載入中...</div>
         </div>
       </div>
       <div class="topbar-actions">
-        <button class="refresh-top-btn" id="topRefreshBtn" aria-label="重新整理">🔄 重新整理</button>
+        <button class="refresh-top-btn" id="topRefreshBtn" aria-label="重新整理">🔄 更新</button>
         <button class="icon-btn" id="openSettingsBtn" aria-label="設定">⚙️</button>
       </div>
     </header>
 
+    <!-- Android Install Prompt (auto-hidden when already installed) -->
     <div class="install-banner" id="installBanner">
-      <span>📲 安裝到 Android 主畫面，一撳即查吐露港！</span>
+      <span>📲 加到主畫面，一撳即查！</span>
       <button class="install-btn" id="installPwaBtn">安裝</button>
     </div>
 
+    <!-- Compact Single-Line Direction Bar -->
     <section class="route-header">
-      <div class="route-endpoints">
-        <div class="endpoint-row">
-          <span class="dot origin"></span>
-          <span id="originLabel">元朗天后廟（大樹下天后古廟）</span>
-        </div>
-        <div class="endpoint-row">
-          <span class="dot dest"></span>
-          <span id="destLabel">大圍培僑書院</span>
-        </div>
+      <div class="trip-inline">
+        <span id="originLabel">元朗天后廟</span>
+        <span class="trip-arrow">➔</span>
+        <span id="destLabel">大圍培僑書院</span>
       </div>
       <button class="swap-btn" id="swapDirectionBtn">⇄ 調轉</button>
     </section>
 
-    <button class="scan-btn" id="checkNowBtn">
-      <span class="spinner" aria-hidden="true"></span>
-      <span id="checkBtnText">⚡ 一按即時查路況</span>
-    </button>
-
-    <div class="demo-strip" role="tablist" aria-label="資料模式">
-      <button class="chip active" data-demo="">📡 真實即時</button>
-      <button class="chip" data-demo="crash">🔴 模擬吐露港撞車</button>
-      <button class="chip" data-demo="busy">🟡 模擬慢車壞車</button>
-      <button class="chip" data-demo="clear">🟢 模擬全線暢順</button>
+    <!-- Only shown when Demo Simulation is active -->
+    <div class="demo-active-bar" id="demoActiveBar">
+      <span id="demoActiveText">模擬測試模式</span>
+      <button class="demo-exit-btn" id="exitDemoBtn">返回真實路況</button>
     </div>
 
-    <div class="hint-banner" id="configHintBanner"></div>
-
+    <!-- Sleek 1-Glance Traffic-Light Decision Banner -->
     <section class="verdict-card" id="verdictCard" aria-live="polite">
       <div class="verdict-top">
-        <span class="status-pill" id="statusPill">⏳ 準備就緒</span>
-        <button class="tts-btn" id="speakBtn" type="button">🔊 廣東話讀出</button>
+        <span class="status-pill" id="statusPill">⏳ 檢查中</span>
+        <button class="tts-btn" id="speakBtn" type="button">🔊 讀出</button>
       </div>
-      <h1 class="verdict-headline" id="verdictHeadline">按上方按鈕，即時匯總所有路況</h1>
+      <h1 class="verdict-headline" id="verdictHeadline">正在檢查吐露港及替代路線...</h1>
       <div class="accident-time-badge" id="accidentTimeBadge" style="display:none;"></div>
-      <p class="verdict-summary" id="verdictSummary">支援零伺服器直接喺 Android 手機運行：即時載入運輸署 CCTV、Google Maps 實時延誤、Gemini AI 搜尋突發意外及香港最新隧道費。</p>
-      <p class="verdict-delay" id="verdictDelay"></p>
-      <ul class="reasons-list" id="reasonsList"></ul>
-      <div class="meta-foot">
-        <span id="engineBadge">分析引擎：待命</span>
-        <span id="checkedClock">--:--:--</span>
-      </div>
+      <p class="verdict-summary" id="verdictSummary"></p>
     </section>
 
-    <div class="section-title">
-      <span>🛣️ 三條路線即時對比</span>
-      <span class="section-sub">含 2025/2026 分時段隧道費</span>
-    </div>
+    <!-- 3 Candidate Routes with Embedded Live CCTV Strips -->
     <section class="routes-list" id="routesList"></section>
 
-    <!-- Active Incidents -->
-    <div class="section-title">
-      <span>🚨 相關突發事故／報料</span>
-      <span class="section-sub" id="incidentCountLabel">0 則</span>
+    <!-- Active Incidents (auto-hidden when 0 incidents for clean UI) -->
+    <div class="incidents-wrap" id="incidentsWrap" style="display:none;">
+      <div class="section-title">
+        <span>🚨 突發事故／報料</span>
+        <span id="incidentCountLabel">0 則</span>
+      </div>
+      <section id="incidentsList"></section>
     </div>
-    <section id="incidentsList">
-      <div class="empty-card">按下「一按即時查路況」即刻檢查</div>
-    </section>
 
+    <!-- Compact 1-Tap External Quick Links -->
     <div class="section-title">
-      <span>🔎 一秒跳去民間即時確認</span>
-      <span class="section-sub">Threads / FB / 商台 881 / 港台</span>
+      <span>🔎 民間即時核實</span>
     </div>
     <section class="quick-grid" id="quickLinksGrid"></section>
 
-    <section class="sources-row" id="sourcesRow"></section>
+    <!-- Minimal 1-Line Footer -->
+    <footer class="footer-meta" id="footerMeta">運輸署 CCTV 每 2 分鐘更新 · 撳圖可放大</footer>
   </main>
 
-  <!-- Settings Modal -->
+  <!-- Settings & Demo Drawer -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3>⚙️ 個人設定 & API Key（僅存於你部手機）</h3>
+        <h3>⚙️ 設定</h3>
         <button class="icon-btn" id="closeSettingsBtn" aria-label="關閉">✕</button>
       </div>
       <div class="setting-row">
-        <div>
-          <div>元朗天后廟位置</div>
-          <div style="font-size:12px;color:var(--muted);">揀選你實際出發點</div>
-        </div>
+        <div>元朗天后廟起點</div>
         <select id="originVariantSelect" class="setting-select">
-          <option value="taishuha">大樹下天后古廟（十八鄉）</option>
+          <option value="taishuha">大樹下天后古廟</option>
           <option value="kauhui">元朗舊墟天后古廟</option>
         </select>
       </div>
       <div class="setting-row">
-        <div>
-          <div>開 App 自動即時查</div>
-          <div style="font-size:12px;color:var(--muted);">一撳主畫面 Icon 即刻掃描</div>
-        </div>
+        <div>開 App 自動更新路況</div>
         <input type="checkbox" id="autoCheckToggle" />
       </div>
       <div class="setting-row">
-        <div>
-          <div>查完自動廣東話讀出</div>
-          <div style="font-size:12px;color:var(--muted);">上車免望芒聽結論</div>
-        </div>
+        <div>查完自動廣東話讀出</div>
         <input type="checkbox" id="autoSpeakToggle" />
       </div>
-      <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-        <label for="gmapsKeyInput" style="font-size:13px;font-weight:700;">Google Maps Routes API Key（選填・計算實時額外延誤分鐘）</label>
-        <input id="gmapsKeyInput" type="password" class="setting-select" placeholder="AIza..." autocomplete="off" />
+      <div class="setting-row" style="flex-direction:column;align-items:stretch;">
+        <div style="font-weight:700;margin-bottom:4px;">測試模擬畫面</div>
+        <div class="demo-btn-row">
+          <button class="chip active" data-demo="">📡 真實即時</button>
+          <button class="chip" data-demo="crash">🔴 模擬撞車</button>
+          <button class="chip" data-demo="busy">🟡 模擬慢車</button>
+          <button class="chip" data-demo="clear">🟢 模擬暢順</button>
+        </div>
       </div>
       <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-        <label for="geminiKeyInput" style="font-size:13px;font-weight:700;">Gemini API Key（選填・AI 搜尋即時撞車＋廣東話分析）</label>
-        <input id="geminiKeyInput" type="password" class="setting-select" placeholder="AIza..." autocomplete="off" />
+        <label for="gmapsKeyInput" style="font-size:12px;color:var(--muted);">Google Maps Key（選填・自動算額外延誤分鐘）</label>
+        <input id="gmapsKeyInput" type="password" class="setting-select" placeholder="留空照常運作" autocomplete="off" />
       </div>
       <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:6px;">
-        <label for="backendUrlInput" style="font-size:13px;font-weight:700;">自架後端網址（選填・如已部署 Render/本機伺服器）</label>
-        <input id="backendUrlInput" type="url" class="setting-select" placeholder="例如 https://xxx.onrender.com（留空則純前端模式）" />
+        <label for="geminiKeyInput" style="font-size:12px;color:var(--muted);">Gemini Key（選填・AI 搜尋綜合摘要）</label>
+        <input id="geminiKeyInput" type="password" class="setting-select" placeholder="留空照常運作" autocomplete="off" />
       </div>
-      <button class="scan-btn" id="saveSettingsBtn" style="margin:12px 0 0;padding:12px;font-size:15px;">💾 儲存設定並重新查詢</button>
+      <button class="save-btn" id="saveSettingsBtn">💾 儲存並更新</button>
     </div>
   </div>
 
@@ -158,6 +137,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=11"></script>
+  <script src="./app.js?v=12"></script>
 </body>
 </html>
