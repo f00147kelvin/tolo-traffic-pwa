@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v42";
+  const APP_VERSION = "v43";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -405,37 +405,47 @@
   function showEscalationPopup(escalations, routeItems) {
     // Strictly foreground-only: never alert when App is closed or hidden
     if (document.hidden || !escalations || escalations.length === 0) return;
+    const trip = getActiveTrip();
+    const tripLabel = trip ? `${trip.originName} ➔ ${trip.destName}` : "當前行程";
     const hasRed = escalations.some((e) => e.toLevel === 2);
-    const escalatedIds = new Set(escalations.map((e) => e.routeId));
+    const escById = new Map(escalations.map((e) => [e.routeId, e]));
     const items = Array.isArray(routeItems)
       ? routeItems.filter((it) => it && it.route && it.route.nav_links)
       : routeItems && routeItems.nav_links
-      ? [{ route: routeItems, badge: { level: 0, text: "暢順" } }]
+      ? [{ route: routeItems, badge: { level: 0, text: "🟢 暢順" } }]
       : [];
     const recommendedRoute = items.length > 0 ? items[0].route : null;
 
     els.escalationSheet.className = `alert-modal-sheet ${hasRed ? "" : "warn"}`;
     els.escalationBadge.textContent = hasRed ? "🚨 緊急路況惡化（升級紅燈）" : "⚠️ 路況轉慢提示（升級黃燈）";
-    els.escalationTitle.textContent =
-      escalations.length === 1
-        ? `${escalations[0].routeName} ${escalations[0].fromText} ➔ ${escalations[0].toText}`
-        : `偵測到 ${escalations.length} 條路線路況惡化！`;
+    els.escalationTitle.textContent = `📍 ${tripLabel}`;
 
     els.escalationList.innerHTML = escalations
-      .map((e) => `<li><strong>${escapeHtml(e.routeName)}</strong>（${e.fromText} ➔ ${e.toText}）：${escapeHtml(e.reason)}</li>`)
+      .map(
+        (e) =>
+          `<li><strong>${escapeHtml(e.routeName)}</strong>：由 <strong>${e.fromText}</strong> ➔ <strong>${e.toText}</strong><br/><span style="color:#cbd5e1;font-size:12px;">${escapeHtml(e.reason)}</span></li>`
+      )
       .join("");
 
     if (items.length > 0) {
       els.escalationRoutesLabel.style.display = "block";
+      els.escalationRoutesLabel.textContent = `🧭 揀選「${tripLabel}」行車路線（即時開 Google Maps）：`;
       els.escalationRouteChoices.style.display = "flex";
       els.escalationRouteChoices.innerHTML = items
         .map(({ route: r, badge }, idx) => {
-          const isBest = idx === 0 && !escalatedIds.has(r.id);
-          const isEsc = escalatedIds.has(r.id);
+          const esc = escById.get(r.id) || null;
+          const isEsc = !!esc;
+          const isBest = idx === 0 && !isEsc;
           const lvl = badge ? badge.level : 0;
           const dot = lvl === 2 ? "🔴" : lvl === 1 ? "🟡" : "🟢";
-          const statusTxt = badge?.label || badge?.text || (lvl === 2 ? "塞車/撞車" : lvl === 1 ? "慢車" : "暢順");
-          const durTxt = r.duration_min != null ? `約 ${r.duration_min} 分鐘` : "";
+          const rawTxt = String(badge?.label || badge?.text || (lvl === 2 ? "塞車/撞車" : lvl === 1 ? "慢車" : "暢順")).trim();
+          const hasLeadingDot = /^[🟢🟡🔴]/.test(rawTxt);
+          const statusLine = isEsc
+            ? `由 ${esc.fromText} ➔ ${esc.toText}`
+            : hasLeadingDot
+            ? rawTxt
+            : `${dot} ${rawTxt}`;
+          const durTxt = r.duration_min != null ? ` · 約 ${r.duration_min} 分鐘` : "";
           const tollTxt = r.toll && r.toll.total_hkd > 0 ? ` · 隧道 $${r.toll.total_hkd}` : " · 免費";
           const targetAttrs = r.nav_links.use_blank === false ? "" : ' target="_blank" rel="noopener"';
           const pillHtml = isBest
@@ -447,7 +457,7 @@
             <a class="alert-route-btn ${isBest ? "best" : isEsc ? "escalated" : ""}" href="${escapeHtml(r.nav_links.google_maps)}"${targetAttrs}>
               <div class="alert-route-left">
                 <div class="alert-route-name">${escapeHtml(r.name)}${pillHtml}</div>
-                <div class="alert-route-meta">${dot} ${escapeHtml(statusTxt)}${durTxt ? " · " + durTxt : ""}${tollTxt}</div>
+                <div class="alert-route-meta">${statusLine}${durTxt}${tollTxt}</div>
               </div>
               <span class="alert-route-go">🧭 改行</span>
             </a>`;
@@ -471,8 +481,8 @@
     } catch {}
     playAlertChime(hasRed);
     if (prefs.autoSpeak) {
-      const spoken = `注意！${escalations.map((e) => `${e.routeShort}由${e.fromShort}轉為${e.toShort}`).join("，")}。${
-        recommendedRoute && !escalatedIds.has(recommendedRoute.id) ? `建議可考慮改行${recommendedRoute.short_name}。` : ""
+      const spoken = `注意！${tripLabel}，${escalations.map((e) => `${e.routeShort}由${e.fromShort}轉為${e.toShort}`).join("，")}。${
+        recommendedRoute && !escById.has(recommendedRoute.id) ? `建議可考慮改行${recommendedRoute.short_name}。` : ""
       }`;
       speakCantonese(spoken);
     }
