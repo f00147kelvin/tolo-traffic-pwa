@@ -646,18 +646,40 @@
     }
     els.verdictSummary.textContent = d.accident_summary || "";
 
+    // Per-route traffic-light status (Red/Yellow/Green + Cantonese label, no "參考")
+    const incidentsAll = data.incidents || [];
+    function getRouteStatusBadge(r) {
+      const extra = r.extra_min || 0;
+      const routeIncs = incidentsAll.filter(
+        (i) => !i.is_cleared && Array.isArray(i.corridors) && i.corridors.includes(r.id)
+      );
+      const hasSevere = routeIncs.some((i) => i.is_accident || i.severity === "high");
+      const hasMinor = routeIncs.length > 0;
+      const hasLiveEta = r.data_mode !== "baseline_estimate";
+
+      if (hasSevere || extra >= 15) {
+        return {
+          cls: "bad",
+          text: hasLiveEta && extra > 0 ? `🔴 塞車 +${extra}分` : "🔴 撞車封線",
+        };
+      }
+      if (hasMinor || extra >= 6) {
+        return {
+          cls: "warn",
+          text: hasLiveEta && extra > 0 ? `🟡 慢車 +${extra}分` : "🟡 輕微慢車",
+        };
+      }
+      return {
+        cls: "ok",
+        text: "🟢 暢順正常",
+      };
+    }
+
     // Route cards + embedded CCTV strips
     els.routesList.innerHTML = (data.routes || [])
       .map((r) => {
         const isRec = r.id === d.recommended_route_id;
-        const extra = r.extra_min || 0;
-        const delayClass = extra >= 15 ? "bad" : extra >= 6 ? "warn" : "ok";
-        const delayText =
-          r.data_mode === "baseline_estimate"
-            ? "參考"
-            : extra > 0
-            ? `+${extra}分`
-            : "暢順";
+        const badge = getRouteStatusBadge(r);
 
         const cams = r.cameras || [];
         const cctvHtml = cams.length
@@ -686,7 +708,7 @@
               </div>
               <div class="eta-inline">
                 <span class="eta-min">${r.duration_min}</span><span class="eta-unit">分</span>
-                <span class="delay-pill ${delayClass}">${delayText}</span>
+                <span class="delay-pill ${badge.cls}">${badge.text}</span>
               </div>
             </div>
             <div class="route-meta-row">
