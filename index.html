@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest?v=55" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png?v=55" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=55" />
-  <link rel="stylesheet" href="./styles.css?v=62" />
+  <link rel="stylesheet" href="./styles.css?v=63" />
 </head>
 <body>
   <!-- Car Cockpit Ambient Lighting Layers (pointer-events: none) -->
@@ -58,7 +58,7 @@
     <nav class="trip-tabs-strip" id="tripTabsStrip" aria-label="行程切換"></nav>
 
     <!-- Active Trip Bar: Origin -> Destination + Quick Manage / Add Route / Share -->
-    <section class="route-header">
+    <section class="route-header" id="routeHeaderBar">
       <div class="trip-inline" style="min-width:0;flex:1;">
         <span id="originLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">元朗天后廟</span>
         <span class="trip-arrow">➔</span>
@@ -68,6 +68,27 @@
         <button class="mini-action-btn primary" id="openAddRouteBtn" type="button">➕ 路線</button>
         <button class="mini-action-btn" id="openEditTripBtn" type="button">✏️</button>
         <button class="mini-action-btn" id="shareTripBtn" type="button">🔗</button>
+      </div>
+    </section>
+
+    <!-- Instant Paste-Link-Only Quick Check Panel (Far-Left Tab) -->
+    <section class="quick-check-panel" id="quickCheckPanel">
+      <div class="quick-panel-head">
+        <span class="quick-panel-title">⚡ 快速查詢（只需貼上 Google Maps 連結）</span>
+        <button class="mini-action-btn danger" id="quickClearBtn" type="button" style="display:none;">✕ 清除</button>
+      </div>
+      <div class="quick-input-row">
+        <input class="form-input quick-url-input" id="quickUrlInput" type="text" inputmode="url" placeholder="貼上 Google Maps 分享連結即顯示路況及 CCTV..." />
+        <button class="quick-paste-btn" id="quickPasteBtn" type="button">📋 貼上</button>
+      </div>
+      <div class="quick-actions-row">
+        <button class="save-btn quick-go-btn" id="quickAnalyzeBtn" type="button">🔍 即睇路況及 CCTV</button>
+        <button class="mini-action-btn primary quick-flip-btn" id="quickFlipTollBtn" type="button" style="display:none;"></button>
+      </div>
+      <div class="form-status-box" id="quickStatusBox" style="margin:6px 0 0;"></div>
+      <div class="short-link-helper" id="quickShortLinkHelper" style="margin:6px 0 0;">
+        <div>📱 短連結未能自動展開，按下面用瀏覽器打開後複製頂部完整網址貼返入上面即刻搞掂：</div>
+        <a class="short-link-btn" id="quickOpenShortLinkBtn" href="#" target="_blank" rel="noopener">🌐 在瀏覽器展開連結 ↗</a>
       </div>
     </section>
 
@@ -287,7 +308,7 @@
 
   <div class="toast-banner" id="toastBanner"></div>
 
-  <script src="./route-engine.js?v=62"></script>
-  <script src="./app.js?v=62"></script>
+  <script src="./route-engine.js?v=63"></script>
+  <script src="./app.js?v=63"></script>
 </body>
 </html>
