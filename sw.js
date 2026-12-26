@@ -1,13 +1,16 @@
-const CACHE_NAME = "tolo-static-pwa-v36";
+const CACHE_NAME = "hk-today-route-pwa-v37";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=36",
-  "./route-engine.js?v=36",
-  "./app.js?v=36",
-  "./manifest.webmanifest",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
+  "./styles.css?v=37",
+  "./route-engine.js?v=37",
+  "./app.js?v=37",
+  "./manifest.webmanifest?v=37",
+  "./icons/icon-192.png?v=37",
+  "./icons/icon-512.png?v=37",
+  "./icons/icon-maskable-192.png?v=37",
+  "./icons/icon-maskable-512.png?v=37",
+  "./icons/apple-touch-icon.png?v=37",
 ];
 
 self.addEventListener("install", (e) => {
