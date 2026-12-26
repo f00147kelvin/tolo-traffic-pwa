@@ -1,9 +1,9 @@
-const CACHE_NAME = "tolo-static-pwa-v2";
+const CACHE_NAME = "tolo-static-pwa-v3";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=2",
-  "./app.js?v=2",
+  "./styles.css?v=3",
+  "./app.js?v=3",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -25,7 +25,10 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  // Network-first so Android PWA picks up updates immediately when online
+  if (url.pathname.endsWith("live-feed.json")) {
+    e.respondWith(fetch(e.request));
+    return;
+  }
   e.respondWith(
     fetch(e.request)
       .then((res) => {
