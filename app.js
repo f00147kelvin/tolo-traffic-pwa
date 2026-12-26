@@ -65,12 +65,20 @@
     },
   ];
 
-  const CCTV_CAMERAS = [
+  // Verified official HK Transport Department CCTV keys (Yuen Long -> Fanling -> Tolo -> Tai Wai + Alt)
+  const FALLBACK_CCTV_CAMERAS = [
+    { key: "BC101F", label: "新田公路近錦繡花園", corridor: "tolo" },
+    { key: "FH107F", label: "粉嶺公路近百和路", corridor: "tolo" },
+    { key: "TH701F", label: "吐露港近梅樹坑", corridor: "tolo" },
+    { key: "TH703F", label: "吐露港近馬窩", corridor: "tolo" },
     { key: "TH114F", label: "吐露港近元洲仔交匯處", corridor: "tolo" },
     { key: "TH110F", label: "吐露港近香港科學園", corridor: "tolo" },
-    { key: "ST109F", label: "大埔公路近馬場／馬料水", corridor: "tolo" },
-    { key: "SM102F", label: "城門隧道沙田入口", corridor: "tuenmun_shingmun" },
+    { key: "TH101F", label: "吐露港近馬料水交匯處", corridor: "tolo" },
+    { key: "ST701F", label: "吐露港近沙田污水處理廠", corridor: "tolo" },
+    { key: "TL102F", label: "大欖隧道元朗入口", corridor: "tailam_tsingsha" },
+    { key: "SM934F", label: "城門隧道沙田入口", corridor: "tuenmun_shingmun" },
   ];
+  const CCTV_DIR_CACHE_KEY = "tolo_cctv_dir_v2";
 
   const QUICK_LINKS = [
     { id: "threads", label: "Threads 吐露港實況", url: "https://www.threads.net/search?q=%E5%90%90%E9%9C%B2%E6%B8%AF&serp_type=recent" },
@@ -204,6 +212,10 @@
     return { total_hkd: 8, label: "城門隧道劃一 $8", detail: "$8" };
   }
 
+  function isAndroid() {
+    return /Android/i.test(navigator.userAgent || "");
+  }
+
   function buildNavLinks(origin, dest, via) {
     const gParams = new URLSearchParams({
       api: "1",
@@ -212,14 +224,94 @@
       waypoints: via.map((p) => `${p.lat},${p.lng}`).join("|"),
       travelmode: "driving",
     });
+    const gWebUrl = `https://www.google.com/maps/dir/?${gParams.toString()}`;
     const wParams = new URLSearchParams({
       ll: `${dest.lat},${dest.lng}`,
       navigate: "yes",
     });
+    const wWebUrl = `https://waze.com/ul?${wParams.toString()}`;
+
+    if (isAndroid()) {
+      // Force Android to launch native Google Maps app (com.google.android.apps.maps), NOT Google Go
+      const gIntent =
+        `intent://www.google.com/maps/dir/?${gParams.toString()}` +
+        `#Intent;scheme=https;package=com.google.android.apps.maps;` +
+        `S.browser_fallback_url=${encodeURIComponent(gWebUrl)};end`;
+      const wIntent =
+        `intent://waze.com/ul?${wParams.toString()}` +
+        `#Intent;scheme=https;package=com.waze;` +
+        `S.browser_fallback_url=${encodeURIComponent(wWebUrl)};end`;
+      return {
+        google_maps: gIntent,
+        waze: wIntent,
+        use_blank: false,
+      };
+    }
+
     return {
-      google_maps: `https://www.google.com/maps/dir/?${gParams.toString()}`,
-      waze: `https://waze.com/ul?${wParams.toString()}`,
+      google_maps: gWebUrl,
+      waze: wWebUrl,
+      use_blank: true,
     };
+  }
+
+  async function loadVerifiedCctvList() {
+    // Try 24h cached official DATA.GOV.HK camera list first
+    try {
+      const cached = JSON.parse(localStorage.getItem(CCTV_DIR_CACHE_KEY) || "null");
+      if (cached && Array.isArray(cached.cameras) && cached.cameras.length >= 4 && Date.now() - cached.ts < 86400000) {
+        return cached.cameras;
+      }
+    } catch {}
+
+    // Attempt live fetch of official HK Transport Dept CCTV XML (if browser CORS permits)
+    try {
+      const resp = await fetch("https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.xml", {
+        cache: "no-store",
+      });
+      if (resp.ok) {
+        const xmlText = await resp.text();
+        const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+        const nodes = Array.from(doc.querySelectorAll("image"));
+        const rules = [
+          ["新田公路", "tolo", 1],
+          ["粉嶺公路", "tolo", 2],
+          ["吐露港公路", "tolo", 3],
+          ["大欖隧道", "tailam_tsingsha", 4],
+          ["城門隧道", "tuenmun_shingmun", 5],
+        ];
+        const picked = [];
+        const seen = new Set();
+        for (const node of nodes) {
+          const key = (node.querySelector("key")?.textContent || "").trim();
+          const desc = (node.querySelector("description")?.textContent || "").trim();
+          const url = (node.querySelector("url")?.textContent || "").trim();
+          if (!key || !desc || seen.has(key)) continue;
+          for (const [kw, corridor, rank] of rules) {
+            if (desc.includes(kw)) {
+              seen.add(key);
+              picked.push({ rank, key, label: desc, corridor, url: url || `https://tdcctv.data.one.gov.hk/${key}.JPG` });
+              break;
+            }
+          }
+        }
+        picked.sort((a, b) => a.rank - b.rank);
+        const tolo = picked.filter((c) => c.corridor === "tolo").slice(0, 8);
+        const alt = picked.filter((c) => c.corridor !== "tolo").slice(0, 2);
+        const list = [...tolo, ...alt];
+        if (list.length >= 4) {
+          try {
+            localStorage.setItem(CCTV_DIR_CACHE_KEY, JSON.stringify({ ts: Date.now(), cameras: list }));
+          } catch {}
+          return list;
+        }
+      }
+    } catch {}
+
+    return FALLBACK_CCTV_CAMERAS.map((c) => ({
+      ...c,
+      url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG`,
+    }));
   }
 
   function placeholderSvgDataUri(camKey, subtitle, color = "#38bdf8") {
@@ -583,9 +675,10 @@
       clear: ["模擬畫面：路面暢順行車正常", "#22c55e"],
     }[mode];
 
-    const cameras = CCTV_CAMERAS.map((c) => ({
+    const cameras = FALLBACK_CCTV_CAMERAS.slice(0, 6).map((c) => ({
       ...c,
       img_url: placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]),
+      fallback_url: placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]),
     }));
 
     return {
@@ -672,8 +765,8 @@
             <div class="route-meta-row">
               <span class="toll-chip">💰 ${escapeHtml(r.toll.label)}</span>
               <div class="nav-actions">
-                <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" target="_blank" rel="noopener">🧭 Google Maps</a>
-                <a class="nav-link" href="${escapeHtml(r.nav_links.waze)}" target="_blank" rel="noopener">🚗 Waze</a>
+                <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
+                <a class="nav-link" href="${escapeHtml(r.nav_links.waze)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🚗 Waze</a>
               </div>
             </div>
           </article>`;
@@ -703,18 +796,43 @@
     els.cctvStrip.innerHTML = (data.cameras || [])
       .map(
         (cam) => `
-          <div class="cctv-card" data-img="${escapeHtml(cam.img_url)}" data-label="${escapeHtml(cam.label)}">
-            <img src="${escapeHtml(cam.img_url)}" alt="${escapeHtml(cam.label)}" loading="lazy"
-                 onerror="this.src='${placeholderSvgDataUri(cam.key, "未能載入實時快拍（請檢查網絡）", "#64748b")}'" />
+          <div class="cctv-card" data-img="${escapeHtml(cam.img_url)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-label="${escapeHtml(cam.label)}">
+            <img src="${escapeHtml(cam.img_url)}" alt="${escapeHtml(cam.label)}" referrerpolicy="no-referrer" loading="eager"
+                 data-key="${escapeHtml(cam.key)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-step="0" />
             <div class="cctv-caption">${escapeHtml(cam.label)}</div>
           </div>`
       )
       .join("");
 
+    els.cctvStrip.querySelectorAll(".cctv-card img").forEach((img) => {
+      img.addEventListener("error", () => {
+        const step = Number(img.dataset.step || "0");
+        const key = img.dataset.key || "";
+        const altUrl = img.dataset.alt || "";
+        if (step === 0 && altUrl) {
+          img.dataset.step = "1";
+          img.src = altUrl;
+          const card = img.closest(".cctv-card");
+          if (card) card.dataset.img = altUrl;
+        } else if (step <= 1 && key) {
+          img.dataset.step = "2";
+          const plainUrl = `https://tdcctv.data.one.gov.hk/${encodeURIComponent(key)}.JPG`;
+          img.src = plainUrl;
+          const card = img.closest(".cctv-card");
+          if (card) card.dataset.img = plainUrl;
+        } else {
+          img.dataset.step = "3";
+          img.src = placeholderSvgDataUri(key, "鏡頭暫停服務／未能載入", "#64748b");
+        }
+      });
+    });
+
     els.cctvStrip.querySelectorAll(".cctv-card").forEach((card) => {
       card.addEventListener("click", () => {
         els.cctvModalTitle.textContent = card.dataset.label || "CCTV 快拍";
-        els.cctvModalImg.src = card.dataset.img;
+        const imgEl = card.querySelector("img");
+        els.cctvModalImg.referrerPolicy = "no-referrer";
+        els.cctvModalImg.src = (imgEl && imgEl.src) || card.dataset.img;
         els.cctvModal.classList.add("open");
       });
     });
@@ -761,13 +879,20 @@
       }
 
       // Pure Static Standalone Mode (zero server needed!)
-      const gmapsRes = await fetchGoogleRoutesClient(origin, dest, hktNow);
+      const [gmapsRes, rawCams] = await Promise.all([
+        fetchGoogleRoutesClient(origin, dest, hktNow),
+        loadVerifiedCctvList(),
+      ]);
       const geminiRes = await callGeminiLiveClient(gmapsRes.routes, hktNow, origin, dest);
-      const bust = Date.now();
-      const cameras = CCTV_CAMERAS.map((c) => ({
-        ...c,
-        img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
-      }));
+      const bust = Math.floor(Date.now() / 60000); // 1-minute bucket matches TD 2-min cadence
+      const cameras = rawCams.map((c) => {
+        const baseImg = (c.url || `https://tdcctv.data.one.gov.hk/${c.key}.JPG`).replace(/^http:\/\//i, "https://");
+        return {
+          ...c,
+          img_url: `${baseImg}?t=${bust}`,
+          alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
+        };
+      });
 
       const decision = geminiRes.decision || ruleEngine(gmapsRes.routes, geminiRes.incidents);
       renderResult({
