@@ -16,7 +16,7 @@ jobs:
       - name: Fetch HK TD News, Telegram, and 3-Segment Live Highway Speeds
         run: |
           python3 - << 'PY'
-          import csv, html, io, json, re, urllib.request, xml.etree.ElementTree as ET
+          import csv, html, io, json, re, time, urllib.request, xml.etree.ElementTree as ET
           from datetime import datetime, timezone, timedelta
 
           HKT = timezone(timedelta(hours=8))
@@ -261,11 +261,115 @@ jobs:
                       seg_samples[cid][seg_id][dir_key].append((avg_sp, road_tc, did, lat, lng, bound))
 
               BASELINES = {
-                  "tolo": {"min": 29, "free_kmh": 72.0},
-                  "tailam_shingmun": {"min": 32, "free_kmh": 65.0},
-                  "tailam_taiporoad": {"min": 34, "free_kmh": 60.0},
-                  "tmr_taiporoad": {"min": 42, "free_kmh": 62.0},
+                  "tolo": {
+                      "min": 31, "urban_min": 8.5,
+                      "seg_cfg": {
+                          "santin": (7.5, 82.0), "fanling": (9.0, 84.0),
+                          "tolo_main": (9.5, 84.0), "shatin_tpr": (4.5, 62.0),
+                      },
+                  },
+                  "tailam_shingmun": {
+                      "min": 34, "urban_min": 8.0,
+                      "seg_cfg": {
+                          "tailam": (9.5, 78.0), "tingkau_tmr": (4.5, 68.0),
+                          "cheungpeishan": (3.5, 60.0), "shingmun": (6.5, 68.0),
+                      },
+                  },
+                  "tailam_taiporoad": {
+                      "min": 35, "urban_min": 8.5,
+                      "seg_cfg": {
+                          "tailam": (9.5, 78.0), "tingkau_tmr": (4.5, 68.0),
+                          "tsuenwan_rd": (5.5, 70.0), "chingcheung": (5.5, 60.0),
+                      },
+                  },
+                  "tmr_taiporoad": {
+                      "min": 43, "urban_min": 9.0,
+                      "seg_cfg": {
+                          "yl_hwy": (7.0, 78.0), "tmr_full": (15.5, 72.0),
+                          "tsuenwan_rd": (5.5, 70.0), "chingcheung": (5.5, 60.0),
+                      },
+                  },
               }
+
+              # Official HK Transport Department HKeMobility TDAS real-time journey time (gentle sequential fetch)
+              TDAS_LEGS_BY_ROUTE = {
+                  "tolo": [
+                      ((22.4335, 114.0355), (22.4448, 114.1795)),
+                      ((22.4448, 114.1795), (22.3744, 114.1735)),
+                  ],
+                  "tailam_shingmun": [
+                      ((22.4335, 114.0355), (22.3988, 114.0638)),
+                      ((22.3988, 114.0638), (22.3792, 114.1325)),
+                      ((22.3792, 114.1325), (22.3744, 114.1735)),
+                  ],
+                  "tailam_taiporoad": [
+                      ((22.4335, 114.0355), (22.3988, 114.0638)),
+                      ((22.3988, 114.0638), (22.3536, 114.1573)),
+                      ((22.3536, 114.1573), (22.3744, 114.1735)),
+                  ],
+                  "tmr_taiporoad": [
+                      ((22.4335, 114.0355), (22.3646, 114.0418)),
+                      ((22.3646, 114.0418), (22.3536, 114.1573)),
+                      ((22.3536, 114.1573), (22.3744, 114.1735)),
+                  ],
+              }
+
+              def fetch_tdas_leg(a, b):
+                  for buf in (350, 900):
+                      payload = json.dumps({
+                          "start": {"lat": a[0], "long": a[1], "buffer": buf},
+                          "end": {"lat": b[0], "long": b[1], "buffer": buf},
+                          "lang": "tc",
+                          "type": "ST",
+                      }).encode("utf-8")
+                      req = urllib.request.Request(
+                          "https://tdas-api.hkemobility.gov.hk/tdas/api/route",
+                          data=payload,
+                          headers={"Content-Type": "application/json", "User-Agent": "HKTodayRoutePWA/1.0"},
+                          method="POST",
+                      )
+                      try:
+                          raw = urllib.request.urlopen(req, timeout=8).read().decode("utf-8", errors="replace")
+                          j = json.loads(raw)
+                          m = re.match(r"^(\d+):(\d{2})$", str(j.get("eta") or "").strip())
+                          if m:
+                              return int(m.group(1)) * 60 + int(m.group(2))
+                      except urllib.error.HTTPError as he:
+                          if he.code == 400 and buf == 350:
+                              continue
+                          print(f"TDAS leg HTTP {he.code}: {a}->{b}")
+                          return None
+                      except Exception as te:
+                          print(f"TDAS leg error {a}->{b}: {te}")
+                          return None
+                  return None
+
+              tdas_leg_cache = {}
+              tdas_route_min = {}
+              tdas_blocked = False
+              for cid, legs in TDAS_LEGS_BY_ROUTE.items():
+                  if tdas_blocked:
+                      break
+                  tot = 0
+                  ok_all = True
+                  for a, b in legs:
+                      key = (a, b)
+                      if key not in tdas_leg_cache:
+                          if len(tdas_leg_cache) > 0:
+                              time.sleep(1.5)
+                          val = fetch_tdas_leg(a, b)
+                          tdas_leg_cache[key] = val
+                          if val is None:
+                              tdas_blocked = True
+                              ok_all = False
+                              break
+                      if tdas_leg_cache[key] is None:
+                          ok_all = False
+                          break
+                      tot += tdas_leg_cache[key]
+                  if ok_all and tot >= 15:
+                      tdas_route_min[cid] = tot
+              print("TDAS live minutes:", tdas_route_min)
 
               def clean_road_label(road_tc):
                   s = re.sub(r"\s*-\s*[東西南北]行.*$", "", road_tc).strip()
@@ -323,12 +427,33 @@ jobs:
                   lo_speed, lo_road = sorted_raw[0][0], sorted_raw[0][1]
                   hi_speed, hi_road = sorted_raw[-1][0], sorted_raw[-1][1]
 
-                  ratio = max(1.0, min(2.6, cfg["free_kmh"] / max(15.0, float(avg_kmh))))
-                  est_min = round(cfg["min"] * ratio)
+                  # Per-segment distance-weighted travel time (fast segments NEVER dilute slow segments!)
+                  hkt_hm = now.hour * 60 + now.minute
+                  is_peak = (450 <= hkt_hm <= 570) or (1050 <= hkt_hm <= 1200) or (now.weekday() >= 5 and 720 <= hkt_hm <= 1200)
+                  urban_mult = 1.25 if is_peak else 1.05
+                  seg_total_min = cfg["urban_min"] * urban_mult
+                  seg_cfg = cfg["seg_cfg"]
+                  for seg_item in seg_out:
+                      km_len, free_v = seg_cfg.get(seg_item["id"], (6.0, 68.0))
+                      sp_v = float(seg_item["kmh"]) if seg_item["kmh"] is not None else free_v
+                      eff_v = max(12.0, min(free_v, sp_v))
+                      seg_total_min += (km_len / eff_v) * 60.0
+
+                  est_min = round(seg_total_min)
                   if b_speed <= 22:
                       est_min += 8
                   elif b_speed <= 35:
                       est_min += 4
+                  elif round(lo_speed) <= 48:
+                      est_min += 2
+
+                  eta_source = "segment_model"
+                  if direction_key == "yl_to_tw" and cid in tdas_route_min:
+                      tdas_m = tdas_route_min[cid]
+                      if tdas_m >= round(cfg["min"] * 0.85):
+                          est_min = tdas_m
+                          eta_source = "hk_tdas"
+
                   return {
                       "avg_kmh": avg_kmh,
                       "min_kmh": b_speed,
@@ -340,6 +465,7 @@ jobs:
                       "detector_count": len(all_raw),
                       "live_min": est_min,
                       "extra_min": max(0, est_min - cfg["min"]),
+                      "eta_source": eta_source,
                       "segments": seg_out,
                       "slow_cameras": slow_cameras,
                   }
