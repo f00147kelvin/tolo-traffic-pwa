@@ -11,25 +11,25 @@
   "lang": "zh-HK",
   "icons": [
     {
-      "src": "./icons/icon-192.png?v=37",
+      "src": "./icons/icon-192.png?v=55",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png?v=37",
+      "src": "./icons/icon-512.png?v=55",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-maskable-192.png?v=37",
+      "src": "./icons/icon-maskable-192.png?v=55",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "./icons/icon-maskable-512.png?v=37",
+      "src": "./icons/icon-maskable-512.png?v=55",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -40,7 +40,7 @@
       "name": "即查今日行邊",
       "short_name": "即查路況",
       "url": "./index.html?autocheck=1",
-      "icons": [{ "src": "./icons/icon-192.png?v=37", "sizes": "192x192" }]
+      "icons": [{ "src": "./icons/icon-192.png?v=55", "sizes": "192x192" }]
     }
   ]
 }
