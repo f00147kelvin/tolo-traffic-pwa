@@ -597,11 +597,37 @@ body {
   margin-left: 1px;
 }
 
-/* Compact Embedded CCTV Strip inside each route card */
+/* Compact Embedded 2-Row CCTV Block inside each route card */
 .route-cctv-block {
   margin-top: 9px;
   padding-top: 8px;
   border-top: 1px solid rgba(148, 163, 184, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cctv-row-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cctv-row-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cctv-row-label.alert {
+  color: #fde68a;
+}
+
+.cctv-row-label.alert.has-red {
+  color: #fca5a5;
 }
 
 .cctv-strip {
@@ -627,22 +653,63 @@ body {
   cursor: pointer;
 }
 
+.cctv-card.alert-warn {
+  border-color: rgba(245, 158, 11, 0.7);
+  background: rgba(245, 158, 11, 0.09);
+}
+
+.cctv-card.alert-bad {
+  border-color: rgba(239, 68, 68, 0.85);
+  background: rgba(239, 68, 68, 0.14);
+}
+
 .cctv-card img {
   width: 100%;
-  height: 88px;
+  height: 86px;
   object-fit: cover;
   display: block;
   background: #0f172a;
 }
 
 .cctv-caption {
-  padding: 4px 6px;
+  padding: 4px 6px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cctv-cap-road {
   font-size: 10.5px;
   font-weight: 700;
   color: #e2e8f0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.cctv-cap-speed {
+  font-size: 10.5px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.cctv-cap-speed.ok {
+  color: #86efac;
+}
+
+.cctv-cap-speed.warn {
+  color: #fde68a;
+}
+
+.cctv-cap-speed.bad {
+  color: #fca5a5;
+}
+
+.cctv-cap-speed.na {
+  color: #64748b;
+  font-weight: 600;
+  font-size: 9.5px;
 }
 
 /* Incidents Section (hidden automatically when 0 incidents) */
