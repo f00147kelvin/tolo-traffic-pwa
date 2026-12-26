@@ -227,6 +227,11 @@ jobs:
                   "tailam_taiporoad": {"min": 34, "free_kmh": 60.0},
               }
 
+              def clean_road_label(road_tc):
+                  s = re.sub(r"\s*-\s*[東西南北]行.*$", "", road_tc).strip()
+                  s = re.sub(r"\(\d+\)\s*$", "", s).strip()
+                  return s
+
               def summarize_route(cid, direction_key):
                   cfg = BASELINES[cid]
                   seg_out = []
@@ -248,6 +253,8 @@ jobs:
                   p10_idx = max(0, int(len(sorted_raw) * 0.1))
                   b_speed, b_road = sorted_raw[p10_idx]
                   b_speed = round(b_speed)
+                  lo_speed, lo_road = sorted_raw[0]
+                  hi_speed, hi_road = sorted_raw[-1]
 
                   ratio = max(1.0, min(2.6, cfg["free_kmh"] / max(15.0, float(avg_kmh))))
                   est_min = round(cfg["min"] * ratio)
@@ -259,6 +266,10 @@ jobs:
                       "avg_kmh": avg_kmh,
                       "min_kmh": b_speed,
                       "bottleneck_road": b_road,
+                      "lowest_kmh": round(lo_speed),
+                      "lowest_road": clean_road_label(lo_road),
+                      "highest_kmh": round(hi_speed),
+                      "highest_road": clean_road_label(hi_road),
                       "detector_count": len(all_raw),
                       "live_min": est_min,
                       "extra_min": max(0, est_min - cfg["min"]),
