@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v43";
+  const APP_VERSION = "v44";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -20,7 +20,7 @@
       distance_km: 32.5,
       tunnels: [],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430695,114.0373031&waypoints=22.371979,114.1750433&destination=%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2&travelmode=driving",
+        "https://www.google.com/maps/dir/?api=1&origin=22.430695,114.037303&destination=22.374391,114.173452&waypoints=22.371979,114.175043&travelmode=driving",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "BC101F", label: "② 新田錦繡花園" },
@@ -46,7 +46,7 @@
       distance_km: 28.6,
       tunnels: ["tailam", "shingmun"],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.4306744,114.0373271&destination=%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2&travelmode=driving",
+        "https://www.google.com/maps/dir/?api=1&origin=22.430674,114.037327&destination=22.374391,114.173452&waypoints=22.373900,114.069690%7C22.381650,114.135850&travelmode=driving",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "TDS30006", label: "② 青朗凹頭" },
@@ -71,7 +71,7 @@
       distance_km: 29.4,
       tunnels: ["tailam"],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.4306901,114.0373293&waypoints=22.3535889,114.1572807&destination=%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2&travelmode=driving",
+        "https://www.google.com/maps/dir/?api=1&origin=22.430690,114.037329&destination=22.374391,114.173452&waypoints=22.373900,114.069690%7C22.353589,114.157281&travelmode=driving",
       cameras: [
         { key: "SW113F", label: "① 博愛交匯處" },
         { key: "TDS30006", label: "② 青朗凹頭" },
@@ -95,7 +95,7 @@
       distance_km: 39.8,
       tunnels: [],
       gmaps_url:
-        "https://www.google.com/maps/dir/?api=1&origin=22.430677,114.0373471&waypoints=22.3646195,114.0418202%7C22.370366,114.172765&destination=%E5%9F%B9%E5%83%91%E6%9B%B8%E9%99%A2&travelmode=driving",
+        "https://www.google.com/maps/dir/?api=1&origin=22.430677,114.037347&destination=22.374391,114.173452&waypoints=22.364620,114.041820%7C22.370366,114.172765&travelmode=driving",
       cameras: [
         { key: "SW112F", label: "① 元公十八鄉" },
         { key: "SW109F", label: "② 元公洪天路" },
@@ -281,7 +281,22 @@
 
   function normalizeToApi1MapsUrl(rawUrl) {
     const clean = String(rawUrl || "https://www.google.com/maps").trim();
-    if (/[?&]api=1\b/i.test(clean)) return clean;
+    if (/[?&]api=1\b/i.test(clean)) {
+      try {
+        const u = new URL(clean);
+        const o = u.searchParams.get("origin") || "";
+        const d = u.searchParams.get("destination") || "";
+        const w = u.searchParams.get("waypoints") || "";
+        if (o && d) {
+          const enc = (s) => encodeURIComponent(s).replace(/%2C/gi, ",");
+          let out = `https://www.google.com/maps/dir/?api=1&origin=${enc(o)}&destination=${enc(d)}`;
+          if (w) out += `&waypoints=${enc(w)}`;
+          out += "&travelmode=driving";
+          return out;
+        }
+      } catch {}
+      return clean;
+    }
     // Auto-convert legacy /maps/dir/stop1/stop2/.../data=... into official Maps URLs v1 (?api=1&origin=...&waypoints=...&destination=...)
     // so Android native Google Maps App opens directly (never Google Maps Go) and keeps ALL waypoints!
     const dirM = clean.match(/\/maps\/dir\/([^?]+)/i);
