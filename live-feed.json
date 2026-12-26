@@ -1,7 +1,64 @@
 {
-  "updated_at": "2026-12-26T15:38:33.952045+08:00",
-  "updated_at_display": "15:38",
+  "updated_at": "2026-12-26T15:44:38.103795+08:00",
+  "updated_at_display": "15:44",
   "td_ok": true,
   "tg_ok": true,
-  "incidents": []
+  "speeds_ok": true,
+  "incidents": [],
+  "route_speeds": {
+    "tolo": {
+      "yl_to_tw": {
+        "avg_kmh": 95,
+        "min_kmh": 78,
+        "bottleneck_road": "大埔公路沙田段近香港賽馬會職員宿舍 - 南行",
+        "detector_count": 84,
+        "live_min": 29,
+        "extra_min": 0
+      },
+      "tw_to_yl": {
+        "avg_kmh": 96,
+        "min_kmh": 80,
+        "bottleneck_road": "大埔公路沙田段近火炭鐵路大樓 - 北行",
+        "detector_count": 84,
+        "live_min": 29,
+        "extra_min": 0
+      }
+    },
+    "tailam_shingmun": {
+      "yl_to_tw": {
+        "avg_kmh": 89,
+        "min_kmh": 72,
+        "bottleneck_road": "屯門公路近哈羅香港國際學校 - 東行 (1)",
+        "detector_count": 134,
+        "live_min": 32,
+        "extra_min": 0
+      },
+      "tw_to_yl": {
+        "avg_kmh": 91,
+        "min_kmh": 72,
+        "bottleneck_road": "屯門公路近掃管笏路 - 西行",
+        "detector_count": 148,
+        "live_min": 32,
+        "extra_min": 0
+      }
+    },
+    "tailam_taiporoad": {
+      "yl_to_tw": {
+        "avg_kmh": 90,
+        "min_kmh": 73,
+        "bottleneck_road": "呈祥道近國際學校 - 東行",
+        "detector_count": 38,
+        "live_min": 34,
+        "extra_min": 0
+      },
+      "tw_to_yl": {
+        "avg_kmh": 96,
+        "min_kmh": 72,
+        "bottleneck_road": "呈祥道近清麗苑 - 東行",
+        "detector_count": 52,
+        "live_min": 34,
+        "extra_min": 0
+      }
+    }
+  }
 }
