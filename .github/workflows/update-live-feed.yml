@@ -27,6 +27,7 @@ jobs:
               "tolo": ["吐露港", "粉嶺公路", "新田公路", "元洲仔", "科學園", "馬料水", "大埔公路沙田段", "康樂園", "白石角", "沙田馬場"],
               "tailam_shingmun": ["大欖隧道", "青朗公路", "屯門公路", "汀九橋", "城門隧道", "象鼻山路"],
               "tailam_taiporoad": ["大欖隧道", "青朗公路", "汀九橋", "呈祥道", "大埔道", "琵琶山", "沙田嶺"],
+              "tmr_taiporoad": ["元朗公路", "屯門公路", "深井", "汀九", "荃灣路", "呈祥道", "大埔道", "琵琶山", "沙田嶺"],
           }
           IGNORE_NON_HIGHWAY = ["郊野公園", "大棠山道", "大棠", "紅葉"]
           CLEARED = ["已解封", "已清理", "恢復正常", "重開", "回復正常"]
@@ -155,6 +156,12 @@ jobs:
                       {"id": "tsuenwan_rd", "label": "荃灣路", "roads": ["荃灣路"], "dir_yl_to_tw": ["南行"], "dir_tw_to_yl": ["北行"]},
                       {"id": "chingcheung", "label": "呈祥道", "roads": ["呈祥道"], "exclude": ["龍翔道"], "dir_yl_to_tw": ["東行"], "dir_tw_to_yl": ["西行"]},
                   ],
+                  "tmr_taiporoad": [
+                      {"id": "yl_hwy", "label": "元朗公路", "roads": ["元朗公路"], "max_lng": 114.035, "dir_yl_to_tw": ["西行"], "dir_tw_to_yl": ["東行"]},
+                      {"id": "tmr_full", "label": "屯門公路", "roads": ["屯門公路"], "dir_yl_to_tw": ["南行", "東行"], "dir_tw_to_yl": ["北行", "西行"]},
+                      {"id": "tsuenwan_rd", "label": "荃灣路", "roads": ["荃灣路"], "dir_yl_to_tw": ["南行"], "dir_tw_to_yl": ["北行"]},
+                      {"id": "chingcheung", "label": "呈祥道", "roads": ["呈祥道"], "exclude": ["龍翔道"], "dir_yl_to_tw": ["東行"], "dir_tw_to_yl": ["西行"]},
+                  ],
               }
 
               def extract_tc_bound(road_tc):
@@ -180,6 +187,8 @@ jobs:
                           if any(ex in road_tc for ex in seg.get("exclude", [])):
                               continue
                           if "min_lng" in seg and lng and lng < seg["min_lng"]:
+                              continue
+                          if "max_lng" in seg and lng and lng > seg["max_lng"]:
                               continue
                           if bound in seg["dir_yl_to_tw"]:
                               hits.append((cid, seg["id"], "yl_to_tw", road_tc))
@@ -225,6 +234,7 @@ jobs:
                   "tolo": {"min": 29, "free_kmh": 72.0},
                   "tailam_shingmun": {"min": 32, "free_kmh": 65.0},
                   "tailam_taiporoad": {"min": 34, "free_kmh": 60.0},
+                  "tmr_taiporoad": {"min": 42, "free_kmh": 62.0},
               }
 
               def clean_road_label(road_tc):
@@ -284,47 +294,6 @@ jobs:
               print("4-Segment Speeds:", json.dumps(route_speeds, ensure_ascii=False))
           except Exception as e:
               print("Speed detectors error:", e)
-
-          try:
-              class _NoRedir(urllib.request.HTTPRedirectHandler):
-                  def redirect_request(self, req, fp, code, msg, headers, newurl):
-                      return None
-              opener = urllib.request.build_opener(_NoRedir)
-              r_url = "https://maps.app.goo.gl/iUTRyqutRJ2NNoF26"
-              for step_i in range(5):
-                  try:
-                      req = urllib.request.Request(r_url, headers={"User-Agent": "Mozilla/5.0"})
-                      resp = opener.open(req, timeout=10)
-                      print(f"GMAPS_STEP_{step_i}: {resp.status} {resp.geturl()}")
-                      break
-                  except urllib.error.HTTPError as he:
-                      loc = he.headers.get("Location")
-                      print(f"GMAPS_STEP_{step_i}: {he.code} -> {loc}")
-                      if not loc:
-                          break
-                      r_url = loc
-          except Exception as e:
-              print("GMAPS_RESOLVE_ERR:", e)
-
-          try:
-              cam_xml = urllib.request.urlopen(urllib.request.Request("https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.xml", headers=HEADERS), timeout=15).read().decode("utf-8", errors="replace")
-              croot = ET.fromstring(cam_xml)
-              cands = []
-              for img in croot.findall(".//image"):
-                  key = (img.findtext("key") or "").strip()
-                  desc = (img.findtext("description") or "").strip()
-                  if any(k in desc for k in ("元朗公路", "屯門公路", "深井", "轉車站", "小欖", "三聖", "新墟", "汀九", "荃灣路")):
-                      cands.append((key, desc))
-              print(f"CCTV_CANDS_COUNT={len(cands)}")
-              for key, desc in cands[:40]:
-                  try:
-                      b = urllib.request.urlopen(urllib.request.Request(f"https://tdcctv.data.one.gov.hk/{key}.JPG", headers=HEADERS), timeout=6).read()
-                      if len(b) > 7000:
-                          print(f"CCTV_OK: {key} | {len(b)}B | {desc}")
-                  except Exception:
-                      pass
-          except Exception as e:
-              print("CCTV_PROBE_ERR:", e)
 
           out = {
               "updated_at": now.isoformat(),
