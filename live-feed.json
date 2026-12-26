@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-26T12:57:26.362496+08:00",
-  "updated_at_display": "12:57",
+  "updated_at": "2026-12-26T13:31:00.300247+08:00",
+  "updated_at_display": "13:31",
   "td_ok": true,
   "tg_ok": true,
   "incidents": [
@@ -8,9 +8,22 @@
       "source": "Telegram @HK_Traffic_News",
       "text": "較早前於青嶼幹線、汀九橋實施的強風措施已取消，中線解封及臨時車速限制已取消。\n2026-12-26 HKT 11:10 (1)",
       "time_display": "11:12",
-      "elapsed_minutes": 105,
+      "elapsed_minutes": 138,
       "corridors": [
         "tailam_shingmun"
+      ],
+      "is_cleared": false,
+      "is_accident": false,
+      "severity": "low"
+    },
+    {
+      "source": "Telegram @HK_Traffic_News",
+      "text": "元朗大棠臨時交通安排：直至19:00，大棠山道介乎避雨亭至大棠山道停車場間歇性封閉，封路改道安排或會視乎情況臨時調整。港鐵巴士K66A、以及九巴68R加強服務，以為方便遊人前往大欖郊野公園。\n2026-12-26 HKT 13:05",
+      "time_display": "13:06",
+      "elapsed_minutes": 24,
+      "corridors": [
+        "tailam_shingmun",
+        "tailam_taiporoad"
       ],
       "is_cleared": false,
       "is_accident": false,
