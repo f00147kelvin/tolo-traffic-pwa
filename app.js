@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v37";
+  const APP_VERSION = "v38";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -241,7 +241,8 @@
     escalationBadge: document.getElementById("escalationBadge"),
     escalationTitle: document.getElementById("escalationTitle"),
     escalationList: document.getElementById("escalationList"),
-    escalationNavBtn: document.getElementById("escalationNavBtn"),
+    escalationRoutesLabel: document.getElementById("escalationRoutesLabel"),
+    escalationRouteChoices: document.getElementById("escalationRouteChoices"),
     closeEscalationBtn: document.getElementById("closeEscalationBtn"),
     toastBanner: document.getElementById("toastBanner"),
   };
@@ -365,10 +366,20 @@
     } catch {}
   }
 
-  function showEscalationPopup(escalations, recommendedRoute) {
+  let latestEvaluated = [];
+
+  function showEscalationPopup(escalations, routeItems) {
     // Strictly foreground-only: never alert when App is closed or hidden
     if (document.hidden || !escalations || escalations.length === 0) return;
     const hasRed = escalations.some((e) => e.toLevel === 2);
+    const escalatedIds = new Set(escalations.map((e) => e.routeId));
+    const items = Array.isArray(routeItems)
+      ? routeItems.filter((it) => it && it.route && it.route.nav_links)
+      : routeItems && routeItems.nav_links
+      ? [{ route: routeItems, badge: { level: 0, text: "暢順" } }]
+      : [];
+    const recommendedRoute = items.length > 0 ? items[0].route : null;
+
     els.escalationSheet.className = `alert-modal-sheet ${hasRed ? "" : "warn"}`;
     els.escalationBadge.textContent = hasRed ? "🚨 緊急路況惡化（升級紅燈）" : "⚠️ 路況轉慢提示（升級黃燈）";
     els.escalationTitle.textContent =
@@ -380,19 +391,44 @@
       .map((e) => `<li><strong>${escapeHtml(e.routeName)}</strong>（${e.fromText} ➔ ${e.toText}）：${escapeHtml(e.reason)}</li>`)
       .join("");
 
-    if (recommendedRoute && recommendedRoute.nav_links) {
-      els.escalationNavBtn.style.display = "inline-block";
-      els.escalationNavBtn.textContent = `🧭 改行 ${recommendedRoute.short_name}`;
-      els.escalationNavBtn.href = recommendedRoute.nav_links.google_maps;
-      if (recommendedRoute.nav_links.use_blank === false) {
-        els.escalationNavBtn.removeAttribute("target");
-        els.escalationNavBtn.removeAttribute("rel");
-      } else {
-        els.escalationNavBtn.target = "_blank";
-        els.escalationNavBtn.rel = "noopener";
-      }
+    if (items.length > 0) {
+      els.escalationRoutesLabel.style.display = "block";
+      els.escalationRouteChoices.style.display = "flex";
+      els.escalationRouteChoices.innerHTML = items
+        .map(({ route: r, badge }, idx) => {
+          const isBest = idx === 0 && !escalatedIds.has(r.id);
+          const isEsc = escalatedIds.has(r.id);
+          const lvl = badge ? badge.level : 0;
+          const dot = lvl === 2 ? "🔴" : lvl === 1 ? "🟡" : "🟢";
+          const statusTxt = badge?.label || badge?.text || (lvl === 2 ? "塞車/撞車" : lvl === 1 ? "慢車" : "暢順");
+          const durTxt = r.duration_min != null ? `約 ${r.duration_min} 分鐘` : "";
+          const tollTxt = r.toll && r.toll.total_hkd > 0 ? ` · 隧道 $${r.toll.total_hkd}` : " · 免費";
+          const targetAttrs = r.nav_links.use_blank === false ? "" : ' target="_blank" rel="noopener"';
+          const pillHtml = isBest
+            ? '<span class="alert-route-pill best">★ 最快推薦</span>'
+            : isEsc
+            ? '<span class="alert-route-pill esc">剛惡化</span>'
+            : "";
+          return `
+            <a class="alert-route-btn ${isBest ? "best" : isEsc ? "escalated" : ""}" href="${escapeHtml(r.nav_links.google_maps)}"${targetAttrs}>
+              <div class="alert-route-left">
+                <div class="alert-route-name">${escapeHtml(r.name)}${pillHtml}</div>
+                <div class="alert-route-meta">${dot} ${escapeHtml(statusTxt)}${durTxt ? " · " + durTxt : ""}${tollTxt}</div>
+              </div>
+              <span class="alert-route-go">🧭 改行</span>
+            </a>`;
+        })
+        .join("");
+
+      els.escalationRouteChoices.querySelectorAll(".alert-route-btn").forEach((a) => {
+        a.addEventListener("click", () => {
+          els.escalationModal.classList.remove("open");
+        });
+      });
     } else {
-      els.escalationNavBtn.style.display = "none";
+      els.escalationRoutesLabel.style.display = "none";
+      els.escalationRouteChoices.style.display = "none";
+      els.escalationRouteChoices.innerHTML = "";
     }
 
     els.escalationModal.classList.add("open");
@@ -402,7 +438,7 @@
     playAlertChime(hasRed);
     if (prefs.autoSpeak) {
       const spoken = `注意！${escalations.map((e) => `${e.routeShort}由${e.fromShort}轉為${e.toShort}`).join("，")}。${
-        recommendedRoute ? `建議改行${recommendedRoute.short_name}。` : ""
+        recommendedRoute && !escalatedIds.has(recommendedRoute.id) ? `建議可考慮改行${recommendedRoute.short_name}。` : ""
       }`;
       speakCantonese(spoken);
     }
@@ -1109,10 +1145,11 @@
       ? `${APP_VERSION} · 全港運輸署／TG 同步 ${data.sync_display} · CCTV 每 2 分鐘更新`
       : `${APP_VERSION} · 全港運輸署實時 CCTV 每 2 分鐘更新 · 撳圖放大`;
 
+    latestEvaluated = evaluated;
     if (!data.is_demo) {
       lastLevelsByTrip[activeTripId] = newLevels;
       if (escalations.length > 0) {
-        showEscalationPopup(escalations, evaluated[0].route);
+        showEscalationPopup(escalations, evaluated);
       }
     }
   }
@@ -1575,23 +1612,35 @@
 
   els.testAlertPopupBtn.addEventListener("click", () => {
     els.settingsModal.classList.remove("open");
-    const altTpl = BUILTIN_ROUTES.tailam_shingmun;
+    const sampleItems =
+      latestEvaluated && latestEvaluated.length > 0
+        ? latestEvaluated
+        : Object.values(BUILTIN_ROUTES).map((tpl) => ({
+            route: {
+              ...tpl,
+              duration_min: tpl.baseline_minutes,
+              toll: { total_hkd: tpl.tunnels && tpl.tunnels.length ? 35 : 0 },
+              nav_links: buildGmapsNavLink(tpl.gmaps_url),
+            },
+            badge: { level: 0, label: "暢順" },
+          }));
+    const simTarget = sampleItems[sampleItems.length - 1]?.route || sampleItems[0]?.route;
     showEscalationPopup(
       [
         {
-          routeId: "tolo",
-          routeName: "吐露港公路",
-          routeShort: "吐露港公路",
+          routeId: simTarget ? simTarget.id : "tolo",
+          routeName: simTarget ? simTarget.name : "吐露港公路",
+          routeShort: simTarget ? simTarget.short_name : "吐露港公路",
           fromLevel: 0,
           toLevel: 2,
           fromText: "🟢 暢順",
           toText: "🔴 塞車/撞車",
           fromShort: "綠燈暢順",
           toShort: "紅燈撞車塞車",
-          reason: "（模擬警報）吐露港公路近香港科學園撞車封快中線，車速急跌至 16 km/h。",
+          reason: `（模擬警報）${simTarget ? simTarget.name : "吐露港公路"}前方出現交通意外，車速急跌至 16 km/h。`,
         },
       ],
-      { ...altTpl, nav_links: buildGmapsNavLink(altTpl.gmaps_url) }
+      sampleItems
     );
   });
 
