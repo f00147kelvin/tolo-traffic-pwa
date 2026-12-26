@@ -1,34 +1,46 @@
 {
-  "name": "香港路況通 — 全港多行程實時路況",
-  "short_name": "香港路況通",
+  "name": "今日行邊",
+  "short_name": "今日行邊",
   "description": "自訂最多 10 個香港日常行程、每個行程最多 10 條 Google Maps 候選路線，實時比較 4 段車速、最高／最低位、沿途慢車與精選高清 CCTV。",
   "start_url": "./index.html?autocheck=1",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#090d16",
-  "theme_color": "#090d16",
+  "background_color": "#0c1526",
+  "theme_color": "#080c14",
   "lang": "zh-HK",
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "./icons/icon-192.png?v=37",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "./icons/icon-512.png?v=37",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-192.png?v=37",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png?v=37",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
     {
-      "name": "即查實時路況",
+      "name": "即查今日行邊",
       "short_name": "即查路況",
       "url": "./index.html?autocheck=1",
-      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "./icons/icon-192.png?v=37", "sizes": "192x192" }]
     }
   ]
 }
