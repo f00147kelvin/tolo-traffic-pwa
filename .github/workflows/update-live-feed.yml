@@ -291,84 +291,28 @@ jobs:
                   },
               }
 
-              # Official HK Transport Department HKeMobility TDAS real-time journey time (gentle sequential fetch)
-              TDAS_LEGS_BY_ROUTE = {
-                  "tolo": [
-                      ((22.4335, 114.0355), (22.4448, 114.1795)),
-                      ((22.4448, 114.1795), (22.3744, 114.1735)),
-                  ],
-                  "tailam_shingmun": [
-                      ((22.4335, 114.0355), (22.3988, 114.0638)),
-                      ((22.3988, 114.0638), (22.3792, 114.1325)),
-                      ((22.3792, 114.1325), (22.3744, 114.1735)),
-                  ],
-                  "tailam_taiporoad": [
-                      ((22.4335, 114.0355), (22.3988, 114.0638)),
-                      ((22.3988, 114.0638), (22.3536, 114.1573)),
-                      ((22.3536, 114.1573), (22.3744, 114.1735)),
-                  ],
-                  "tmr_taiporoad": [
-                      ((22.4335, 114.0355), (22.3646, 114.0418)),
-                      ((22.3646, 114.0418), (22.3536, 114.1573)),
-                      ((22.3536, 114.1573), (22.3744, 114.1735)),
-                  ],
+              # Official HK Transport Department HKeMobility TDAS real-time journey time via HK hkg1 relay (gentle spacing)
+              TDAS_STOPS_BY_ROUTE = {
+                  "tolo": "22.4335,114.0355;22.4448,114.1795;22.3744,114.1735",
+                  "tailam_shingmun": "22.4335,114.0355;22.3988,114.0638;22.3792,114.1325;22.3744,114.1735",
+                  "tailam_taiporoad": "22.4335,114.0355;22.3988,114.0638;22.3536,114.1573;22.3744,114.1735",
+                  "tmr_taiporoad": "22.4335,114.0355;22.3646,114.0418;22.3536,114.1573;22.3744,114.1735",
               }
 
-              def fetch_tdas_leg(a, b):
-                  for buf in (350, 900):
-                      payload = json.dumps({
-                          "start": {"lat": a[0], "long": a[1], "buffer": buf},
-                          "end": {"lat": b[0], "long": b[1], "buffer": buf},
-                          "lang": "tc",
-                          "type": "ST",
-                      }).encode("utf-8")
-                      req = urllib.request.Request(
-                          "https://tdas-api.hkemobility.gov.hk/tdas/api/route",
-                          data=payload,
-                          headers={"Content-Type": "application/json", "User-Agent": "HKTodayRoutePWA/1.0"},
-                          method="POST",
-                      )
-                      try:
-                          raw = urllib.request.urlopen(req, timeout=8).read().decode("utf-8", errors="replace")
-                          j = json.loads(raw)
-                          m = re.match(r"^(\d+):(\d{2})$", str(j.get("eta") or "").strip())
-                          if m:
-                              return int(m.group(1)) * 60 + int(m.group(2))
-                      except urllib.error.HTTPError as he:
-                          if he.code == 400 and buf == 350:
-                              continue
-                          print(f"TDAS leg HTTP {he.code}: {a}->{b}")
-                          return None
-                      except Exception as te:
-                          print(f"TDAS leg error {a}->{b}: {te}")
-                          return None
-                  return None
-
-              tdas_leg_cache = {}
               tdas_route_min = {}
-              tdas_blocked = False
-              for cid, legs in TDAS_LEGS_BY_ROUTE.items():
-                  if tdas_blocked:
-                      break
-                  tot = 0
-                  ok_all = True
-                  for a, b in legs:
-                      key = (a, b)
-                      if key not in tdas_leg_cache:
-                          if len(tdas_leg_cache) > 0:
-                              time.sleep(1.5)
-                          val = fetch_tdas_leg(a, b)
-                          tdas_leg_cache[key] = val
-                          if val is None:
-                              tdas_blocked = True
-                              ok_all = False
-                              break
-                      if tdas_leg_cache[key] is None:
-                          ok_all = False
-                          break
-                      tot += tdas_leg_cache[key]
-                  if ok_all and tot >= 15:
-                      tdas_route_min[cid] = tot
+              for idx_r, (cid, stops_str) in enumerate(TDAS_STOPS_BY_ROUTE.items()):
+                  if idx_r > 0:
+                      time.sleep(3.0)
+                  try:
+                      eta_url = f"https://hk-traffic-api.vercel.app/api/eta?stops={stops_str}"
+                      raw = urllib.request.urlopen(urllib.request.Request(eta_url, headers=HEADERS), timeout=15).read().decode("utf-8", errors="replace")
+                      j = json.loads(raw)
+                      if j.get("ok") and j.get("total_minutes"):
+                          tdas_route_min[cid] = int(j["total_minutes"])
+                      else:
+                          print(f"TDAS relay non-ok for {cid}:", str(j)[:140])
+                  except Exception as te:
+                      print(f"TDAS relay error for {cid}:", te)
               print("TDAS live minutes:", tdas_route_min)
 
               def clean_road_label(road_tc):
