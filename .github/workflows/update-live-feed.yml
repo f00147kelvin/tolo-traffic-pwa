@@ -62,7 +62,7 @@ jobs:
                   return datetime(y, mo, d, h, mi, s, tzinfo=HKT)
               return None
 
-          # 1. HK Transport Department Special Traffic News XML
+          # 1. HK Transport Department Special Traffic News XML (ALL Hong Kong roads!)
           incidents = []
           td_ok = False
           try:
@@ -75,7 +75,7 @@ jobs:
                   if not txt:
                       continue
                   corridors, is_cl, is_acc, sev = classify(txt)
-                  if not corridors:
+                  if not corridors and sev == "low" and not is_acc:
                       continue
                   raw_dt = (msg.findtext("ReferenceDate") or "").strip()
                   dt = parse_td_dt(raw_dt)
@@ -93,20 +93,20 @@ jobs:
           except Exception as e:
               print("TD news error:", e)
 
-          # 2. Telegram @HK_Traffic_News
+          # 2. Telegram @HK_Traffic_News (ALL Hong Kong incidents!)
           tg_ok = False
           try:
               req = urllib.request.Request("https://t.me/s/HK_Traffic_News", headers=HEADERS)
               pg = urllib.request.urlopen(req, timeout=10).read().decode("utf-8", errors="replace")
               tg_ok = True
-              for blk in re.split(r'<div class="tgme_widget_message_wrap', pg)[1:][-25:]:
+              for blk in re.split(r'<div class="tgme_widget_message_wrap', pg)[1:][-35:]:
                   tm = re.search(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', blk, re.S)
                   dt_m = re.search(r'<time[^>]+datetime="([^"]+)"', blk)
                   if not tm:
                       continue
                   clean = html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", "\n", tm.group(1)))).strip()
                   corridors, is_cl, is_acc, sev = classify(clean)
-                  if not corridors:
+                  if not corridors and sev == "low" and not is_acc:
                       continue
                   elapsed, tdisp = None, ""
                   if dt_m:
@@ -168,8 +168,9 @@ jobs:
                   m = re.search(r"([東西南北]行)", road_tc)
                   return m.group(1) if m else ""
 
-              # Load official TD CCTV key set once (~0.3s) so Row-1 slow_cameras ONLY include real live cameras
+              # Load official TD CCTV catalog (keys + coordinates) for ALL Hong Kong
               valid_cctv_keys = set()
+              hk_cctvs = []
               try:
                   cam_xml = urllib.request.urlopen(
                       urllib.request.Request("https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.xml", headers=HEADERS),
@@ -177,8 +178,18 @@ jobs:
                   ).read().decode("utf-8", errors="replace")
                   for im in ET.fromstring(cam_xml).findall(".//image"):
                       k = (im.findtext("key") or "").strip()
-                      if k:
-                          valid_cctv_keys.add(k)
+                      if not k:
+                          continue
+                      valid_cctv_keys.add(k)
+                      desc = re.sub(r"\s*\[[^\]]+\]\s*$", "", (im.findtext("description") or "").strip())
+                      try:
+                          cla = float((im.findtext("latitude") or "0").strip())
+                          clo = float((im.findtext("longitude") or "0").strip())
+                      except ValueError:
+                          cla, clo = 0.0, 0.0
+                      if cla and clo:
+                          is_oh = 0 if (k.startswith("TDS") or k.startswith("AID")) else 1
+                          hk_cctvs.append([k, desc, round(cla, 5), round(clo, 5), is_oh])
               except Exception as ce:
                   print("CCTV index warning:", ce)
 
@@ -378,10 +389,29 @@ jobs:
                   if vals:
                       camera_speeds[cam_key] = round(sum(vals) / len(vals))
 
-              print("4-Segment Speeds + Slow CCTVs:", json.dumps(route_speeds, ensure_ascii=False))
+              # Export compact all-HK detector catalog & all-HK live speeds for universal custom routes
+              BOUND_CODE = {"北行": "N", "南行": "S", "東行": "E", "西行": "W"}
+              hk_detectors = []
+              for did_k, (dla, dlo, dbd, drtc) in det_geo.items():
+                  if not (dla and dlo):
+                      continue
+                  bcode = BOUND_CODE.get(dbd, "")
+                  hk_detectors.append([
+                      did_k,
+                      clean_road_label(drtc),
+                      bcode,
+                      round(dla, 5),
+                      round(dlo, 5),
+                      1 if did_k in valid_cctv_keys else 0,
+                  ])
+              all_speeds = {did_k: round(sp_v) for did_k, sp_v in latest_det_speed.items()}
+              with open("hk-catalog.json", "w", encoding="utf-8") as cf:
+                  json.dump({"detectors": hk_detectors, "cctvs": hk_cctvs}, cf, ensure_ascii=False, separators=(",", ":"))
+              print(f"Wrote hk-catalog.json OK (detectors={len(hk_detectors)}, cctvs={len(hk_cctvs)}, all_speeds={len(all_speeds)})")
           except Exception as e:
               print("Speed detectors error:", e)
               camera_speeds = {}
+              all_speeds = {}
 
           out = {
               "updated_at": now.isoformat(),
@@ -392,14 +422,15 @@ jobs:
               "incidents": incidents,
               "route_speeds": route_speeds,
               "camera_speeds": camera_speeds,
+              "all_speeds": all_speeds,
           }
           with open("live-feed.json", "w", encoding="utf-8") as f:
               json.dump(out, f, ensure_ascii=False, indent=2)
           print("Wrote live-feed.json OK")
           PY
-      - name: Commit live-feed.json
+      - name: Commit live-feed.json and hk-catalog.json
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add live-feed.json
-          git diff --cached --quiet || (git commit -m "Update live-feed.json" && git push)
+          git add live-feed.json hk-catalog.json
+          git diff --cached --quiet || (git commit -m "Update live-feed.json and hk-catalog.json" && git push)
