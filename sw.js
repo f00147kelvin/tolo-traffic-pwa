@@ -1,16 +1,16 @@
-const CACHE_NAME = "hk-today-route-pwa-v54";
+const CACHE_NAME = "hk-today-route-pwa-v55";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=54",
-  "./route-engine.js?v=54",
-  "./app.js?v=54",
-  "./manifest.webmanifest?v=37",
-  "./icons/icon-192.png?v=37",
-  "./icons/icon-512.png?v=37",
-  "./icons/icon-maskable-192.png?v=37",
-  "./icons/icon-maskable-512.png?v=37",
-  "./icons/apple-touch-icon.png?v=37",
+  "./styles.css?v=55",
+  "./route-engine.js?v=55",
+  "./app.js?v=55",
+  "./manifest.webmanifest?v=55",
+  "./icons/icon-192.png?v=55",
+  "./icons/icon-512.png?v=55",
+  "./icons/icon-maskable-192.png?v=55",
+  "./icons/icon-maskable-512.png?v=55",
+  "./icons/apple-touch-icon.png?v=55",
 ];
 
 self.addEventListener("install", (e) => {
