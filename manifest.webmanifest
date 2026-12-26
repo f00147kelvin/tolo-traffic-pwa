@@ -1,0 +1,40 @@
+{
+  "name": "吐露港一鍵通 — 元朗天后廟 ↔ 大圍培僑",
+  "short_name": "吐露港一鍵通",
+  "description": "元朗天后廟 ↔ 大圍培僑書院：一按即時匯總路況、額外延誤分鐘、香港最新隧道費及吐露港 CCTV。",
+  "start_url": "./index.html?autocheck=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "lang": "zh-HK",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "去大圍培僑書院",
+      "short_name": "去培僑",
+      "url": "./index.html?direction=yl_to_tw&autocheck=1",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "返元朗天后廟",
+      "short_name": "返元朗",
+      "url": "./index.html?direction=tw_to_yl&autocheck=1",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
