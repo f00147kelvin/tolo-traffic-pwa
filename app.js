@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v29";
+  const APP_VERSION = "v30";
   const STORAGE_KEY = "tolo_static_pwa_v3";
   const AUTO_REFRESH_SECONDS = 60;
 
@@ -358,10 +358,27 @@
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }
 
-  function buildRouteCameras(routeId, bust, demoMeta) {
+  function buildRouteCameras(routeId, bust, demoMeta, cameraSpeeds) {
+    const spMap = cameraSpeeds || {};
     return (ROUTE_CAMERAS[routeId] || []).map((c) => {
+      const kmh = spMap[c.key] != null ? spMap[c.key] : null;
       if (demoMeta) {
-        return { ...c, img_url: placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]), alt_url: "" };
+        return { ...c, kmh, img_url: placeholderSvgDataUri(c.key, demoMeta[0], demoMeta[1]), alt_url: "" };
+      }
+      return {
+        ...c,
+        kmh,
+        img_url: `https://tdcctv.data.one.gov.hk/${c.key}.JPG?t=${bust}`,
+        alt_url: `https://tdcctv.data.one.gov.hk/image?key=${encodeURIComponent(c.key)}&t=${bust}`,
+      };
+    });
+  }
+
+  function buildSlowCameras(slowList, bust, demoMeta) {
+    return (Array.isArray(slowList) ? slowList : []).map((c) => {
+      if (demoMeta) {
+        const col = c.cls === "bad" ? "#ef4444" : "#f59e0b";
+        return { ...c, img_url: placeholderSvgDataUri(c.key, `${c.kmh} km/h`, col), alt_url: "" };
       }
       return {
         ...c,
@@ -476,7 +493,7 @@
 
   async function fetchZeroKeyLiveFeed() {
     if (!window.location.protocol.startsWith("http")) {
-      return { ok: false, incidents: [], route_speeds: {}, updated_at_display: "", speeds_ok: false };
+      return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, updated_at_display: "", speeds_ok: false };
     }
     try {
       const resp = await fetch(`./live-feed.json?t=${Date.now()}`, { cache: "no-store" });
@@ -486,11 +503,12 @@
         ok: true,
         incidents: Array.isArray(json.incidents) ? json.incidents : [],
         route_speeds: json.route_speeds && typeof json.route_speeds === "object" ? json.route_speeds : {},
+        camera_speeds: json.camera_speeds && typeof json.camera_speeds === "object" ? json.camera_speeds : {},
         speeds_ok: !!json.speeds_ok,
         updated_at_display: json.updated_at_display || "",
       };
     } catch {
-      return { ok: false, incidents: [], route_speeds: {}, updated_at_display: "", speeds_ok: false };
+      return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, updated_at_display: "", speeds_ok: false };
     }
   }
 
@@ -677,6 +695,10 @@
           avg_kmh: 54, min_kmh: 16, bottleneck_road: "吐露港公路近香港科學園",
           highest_kmh: 92, highest_road: "粉嶺公路近粉嶺站",
           lowest_kmh: 16, lowest_road: "吐露港公路近香港科學園",
+          slow_cameras: [
+            { key: "TDS90001", label: "吐露港公路近凱悅酒店", kmh: 16, cls: "bad" },
+            { key: "TDS90002", label: "吐露港公路近賽馬會馬房", kmh: 34, cls: "warn" },
+          ],
           segments: [
             { label: "新田公路", kmh: 84 },
             { label: "粉嶺公路", kmh: 82 },
@@ -723,6 +745,10 @@
           avg_kmh: 63, min_kmh: 32, bottleneck_road: "吐露港公路近馬料水",
           highest_kmh: 89, highest_road: "粉嶺公路近古洞",
           lowest_kmh: 32, lowest_road: "吐露港公路近馬料水",
+          slow_cameras: [
+            { key: "TDS90001", label: "吐露港公路近凱悅酒店", kmh: 32, cls: "warn" },
+            { key: "AID90009", label: "大埔公路沙田段近瀝源邨", kmh: 44, cls: "warn" },
+          ],
           segments: [
             { label: "新田公路", kmh: 82 },
             { label: "粉嶺公路", kmh: 80 },
@@ -827,7 +853,14 @@
         toll: calcRouteToll(tpl.id, hktDate),
         data_mode: "demo_simulation",
         nav_links: buildNavLinks(origin, dest, wp, directUrl),
-        cameras: buildRouteCameras(tpl.id, 0, demoMeta),
+        slow_cameras: buildSlowCameras(demoSpeeds[tpl.id].slow_cameras, 0, demoMeta),
+        cameras: buildRouteCameras(tpl.id, 0, demoMeta, {
+          SW113F: 72, BC101F: 84, BC102F: 82, FH104F: 85, FH706F: 88, ST701F: mode === "crash" ? 16 : mode === "busy" ? 34 : 80,
+          AID90009: mode === "busy" ? 44 : 68, TDS90010: 75, ST112F: 70,
+          TDS30006: 88, TDS30002: 86, AID03201: 90, TR105F: 74, TR101F: 72, AID09104: 78, AID09109: 75, AID09110: 76, AID09112: 74,
+          TW120F: 79, AID05207: 75, AID07201: 70, K802F: 72,
+          SW112F: 78, SW109F: 74, SW108F: 75, TDS91041: 68, TR706F: 76, TR119F: 80, TR116F: 75, TR107F: 74,
+        }),
       };
     });
 
@@ -1105,23 +1138,50 @@
 
         const speedGridHtml = buildSpeedGridHtml(r);
 
-        const cams = r.cameras || [];
-        const cctvHtml = cams.length
-          ? `<div class="route-cctv-block">
-               <div class="cctv-strip">
-                 ${cams
-                   .map(
-                     (cam) => `
-                   <div class="cctv-card" data-img="${escapeHtml(cam.img_url)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-label="${escapeHtml(cam.label)}">
-                     <img src="${escapeHtml(cam.img_url)}" alt="${escapeHtml(cam.label)}" referrerpolicy="no-referrer" loading="lazy"
-                          data-key="${escapeHtml(cam.key)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-step="0" />
-                     <div class="cctv-caption">${escapeHtml(cam.label)}</div>
-                   </div>`
-                   )
-                   .join("")}
-               </div>
+        function renderCctvCardHtml(cam, isSlowRow) {
+          const kmh = cam.kmh;
+          const spCls = speedColorClass(kmh);
+          const spDot = spCls === "bad" ? "🔴" : spCls === "warn" ? "🟡" : spCls === "ok" ? "🟢" : "";
+          const speedText = kmh != null ? `${spDot} ${kmh} km/h` : "— 附近無測速";
+          const displayLabel = isSlowRow ? shortenRoadSpot(cam.label) : cam.label;
+          const modalTitle = kmh != null ? `${displayLabel}（${kmh} km/h）` : displayLabel;
+          const cardCls = isSlowRow
+            ? spCls === "bad"
+              ? "cctv-card alert-bad"
+              : "cctv-card alert-warn"
+            : "cctv-card";
+          return `
+            <div class="${cardCls}" data-img="${escapeHtml(cam.img_url)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-label="${escapeHtml(modalTitle)}">
+              <img src="${escapeHtml(cam.img_url)}" alt="${escapeHtml(displayLabel)}" referrerpolicy="no-referrer" loading="lazy"
+                   data-key="${escapeHtml(cam.key)}" data-alt="${escapeHtml(cam.alt_url || "")}" data-step="0" />
+              <div class="cctv-caption">
+                <div class="cctv-cap-road">${escapeHtml(displayLabel)}</div>
+                <div class="cctv-cap-speed ${spCls}">${speedText}</div>
+              </div>
+            </div>`;
+        }
+
+        const slowCams = r.slow_cameras || [];
+        const hasRedSlow = slowCams.some((c) => c.cls === "bad");
+        const slowRowHtml = slowCams.length
+          ? `<div class="cctv-row-wrap">
+               <div class="cctv-row-label alert ${hasRedSlow ? "has-red" : ""}">⚠️ 沿途慢車／塞車實時鏡頭（起點 ➔ 終點 · ${slowCams.length} 處）</div>
+               <div class="cctv-strip">${slowCams.map((c) => renderCctvCardHtml(c, true)).join("")}</div>
              </div>`
           : "";
+
+        const cams = r.cameras || [];
+        const curatedRowHtml = cams.length
+          ? `<div class="cctv-row-wrap">
+               <div class="cctv-row-label">📷 沿途精選全景鏡頭（起點 ➔ 終點）</div>
+               <div class="cctv-strip">${cams.map((c) => renderCctvCardHtml(c, false)).join("")}</div>
+             </div>`
+          : "";
+
+        const cctvHtml =
+          slowRowHtml || curatedRowHtml
+            ? `<div class="route-cctv-block">${slowRowHtml}${curatedRowHtml}</div>`
+            : "";
 
         const evidenceHtml = buildEvidenceHtml(r, badge);
 
@@ -1225,7 +1285,8 @@
       const bust = Date.now();
       const routesWithCams = routes.map((r) => ({
         ...r,
-        cameras: buildRouteCameras(r.id, bust, null),
+        slow_cameras: buildSlowCameras(r.speed_info && r.speed_info.slow_cameras, bust, null),
+        cameras: buildRouteCameras(r.id, bust, null, liveFeed.camera_speeds),
       }));
 
       renderResult({
