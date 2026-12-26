@@ -735,7 +735,6 @@
               <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
               <div class="nav-actions">
                 <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
-                <a class="nav-link" href="${escapeHtml(r.nav_links.waze)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🚗 Waze</a>
               </div>
             </div>
             ${cctvHtml}
