@@ -1,6 +1,7 @@
 (() => {
-  const APP_VERSION = "v21";
+  const APP_VERSION = "v22";
   const STORAGE_KEY = "tolo_static_pwa_v3";
+  const AUTO_REFRESH_SECONDS = 60;
 
   const ORIGINS = {
     taishuha: {
@@ -144,6 +145,7 @@
     direction: "yl_to_tw",
     originVariant: "taishuha",
     autoCheck: true,
+    autoMonitor: true,
     autoSpeak: false,
   };
 
@@ -171,6 +173,10 @@
   let currentDemo = "";
   let latestTtsScript = "";
   let deferredInstallPrompt = null;
+  let lastRouteLevels = {}; // Track previous severity per route: { tolo: 0|1|2, ... }
+  let monitorCountdown = AUTO_REFRESH_SECONDS;
+  let monitorTimerId = null;
+  let isChecking = false;
 
   const els = {
     lastCheckedText: document.getElementById("lastCheckedText"),
@@ -196,12 +202,21 @@
     closeSettingsBtn: document.getElementById("closeSettingsBtn"),
     originVariantSelect: document.getElementById("originVariantSelect"),
     autoCheckToggle: document.getElementById("autoCheckToggle"),
+    autoMonitorToggle: document.getElementById("autoMonitorToggle"),
     autoSpeakToggle: document.getElementById("autoSpeakToggle"),
+    testAlertPopupBtn: document.getElementById("testAlertPopupBtn"),
     saveSettingsBtn: document.getElementById("saveSettingsBtn"),
     cctvModal: document.getElementById("cctvModal"),
     cctvModalTitle: document.getElementById("cctvModalTitle"),
     cctvModalImg: document.getElementById("cctvModalImg"),
     closeCctvBtn: document.getElementById("closeCctvBtn"),
+    escalationModal: document.getElementById("escalationModal"),
+    escalationSheet: document.getElementById("escalationSheet"),
+    escalationBadge: document.getElementById("escalationBadge"),
+    escalationTitle: document.getElementById("escalationTitle"),
+    escalationList: document.getElementById("escalationList"),
+    escalationNavBtn: document.getElementById("escalationNavBtn"),
+    closeEscalationBtn: document.getElementById("closeEscalationBtn"),
   };
 
   function getHktNow() {
@@ -336,6 +351,70 @@
       voices.find((v) => v.lang.toLowerCase().includes("zh"));
     if (hkVoice) utter.voice = hkVoice;
     window.speechSynthesis.speak(utter);
+  }
+
+  function playAlertChime(isRed) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const freqs = isRed ? [880, 660, 880] : [660, 780];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + idx * 0.16);
+        osc.stop(ctx.currentTime + idx * 0.16 + 0.15);
+      });
+    } catch {}
+  }
+
+  function showEscalationPopup(escalations, recommendedRoute) {
+    // Foreground-only: never alert, chime, vibrate, or speak when the App is not actively open
+    if (document.hidden || !escalations || escalations.length === 0) return;
+    const hasRed = escalations.some((e) => e.toLevel === 2);
+    els.escalationSheet.className = `alert-modal-sheet ${hasRed ? "" : "warn"}`;
+    els.escalationBadge.textContent = hasRed ? "🚨 緊急路況惡化（升級紅燈）" : "⚠️ 路況轉慢提示（升級黃燈）";
+    els.escalationTitle.textContent =
+      escalations.length === 1
+        ? `${escalations[0].routeName} ${escalations[0].fromText} ➔ ${escalations[0].toText}`
+        : `偵測到 ${escalations.length} 條路線路況惡化！`;
+
+    els.escalationList.innerHTML = escalations
+      .map((e) => `<li><strong>${escapeHtml(e.routeName)}</strong>（${e.fromText} ➔ ${e.toText}）：${escapeHtml(e.reason)}</li>`)
+      .join("");
+
+    if (recommendedRoute && recommendedRoute.nav_links) {
+      els.escalationNavBtn.style.display = "inline-block";
+      els.escalationNavBtn.textContent = `🧭 改行 ${recommendedRoute.short_name}`;
+      els.escalationNavBtn.href = recommendedRoute.nav_links.google_maps;
+      if (recommendedRoute.nav_links.use_blank === false) {
+        els.escalationNavBtn.removeAttribute("target");
+        els.escalationNavBtn.removeAttribute("rel");
+      } else {
+        els.escalationNavBtn.target = "_blank";
+        els.escalationNavBtn.rel = "noopener";
+      }
+    } else {
+      els.escalationNavBtn.style.display = "none";
+    }
+
+    els.escalationModal.classList.add("open");
+
+    // Vibrate on Android + audio chime + voice announcement
+    try {
+      if (navigator.vibrate) navigator.vibrate(hasRed ? [300, 120, 300, 120, 450] : [220, 100, 220]);
+    } catch {}
+    playAlertChime(hasRed);
+    const spoken = `注意！${escalations.map((e) => `${e.routeShort}由${e.fromShort}轉為${e.toShort}`).join("，")}。${
+      recommendedRoute ? `建議改行${recommendedRoute.short_name}。` : ""
+    }`;
+    speakCantonese(spoken);
   }
 
   function parseDurationSeconds(s) {
@@ -646,8 +725,10 @@
     const d = data.decision;
     latestTtsScript = d.tts_script || "";
 
-    els.lastCheckedText.textContent = data.is_demo
+    els.lastCheckedText.innerHTML = data.is_demo
       ? "模擬模式"
+      : prefs.autoMonitor
+      ? `<span class="monitor-dot"></span>${data.checked_at_display} 更新 · <span id="countdownSpan">${monitorCountdown}s</span>`
       : `${data.checked_at_display} 更新`;
 
     if (data.is_demo) {
@@ -802,10 +883,45 @@
     }
 
     // Route cards: Top-left (title + toll + Google Maps), Top-right (ETA + traffic light + 2x2 3-segment & avg speeds)
+    const levelMap = { ok: 0, warn: 1, bad: 2 };
+    const levelLabel = { 0: "🟢 暢順", 1: "🟡 慢車", 2: "🔴 塞車/撞車" };
+    const levelShort = { 0: "綠燈暢順", 1: "黃燈慢車", 2: "紅燈撞車塞車" };
+    const newLevels = {};
+    const escalations = [];
+
     els.routesList.innerHTML = (data.routes || [])
       .map((r) => {
         const isRec = r.id === d.recommended_route_id;
         const badge = getRouteStatusBadge(r);
+        const curLevel = levelMap[badge.cls] ?? 0;
+        newLevels[r.id] = curLevel;
+
+        // Detect any worsening transition: Green->Yellow (0->1), Green->Red (0->2), Yellow->Red (1->2)
+        if (!data.is_demo && Object.prototype.hasOwnProperty.call(lastRouteLevels, r.id)) {
+          const prevLevel = lastRouteLevels[r.id];
+          if (curLevel > prevLevel) {
+            const firstInc = (badge.incidents || [])[0];
+            let reason = "偵測到車流轉慢或擠塞";
+            if (firstInc) {
+              reason = firstInc.text;
+            } else if (badge.speed_info) {
+              reason = `${badge.speed_info.bottleneck_road || r.short_name} 車速跌至 ${badge.speed_info.min_kmh} km/h（平均 ${badge.speed_info.avg_kmh} km/h）`;
+            }
+            escalations.push({
+              routeId: r.id,
+              routeName: r.name,
+              routeShort: r.short_name,
+              fromLevel: prevLevel,
+              toLevel: curLevel,
+              fromText: levelLabel[prevLevel],
+              toText: levelLabel[curLevel],
+              fromShort: levelShort[prevLevel],
+              toShort: levelShort[curLevel],
+              reason,
+            });
+          }
+        }
+
         const speedGridHtml = buildSpeedGridHtml(r);
 
         const cams = r.cameras || [];
@@ -889,7 +1005,15 @@
       ? `${APP_VERSION} · 運輸署／TG 同步 ${data.sync_display} · CCTV 每 2 分鐘更新`
       : `${APP_VERSION} · 運輸署實時 CCTV 每 2 分鐘更新 · 撳圖放大`;
 
-    if (prefs.autoSpeak && latestTtsScript) speakCantonese(latestTtsScript);
+    if (!data.is_demo) {
+      lastRouteLevels = newLevels;
+      if (escalations.length > 0) {
+        const recRoute = (data.routes || []).find((r) => r.id === d.recommended_route_id) || null;
+        showEscalationPopup(escalations, recRoute);
+      }
+    }
+
+    if (!document.hidden && prefs.autoSpeak && latestTtsScript && escalations.length === 0) speakCantonese(latestTtsScript);
   }
 
   function setLoading(loading) {
@@ -898,6 +1022,9 @@
   }
 
   async function runCheck() {
+    if (isChecking) return;
+    isChecking = true;
+    monitorCountdown = AUTO_REFRESH_SECONDS;
     setLoading(true);
     try {
       const hktNow = getHktNow();
@@ -934,14 +1061,38 @@
       els.verdictHeadline.textContent = "請檢查網絡後按右上角「🔄 更新」";
       els.verdictSummary.textContent = String(err);
     } finally {
+      isChecking = false;
       setLoading(false);
     }
   }
+
+  function startAutoMonitor() {
+    if (monitorTimerId) clearInterval(monitorTimerId);
+    monitorCountdown = AUTO_REFRESH_SECONDS;
+    if (!prefs.autoMonitor) return;
+    monitorTimerId = setInterval(() => {
+      if (document.hidden || currentDemo || isChecking) return;
+      monitorCountdown -= 1;
+      const span = document.getElementById("countdownSpan");
+      if (span) span.textContent = `${Math.max(0, monitorCountdown)}s`;
+      if (monitorCountdown <= 0) {
+        runCheck();
+      }
+    }, 1000);
+  }
+
+  // Refresh immediately when user returns to the open App tab/window
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && prefs.autoMonitor && !currentDemo) {
+      runCheck();
+    }
+  });
 
   // Events
   els.topRefreshBtn.addEventListener("click", runCheck);
   els.swapDirectionBtn.addEventListener("click", () => {
     prefs.direction = prefs.direction === "yl_to_tw" ? "tw_to_yl" : "yl_to_tw";
+    lastRouteLevels = {}; // Reset baseline when reversing trip direction
     savePrefs(prefs);
     updateEndpointLabels();
     runCheck();
@@ -971,6 +1122,7 @@
   function syncSettingsUI() {
     els.originVariantSelect.value = prefs.originVariant;
     els.autoCheckToggle.checked = prefs.autoCheck;
+    els.autoMonitorToggle.checked = prefs.autoMonitor;
     els.autoSpeakToggle.checked = prefs.autoSpeak;
     syncDemoButtons();
   }
@@ -983,13 +1135,47 @@
   els.closeSettingsBtn.addEventListener("click", () => els.settingsModal.classList.remove("open"));
   els.settingsModal.addEventListener("click", (e) => e.target === els.settingsModal && els.settingsModal.classList.remove("open"));
 
+  els.testAlertPopupBtn.addEventListener("click", () => {
+    els.settingsModal.classList.remove("open");
+    const origInfo = ORIGINS[prefs.originVariant] || ORIGINS.taishuha;
+    const origin = prefs.direction === "yl_to_tw" ? origInfo : DEST;
+    const dest = prefs.direction === "yl_to_tw" ? DEST : origInfo;
+    const altTpl = ROUTE_TEMPLATES[1];
+    const altRoute = {
+      ...altTpl,
+      nav_links: buildNavLinks(origin, dest, altTpl.nav_waypoint[prefs.direction], altTpl.gmaps_direct_url[prefs.direction]),
+    };
+    showEscalationPopup(
+      [
+        {
+          routeId: "tolo",
+          routeName: "① 吐露港公路（主線）",
+          routeShort: "吐露港",
+          fromLevel: 0,
+          toLevel: 2,
+          fromText: "🟢 暢順",
+          toText: "🔴 塞車/撞車",
+          fromShort: "綠燈暢順",
+          toShort: "紅燈撞車塞車",
+          reason: "（模擬警報）吐露港公路近香港科學園撞車封快中線，車速急跌至 16 km/h。",
+        },
+      ],
+      altRoute
+    );
+  });
+
+  els.closeEscalationBtn.addEventListener("click", () => els.escalationModal.classList.remove("open"));
+  els.escalationModal.addEventListener("click", (e) => e.target === els.escalationModal && els.escalationModal.classList.remove("open"));
+
   els.saveSettingsBtn.addEventListener("click", () => {
     prefs.originVariant = els.originVariantSelect.value;
     prefs.autoCheck = els.autoCheckToggle.checked;
+    prefs.autoMonitor = els.autoMonitorToggle.checked;
     prefs.autoSpeak = els.autoSpeakToggle.checked;
     savePrefs(prefs);
     updateEndpointLabels();
     els.settingsModal.classList.remove("open");
+    startAutoMonitor();
     runCheck();
   });
 
@@ -1035,5 +1221,6 @@
   });
 
   updateEndpointLabels();
+  startAutoMonitor();
   if (prefs.autoCheck || params.get("autocheck") === "1") runCheck();
 })();
