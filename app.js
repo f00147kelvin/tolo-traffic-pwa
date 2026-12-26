@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v23";
+  const APP_VERSION = "v24";
   const STORAGE_KEY = "tolo_static_pwa_v3";
   const AUTO_REFRESH_SECONDS = 60;
 
@@ -582,6 +582,8 @@
       crash: {
         tolo: {
           avg_kmh: 54, min_kmh: 16, bottleneck_road: "吐露港公路近香港科學園",
+          highest_kmh: 92, highest_road: "粉嶺公路近粉嶺站",
+          lowest_kmh: 16, lowest_road: "吐露港公路近香港科學園",
           segments: [
             { label: "新田公路", kmh: 84 },
             { label: "粉嶺公路", kmh: 82 },
@@ -591,6 +593,8 @@
         },
         tailam_shingmun: {
           avg_kmh: 78, min_kmh: 66, bottleneck_road: "城門隧道公路",
+          highest_kmh: 94, highest_road: "青朗公路近錦上路站",
+          lowest_kmh: 66, lowest_road: "象鼻山路近愉景新城",
           segments: [
             { label: "青朗／大欖", kmh: 86 },
             { label: "汀九／屯公", kmh: 74 },
@@ -600,6 +604,8 @@
         },
         tailam_taiporoad: {
           avg_kmh: 74, min_kmh: 62, bottleneck_road: "呈祥道",
+          highest_kmh: 94, highest_road: "青朗公路近錦上路站",
+          lowest_kmh: 62, lowest_road: "呈祥道近清麗苑",
           segments: [
             { label: "青朗／大欖", kmh: 86 },
             { label: "汀九／屯公", kmh: 74 },
@@ -611,6 +617,8 @@
       busy: {
         tolo: {
           avg_kmh: 63, min_kmh: 32, bottleneck_road: "吐露港公路近馬料水",
+          highest_kmh: 89, highest_road: "粉嶺公路近古洞",
+          lowest_kmh: 32, lowest_road: "吐露港公路近馬料水",
           segments: [
             { label: "新田公路", kmh: 82 },
             { label: "粉嶺公路", kmh: 80 },
@@ -620,6 +628,8 @@
         },
         tailam_shingmun: {
           avg_kmh: 77, min_kmh: 66, bottleneck_road: "城門隧道公路",
+          highest_kmh: 92, highest_road: "青朗公路近凹頭",
+          lowest_kmh: 66, lowest_road: "屯門公路近汀九",
           segments: [
             { label: "青朗／大欖", kmh: 84 },
             { label: "汀九／屯公", kmh: 73 },
@@ -629,6 +639,8 @@
         },
         tailam_taiporoad: {
           avg_kmh: 73, min_kmh: 61, bottleneck_road: "呈祥道",
+          highest_kmh: 92, highest_road: "青朗公路近凹頭",
+          lowest_kmh: 61, lowest_road: "呈祥道近中華電力",
           segments: [
             { label: "青朗／大欖", kmh: 84 },
             { label: "汀九／屯公", kmh: 73 },
@@ -640,6 +652,8 @@
       clear: {
         tolo: {
           avg_kmh: 84, min_kmh: 74, bottleneck_road: "大埔公路沙田段",
+          highest_kmh: 98, highest_road: "粉嶺公路近粉嶺遊樂場",
+          lowest_kmh: 68, lowest_road: "大埔公路沙田段近瀝源邨",
           segments: [
             { label: "新田公路", kmh: 84 },
             { label: "粉嶺公路", kmh: 88 },
@@ -649,6 +663,8 @@
         },
         tailam_shingmun: {
           avg_kmh: 80, min_kmh: 70, bottleneck_road: "屯門公路近汀九",
+          highest_kmh: 98, highest_road: "青朗公路近凹頭濾水廠",
+          lowest_kmh: 66, lowest_road: "屯門公路近汀九",
           segments: [
             { label: "青朗／大欖", kmh: 90 },
             { label: "汀九／屯公", kmh: 73 },
@@ -658,6 +674,8 @@
         },
         tailam_taiporoad: {
           avg_kmh: 78, min_kmh: 69, bottleneck_road: "呈祥道",
+          highest_kmh: 98, highest_road: "青朗公路近凹頭濾水廠",
+          lowest_kmh: 68, lowest_road: "呈祥道近清麗苑",
           segments: [
             { label: "青朗／大欖", kmh: 90 },
             { label: "汀九／屯公", kmh: 73 },
@@ -873,6 +891,23 @@
       return "ok";
     }
 
+    function shortenRoadSpot(name) {
+      if (!name) return "";
+      return String(name)
+        .replace(/\s*-\s*[東西南北]行.*$/, "")
+        .replace(/\(\d+\)\s*$/, "")
+        .replace(/^大埔公路沙田段/, "沙田")
+        .replace(/^大埔公路-沙田段/, "沙田")
+        .replace(/^城門隧道公路/, "城隧")
+        .replace(/^屯門公路/, "屯公")
+        .replace(/^青朗公路/, "青朗")
+        .replace(/^新田公路/, "新田")
+        .replace(/^粉嶺公路/, "粉嶺")
+        .replace(/^吐露港公路/, "吐露港")
+        .replace(/^象鼻山路/, "象鼻山")
+        .trim();
+    }
+
     function buildSpeedGridHtml(r) {
       const sp = r.speed_info;
       if (!sp || !Array.isArray(sp.segments) || sp.segments.length === 0) return "";
@@ -885,10 +920,25 @@
           return `<div class="speed-cell"><div class="speed-seg-label">${escapeHtml(s.label)}</div><div class="speed-seg-val ${cls}">${val}</div></div>`;
         })
         .join("");
-      const avgCls = speedColorClass(sp.avg_kmh);
-      const avgVal = sp.avg_kmh != null ? `${sp.avg_kmh}<span class="speed-unit">km/h</span>` : "--";
-      const avgCell = `<div class="speed-cell avg"><div class="speed-seg-label">全程平均</div><div class="speed-seg-val ${avgCls}">${avgVal}</div></div>`;
-      return `<div class="speed-grid-tr">${segCells}${avgCell}</div>`;
+
+      const validSegs = segs.filter((s) => s.kmh != null);
+      const fallbackHi = validSegs.length ? validSegs.reduce((a, b) => (b.kmh > a.kmh ? b : a)) : null;
+      const fallbackLo = validSegs.length ? validSegs.reduce((a, b) => (b.kmh < a.kmh ? b : a)) : null;
+
+      const hiKmh = sp.highest_kmh != null ? sp.highest_kmh : fallbackHi ? fallbackHi.kmh : null;
+      const hiRoad = shortenRoadSpot(sp.highest_road || (fallbackHi ? fallbackHi.label : ""));
+      const loKmh = sp.lowest_kmh != null ? sp.lowest_kmh : sp.min_kmh != null ? sp.min_kmh : fallbackLo ? fallbackLo.kmh : null;
+      const loRoad = shortenRoadSpot(sp.lowest_road || sp.bottleneck_road || (fallbackLo ? fallbackLo.label : ""));
+
+      const hiCls = speedColorClass(hiKmh);
+      const loCls = speedColorClass(loKmh);
+      const hiVal = hiKmh != null ? `${hiKmh}<span class="speed-unit">km/h</span>` : "--";
+      const loVal = loKmh != null ? `${loKmh}<span class="speed-unit">km/h</span>` : "--";
+
+      const hiRow = `<div class="speed-cell ext hi" title="全程最高：${escapeHtml(sp.highest_road || hiRoad)}"><div class="speed-ext-left"><span class="speed-ext-tag">▲高</span><span class="speed-ext-road">${escapeHtml(hiRoad || "最高")}</span></div><div class="speed-seg-val ${hiCls}">${hiVal}</div></div>`;
+      const loRow = `<div class="speed-cell ext lo ${loCls === "bad" ? "bad" : ""}" title="全程最低：${escapeHtml(sp.lowest_road || loRoad)}"><div class="speed-ext-left"><span class="speed-ext-tag">▼低</span><span class="speed-ext-road">${escapeHtml(loRoad || "最低")}</span></div><div class="speed-seg-val ${loCls}">${loVal}</div></div>`;
+
+      return `<div class="speed-grid-tr">${segCells}${hiRow}${loRow}</div>`;
     }
 
     // Route cards: Top-left (title + toll + Google Maps), Top-right (ETA + traffic light + 2x2 3-segment & avg speeds)
