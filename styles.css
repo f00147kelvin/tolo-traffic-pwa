@@ -1957,15 +1957,69 @@ body {
   display: inline-block;
 }
 
-.ambient-intensity-row {
+.ambient-intensity-wrap {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
 }
 
-.chip.mini-chip {
-  padding: 4px 10px;
-  font-size: 11px;
+.ambient-intensity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ambient-brightness-val {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #7dd3fc;
+  font-variant-numeric: tabular-nums;
+}
+
+.ambient-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ambient-slider-ico {
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ambient-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.28), var(--amb-c1), var(--amb-c2));
+  outline: none;
+  cursor: pointer;
+}
+
+.ambient-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid var(--amb-c1);
+  box-shadow: 0 0 10px var(--amb-c1), 0 2px 6px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+
+.ambient-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid var(--amb-c1);
+  box-shadow: 0 0 10px var(--amb-c1), 0 2px 6px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
 }
 
 .ambient-music-status {
@@ -1988,19 +2042,8 @@ body {
   --amb-c2: #10b981;
   --amb-grad: linear-gradient(90deg, #f59e0b, #10b981, #38bdf8, #a855f7, #f59e0b);
   --amb-alpha: 0.92;
+  --amb-spread: 1;
   --amb-beat: 1;
-}
-
-body.amb-lvl-low {
-  --amb-alpha: 0.62;
-}
-
-body.amb-lvl-med {
-  --amb-alpha: 0.9;
-}
-
-body.amb-lvl-high {
-  --amb-alpha: 1;
 }
 
 .ambient-layer {
@@ -2021,12 +2064,12 @@ body.ambient-on .ambient-layer {
   top: 0;
   left: 0;
   right: 0;
-  height: 5px;
+  height: calc(4px + 2.5px * var(--amb-spread));
   background: linear-gradient(90deg, var(--amb-c1), #ffffff 50%, var(--amb-c2));
   box-shadow:
-    0 0 12px var(--amb-c1),
-    0 0 28px var(--amb-c1),
-    0 0 54px var(--amb-c2);
+    0 0 calc(12px * var(--amb-spread)) var(--amb-c1),
+    0 0 calc(28px * var(--amb-spread)) var(--amb-c1),
+    0 0 calc(56px * var(--amb-spread)) var(--amb-c2);
   opacity: min(1, calc(0.95 * var(--amb-beat)));
 }
 
@@ -2035,11 +2078,11 @@ body.ambient-on .ambient-layer {
   top: 0;
   left: 0;
   right: 0;
-  height: 155px;
+  height: calc(135px * var(--amb-spread));
   background: radial-gradient(
     ellipse 92% 100% at 50% 0%,
     color-mix(in srgb, var(--amb-c1) 58%, transparent),
-    color-mix(in srgb, var(--amb-c2) 22%, transparent) 48%,
+    color-mix(in srgb, var(--amb-c2) 24%, transparent) 48%,
     transparent 82%
   );
   opacity: min(1, calc(0.92 * var(--amb-beat)));
@@ -2049,9 +2092,9 @@ body.ambient-on .ambient-layer {
   position: fixed;
   inset: 0;
   box-shadow:
-    inset 5px 0 32px color-mix(in srgb, var(--amb-c1) 70%, transparent),
-    inset -5px 0 32px color-mix(in srgb, var(--amb-c2) 70%, transparent),
-    inset 0 -6px 34px color-mix(in srgb, var(--amb-c2) 58%, transparent);
+    inset calc(5px * var(--amb-spread)) 0 calc(32px * var(--amb-spread)) color-mix(in srgb, var(--amb-c1) 72%, transparent),
+    inset calc(-5px * var(--amb-spread)) 0 calc(32px * var(--amb-spread)) color-mix(in srgb, var(--amb-c2) 72%, transparent),
+    inset 0 calc(-6px * var(--amb-spread)) calc(34px * var(--amb-spread)) color-mix(in srgb, var(--amb-c2) 60%, transparent);
   opacity: min(1, calc(0.95 * var(--amb-beat)));
 }
 
@@ -2062,35 +2105,20 @@ body.ambient-on .ambient-layer {
   position: fixed;
   top: 0;
   bottom: 0;
-  width: 3px;
+  width: calc(2.2px + 1.5px * var(--amb-spread));
   pointer-events: none;
 }
 
 .ambient-side-aura::before {
   left: 0;
   background: linear-gradient(180deg, var(--amb-c1), var(--amb-c2), var(--amb-c1));
-  box-shadow: 0 0 14px var(--amb-c1), 0 0 28px var(--amb-c1);
+  box-shadow: 0 0 calc(14px * var(--amb-spread)) var(--amb-c1), 0 0 calc(28px * var(--amb-spread)) var(--amb-c1);
 }
 
 .ambient-side-aura::after {
   right: 0;
   background: linear-gradient(180deg, var(--amb-c2), var(--amb-c1), var(--amb-c2));
-  box-shadow: 0 0 14px var(--amb-c2), 0 0 28px var(--amb-c2);
-}
-
-body.amb-lvl-high .ambient-top-strip {
-  height: 6px;
-  box-shadow:
-    0 0 16px #ffffff,
-    0 0 34px var(--amb-c1),
-    0 0 70px var(--amb-c2);
-}
-
-body.amb-lvl-high .ambient-side-aura {
-  box-shadow:
-    inset 8px 0 46px color-mix(in srgb, var(--amb-c1) 86%, transparent),
-    inset -8px 0 46px color-mix(in srgb, var(--amb-c2) 86%, transparent),
-    inset 0 -8px 46px color-mix(in srgb, var(--amb-c2) 74%, transparent);
+  box-shadow: 0 0 calc(14px * var(--amb-spread)) var(--amb-c2), 0 0 calc(28px * var(--amb-spread)) var(--amb-c2);
 }
 
 /* Flowing Multi-Color Gradient Mode */
@@ -2337,6 +2365,10 @@ body.theme-day .ambient-swatches-wrap {
 
 body.theme-day .ambient-music-status {
   color: #15803d;
+}
+
+body.theme-day .ambient-brightness-val {
+  color: #0369a1;
 }
 
 body.theme-day .guide-open-btn {
