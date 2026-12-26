@@ -11,9 +11,22 @@
   <link rel="manifest" href="./manifest.webmanifest?v=55" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png?v=55" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=55" />
-  <link rel="stylesheet" href="./styles.css?v=59" />
+  <link rel="stylesheet" href="./styles.css?v=60" />
 </head>
 <body>
+  <!-- Car Cockpit Ambient Lighting Layers (pointer-events: none) -->
+  <div class="ambient-layer" id="ambientLayer" aria-hidden="true">
+    <div class="ambient-top-strip" id="ambientTopStrip"></div>
+    <div class="ambient-top-wash" id="ambientTopWash"></div>
+    <div class="ambient-side-aura" id="ambientSideAura"></div>
+    <div class="ambient-eq-dock" id="ambientEqDock">
+      <span class="ambient-eq-bar"></span>
+      <span class="ambient-eq-bar"></span>
+      <span class="ambient-eq-bar"></span>
+      <span class="ambient-eq-bar"></span>
+      <span class="ambient-eq-bar"></span>
+    </div>
+  </div>
   <main class="app-shell">
     <!-- Compact Header with Top Refresh Button -->
     <header class="topbar">
@@ -154,6 +167,33 @@
         <div>惡化時自動廣東話讀出</div>
         <input type="checkbox" id="autoSpeakToggle" />
       </div>
+      <div class="setting-row theme-ambient-box">
+        <div class="setting-section-title">🎨 外觀模式（日間 / 夜間）</div>
+        <div class="theme-mode-row" id="themeModeRow">
+          <button class="chip" type="button" data-theme="dark">🌙 夜間模式</button>
+          <button class="chip" type="button" data-theme="day">☀️ 日間模式</button>
+          <button class="chip" type="button" data-theme="auto">🌗 自動日夜</button>
+        </div>
+        <div class="setting-section-title" style="margin-top:8px;">🚘 車廂氣氛燈效果</div>
+        <div class="ambient-mode-row" id="ambientModeRow">
+          <button class="chip" type="button" data-ambient="off">🚫 關閉</button>
+          <button class="chip" type="button" data-ambient="solid">💡 單色</button>
+          <button class="chip" type="button" data-ambient="gradient">🌈 漸變</button>
+          <button class="chip" type="button" data-ambient="breathe">✨ 呼吸</button>
+          <button class="chip" type="button" data-ambient="music">🎵 隨音響</button>
+        </div>
+        <div class="ambient-swatches-wrap" id="ambientSwatchesWrap">
+          <div class="ambient-sub-label" id="ambientSwatchLabel">揀選氣氛燈顏色：</div>
+          <div class="ambient-swatches" id="ambientSwatches"></div>
+          <div class="ambient-intensity-row">
+            <span class="ambient-sub-label" style="margin:0;">亮度：</span>
+            <button class="chip mini-chip" type="button" data-amb-level="low">柔和</button>
+            <button class="chip mini-chip" type="button" data-amb-level="med">標準</button>
+            <button class="chip mini-chip" type="button" data-amb-level="high">炫彩</button>
+          </div>
+          <div class="ambient-music-status" id="ambientMusicStatus"></div>
+        </div>
+      </div>
       <div class="setting-row app-download-box">
         <a class="guide-open-btn" id="openGuideBrowserBtn" href="https://f00147kelvin.github.io/tolo-traffic-pwa/guide.html" target="_blank" rel="noopener">
           <span>📖 使用教學（一步一步學用《今日行邊》）</span>
@@ -242,7 +282,7 @@
 
   <div class="toast-banner" id="toastBanner"></div>
 
-  <script src="./route-engine.js?v=59"></script>
-  <script src="./app.js?v=59"></script>
+  <script src="./route-engine.js?v=60"></script>
+  <script src="./app.js?v=60"></script>
 </body>
 </html>
