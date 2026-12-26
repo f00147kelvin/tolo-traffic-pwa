@@ -5,12 +5,14 @@
     taishuha: {
       id: "taishuha",
       name: "元朗天后廟（大樹下天后古廟）",
+      gmaps_query: "大樹下天后古廟, 元朗",
       lat: 22.4288,
       lng: 114.0346,
     },
     kauhui: {
       id: "kauhui",
       name: "元朗舊墟天后古廟",
+      gmaps_query: "元朗舊墟天后古廟",
       lat: 22.4480,
       lng: 114.0322,
     },
@@ -19,6 +21,7 @@
   const DEST = {
     id: "puikiu",
     name: "大圍培僑書院",
+    gmaps_query: "培僑書院, 大圍",
     lat: 22.3746,
     lng: 114.1733,
   };
@@ -255,12 +258,12 @@
     return /Android/i.test(navigator.userAgent || "");
   }
 
-  function buildNavLinks(origin, dest, via) {
+  function buildNavLinks(origin, dest) {
+    // Pure point-to-point navigation (ZERO intermediate stopovers/waypoints!)
     const gParams = new URLSearchParams({
       api: "1",
-      origin: `${origin.lat},${origin.lng}`,
-      destination: `${dest.lat},${dest.lng}`,
-      waypoints: via.map((p) => `${p.lat},${p.lng}`).join("|"),
+      origin: origin.gmaps_query || `${origin.lat},${origin.lng}`,
+      destination: dest.gmaps_query || `${dest.lat},${dest.lng}`,
       travelmode: "driving",
     });
     const gWebUrl = `https://www.google.com/maps/dir/?${gParams.toString()}`;
@@ -362,7 +365,6 @@
     const t0 = performance.now();
     const key = (prefs.gmapsKey || "").trim();
     const makeBase = (tpl) => {
-      const via = prefs.direction === "yl_to_tw" ? tpl.via : [...tpl.via].reverse();
       return {
         id: tpl.id,
         name: tpl.name,
@@ -374,7 +376,7 @@
         distance_km: tpl.distance_km,
         toll: calcRouteToll(tpl.id, hktDate),
         data_mode: "baseline_estimate",
-        nav_links: buildNavLinks(origin, dest, via),
+        nav_links: buildNavLinks(origin, dest),
       };
     };
 
@@ -598,7 +600,6 @@
 
     const routes = ROUTE_TEMPLATES.map((tpl) => {
       const [live, base] = times[tpl.id];
-      const via = prefs.direction === "yl_to_tw" ? tpl.via : [...tpl.via].reverse();
       return {
         id: tpl.id,
         name: tpl.name,
@@ -610,7 +611,7 @@
         distance_km: tpl.distance_km,
         toll: calcRouteToll(tpl.id, hktDate),
         data_mode: "demo_simulation",
-        nav_links: buildNavLinks(origin, dest, via),
+        nav_links: buildNavLinks(origin, dest),
       };
     });
 
