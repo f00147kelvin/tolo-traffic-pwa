@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v34";
+  const APP_VERSION = "v35";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -435,13 +435,22 @@
     els.openAddRouteBtn.textContent = `➕ 路線 (${(trip.routes || []).length}/${MAX_ROUTES_PER_TRIP})`;
 
     const tabsHtml = trips
-      .map((t) => {
-        const active = t.id === activeTripId ? "active" : "";
+      .map((t, idx) => {
+        const isActive = t.id === activeTripId;
+        const active = isActive ? "active" : "";
+        const moveLeft =
+          isActive && trips.length > 1 && idx > 0
+            ? `<span class="trip-tab-move" data-move-trip-id="${escapeHtml(t.id)}" data-move-dir="-1" role="button" aria-label="向左移動">◀</span>`
+            : "";
+        const moveRight =
+          isActive && trips.length > 1 && idx < trips.length - 1
+            ? `<span class="trip-tab-move" data-move-trip-id="${escapeHtml(t.id)}" data-move-dir="1" role="button" aria-label="向右移動">▶</span>`
+            : "";
         const closeX =
           trips.length > 1
             ? `<span class="trip-tab-x" data-del-trip-id="${escapeHtml(t.id)}" role="button" aria-label="刪除此行程">✕</span>`
             : "";
-        return `<button class="trip-tab ${active}" data-trip-id="${escapeHtml(t.id)}" type="button"><span class="trip-tab-label">${escapeHtml(t.originName)} ➔ ${escapeHtml(t.destName)}</span>${closeX}</button>`;
+        return `<button class="trip-tab ${active}" data-trip-id="${escapeHtml(t.id)}" draggable="${trips.length > 1 ? "true" : "false"}" type="button">${moveLeft}<span class="trip-tab-label">${escapeHtml(t.originName)} ➔ ${escapeHtml(t.destName)}</span>${moveRight}${closeX}</button>`;
       })
       .join("");
     const addBtnHtml =
@@ -449,6 +458,47 @@
         ? `<button class="trip-tab add-trip-tab" id="addTripTabBtn" type="button">＋ 新增行程 (${trips.length}/${MAX_TRIPS})</button>`
         : "";
     els.tripTabsStrip.innerHTML = tabsHtml + addBtnHtml;
+
+    els.tripTabsStrip.querySelectorAll(".trip-tab-move[data-move-trip-id]").forEach((mEl) => {
+      mEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const tid = mEl.dataset.moveTripId;
+        const dir = Number(mEl.dataset.moveDir);
+        const curIdx = trips.findIndex((t) => t.id === tid);
+        const nextIdx = curIdx + dir;
+        if (curIdx < 0 || nextIdx < 0 || nextIdx >= trips.length) return;
+        const [item] = trips.splice(curIdx, 1);
+        trips.splice(nextIdx, 0, item);
+        saveTrips();
+        renderTripTabs();
+        const activeBtn = els.tripTabsStrip.querySelector(`.trip-tab[data-trip-id="${tid}"]`);
+        if (activeBtn && activeBtn.scrollIntoView) activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      });
+    });
+
+    // Desktop drag-and-drop reorder support in addition to mobile ◀ ▶ buttons
+    let draggedTripId = null;
+    els.tripTabsStrip.querySelectorAll(".trip-tab[data-trip-id]").forEach((btn) => {
+      btn.addEventListener("dragstart", () => {
+        draggedTripId = btn.dataset.tripId;
+      });
+      btn.addEventListener("dragover", (e) => {
+        if (draggedTripId && draggedTripId !== btn.dataset.tripId) e.preventDefault();
+      });
+      btn.addEventListener("drop", (e) => {
+        e.preventDefault();
+        const targetId = btn.dataset.tripId;
+        if (!draggedTripId || draggedTripId === targetId) return;
+        const fromIdx = trips.findIndex((t) => t.id === draggedTripId);
+        const toIdx = trips.findIndex((t) => t.id === targetId);
+        if (fromIdx < 0 || toIdx < 0) return;
+        const [moved] = trips.splice(fromIdx, 1);
+        trips.splice(toIdx, 0, moved);
+        draggedTripId = null;
+        saveTrips();
+        renderTripTabs();
+      });
+    });
 
     els.tripTabsStrip.querySelectorAll(".trip-tab-x[data-del-trip-id]").forEach((xEl) => {
       xEl.addEventListener("click", (e) => {
