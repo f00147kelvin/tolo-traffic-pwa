@@ -13,15 +13,54 @@
 
   // All major Hong Kong toll tunnels (2025/2026 official private-car HKT schedules)
   const HK_TUNNEL_DEFS = [
-    { id: "tailam", name: "大欖隧道", kws: ["大欖隧道", "Tai Lam Tunnel"] },
-    { id: "shingmun", name: "城門隧道", kws: ["城門隧道", "Shing Mun Tunnel"] },
-    { id: "lionrock", name: "獅子山隧道", kws: ["獅子山隧道", "Lion Rock Tunnel"] },
-    { id: "tatescairn", name: "大老山隧道", kws: ["大老山隧道", "Tate's Cairn Tunnel"] },
-    { id: "aberdeen", name: "香港仔隧道", kws: ["香港仔隧道", "Aberdeen Tunnel"] },
-    { id: "cht", name: "紅隧", kws: ["海底隧道", "紅磡海底隧道", "Cross-Harbour Tunnel"] },
-    { id: "ehc", name: "東隧", kws: ["東區海底隧道", "Eastern Harbour Crossing"] },
-    { id: "whc", name: "西隧", kws: ["西區海底隧道", "Western Harbour Crossing"] },
+    { id: "tailam", name: "大欖隧道", kws: ["大欖隧道", "Tai Lam Tunnel"], nameKws: ["大欖"] },
+    { id: "shingmun", name: "城門隧道", kws: ["城門隧道", "Shing Mun Tunnel"], nameKws: ["城門", "城隧"] },
+    { id: "lionrock", name: "獅子山隧道", kws: ["獅子山隧道", "Lion Rock Tunnel"], nameKws: ["獅隧", "獅子山"] },
+    { id: "tatescairn", name: "大老山隧道", kws: ["大老山隧道", "Tate's Cairn Tunnel"], nameKws: ["大老山"] },
+    { id: "tsingsha", name: "青沙隧道", kws: ["尖山隧道", "沙田嶺隧道", "大圍隧道", "Eagle's Nest Tunnel", "Sha Tin Heights Tunnel"], nameKws: ["青沙", "尖山", "沙田嶺"] },
+    { id: "aberdeen", name: "香港仔隧道", kws: ["香港仔隧道", "Aberdeen Tunnel"], nameKws: ["香隧", "香港仔隧道"] },
+    { id: "cht", name: "紅隧", kws: ["海底隧道", "紅磡海底隧道", "Cross-Harbour Tunnel"], nameKws: ["紅隧"] },
+    { id: "ehc", name: "東隧", kws: ["東區海底隧道", "Eastern Harbour Crossing"], nameKws: ["東隧"] },
+    { id: "whc", name: "西隧", kws: ["西區海底隧道", "Western Harbour Crossing"], nameKws: ["西隧"] },
   ];
+
+  function detectTunnelsFromText(roadText, routeName) {
+    const rTxt = String(roadText || "");
+    const nTxt = String(routeName || "");
+    return HK_TUNNEL_DEFS.filter(
+      (t) =>
+        t.kws.some((kw) => rTxt.includes(kw)) ||
+        (nTxt && (t.kws.some((kw) => nTxt.includes(kw)) || (t.nameKws || []).some((kw) => nTxt.includes(kw))))
+    ).map((t) => t.id);
+  }
+
+  function enforceGoogleMapsTollFlag(rawUrl, avoidTolls) {
+    const url = String(rawUrl || "").trim();
+    if (!url || !/\/maps\/dir\/.+\/data=/i.test(url)) return url;
+    const flag = avoidTolls ? "!2b1" : "!2b0";
+
+    // Case 1: Already has !2b0 or !2b1 -> swap in place (container element counts stay identical)
+    if (/!2b[01](?=[!?#&]|$)/.test(url)) {
+      return url.replace(/!2b[01](?=[!?#&]|$)/g, flag);
+    }
+
+    const bump4m = (u, delta) =>
+      u.replace(/\/data=!4m(\d+)!4m(\d+)/, (_m, a, b) => `/data=!4m${Number(a) + delta}!4m${Number(b) + delta}`);
+
+    // Case 2: Has !2mN route-options block (e.g. !2m1!11b1!3e0) -> insert !2b0/1 and bump !2mN and !4m counts by +1
+    if (/!2m(\d+)(![^/?#]*!3e\d)/.test(url)) {
+      const out = url.replace(/!2m(\d+)(![^/?#]*!3e\d)/, (_m, n, rest) => `!2m${Number(n) + 1}${flag}${rest}`);
+      return bump4m(out, 1);
+    }
+
+    // Case 3: Ends with !3e0 without !2m block -> insert !2m1!2b0/1 before !3e0 and bump !4m counts by +2
+    if (/!3e0(?=[?#]|$)/.test(url)) {
+      const out = url.replace(/!3e0(?=[?#]|$)/, `!2m1${flag}!3e0`);
+      return bump4m(out, 2);
+    }
+
+    return url;
+  }
 
   function calcTaiLamToll(hktDate) {
     if (hktDate.getDay() === 0) return { toll: 18, label: "周日" };
@@ -83,6 +122,9 @@
       } else if (tid === "tatescairn") {
         total += 20;
         parts.push("大老山$20");
+      } else if (tid === "tsingsha") {
+        total += 8;
+        parts.push("青沙$8");
       } else if (tid === "aberdeen") {
         total += 8;
         parts.push("香隧$8");
@@ -569,11 +611,12 @@
       }
     }
 
-    // 4. Detect Hong Kong toll tunnels strictly from traced steps & matched detectors (respects avoidTolls!)
+    // 4. Detect actual Hong Kong toll tunnels from traced steps, detectors & user route name.
+    // Universal rule: if a route physically uses ANY toll tunnel, it IS a toll route (never suppress tolls & always enforce !2b0 in Google Maps!).
     const allText = [...(traced.stepRoads || []), ...matchedDets.map((d) => d.roadClean)].join(" ");
-    const tunnels = meta.avoidTolls
-      ? []
-      : HK_TUNNEL_DEFS.filter((t) => t.kws.some((kw) => allText.includes(kw))).map((t) => t.id);
+    const tunnels = detectTunnelsFromText(allText, meta.customName || "");
+    const effectiveAvoidTolls = tunnels.length === 0 && !!meta.avoidTolls;
+    const finalGmapsUrl = enforceGoogleMapsTollFlag(meta.cleanUrl, effectiveAvoidTolls);
 
     // Detect suspicious U-turn / out-of-order intermediate stop (e.g., distance > 2.3x straight line & > 45km)
     const pStart = traced.polyline[0];
@@ -623,7 +666,8 @@
       short_name: finalName.slice(0, 10),
       baseline_minutes: traced.baseline_minutes,
       distance_km: traced.distance_km,
-      gmaps_url: meta.cleanUrl,
+      gmaps_url: finalGmapsUrl,
+      avoid_tolls: effectiveAvoidTolls,
       eta_stops: etaStops,
       tunnels,
       incident_kws: incidentKws.slice(0, 14),
@@ -632,7 +676,7 @@
       curated_cameras: curatedCameras,
       _preview: {
         engine: traced.engine || "valhalla",
-        avoidTolls: !!meta.avoidTolls,
+        avoidTolls: effectiveAvoidTolls,
         roadsChain: distinctRoads.join(" ➔ ") || (traced.stepRoads || []).slice(0, 5).join(" ➔ "),
         loopWarning,
       },
@@ -822,6 +866,8 @@
     compileCustomRoute,
     evaluateCustomRoute,
     calcTunnelsToll,
+    detectTunnelsFromText,
+    enforceGoogleMapsTollFlag,
     shortenSpotName,
     encodeTripShare,
     decodeTripShare,
