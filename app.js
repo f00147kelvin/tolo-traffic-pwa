@@ -1,6 +1,8 @@
 (() => {
-  const APP_VERSION = "v62";
+  const APP_VERSION = "v63";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
+  const QUICK_TAB_ID = "__quick__";
+  const QUICK_ROUTE_KEY = "hk_traffic_quick_route_v1";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
   const ACTIVE_TRIP_KEY = "hk_traffic_active_trip_v31";
@@ -189,6 +191,16 @@
     installBanner: document.getElementById("installBanner"),
     installPwaBtn: document.getElementById("installPwaBtn"),
     tripTabsStrip: document.getElementById("tripTabsStrip"),
+    routeHeaderBar: document.getElementById("routeHeaderBar"),
+    quickCheckPanel: document.getElementById("quickCheckPanel"),
+    quickUrlInput: document.getElementById("quickUrlInput"),
+    quickPasteBtn: document.getElementById("quickPasteBtn"),
+    quickAnalyzeBtn: document.getElementById("quickAnalyzeBtn"),
+    quickFlipTollBtn: document.getElementById("quickFlipTollBtn"),
+    quickClearBtn: document.getElementById("quickClearBtn"),
+    quickStatusBox: document.getElementById("quickStatusBox"),
+    quickShortLinkHelper: document.getElementById("quickShortLinkHelper"),
+    quickOpenShortLinkBtn: document.getElementById("quickOpenShortLinkBtn"),
     originLabel: document.getElementById("originLabel"),
     destLabel: document.getElementById("destLabel"),
     openAddRouteBtn: document.getElementById("openAddRouteBtn"),
@@ -269,7 +281,39 @@
     toastBanner: document.getElementById("toastBanner"),
   };
 
+  function loadQuickRoute() {
+    try {
+      const raw = localStorage.getItem(QUICK_ROUTE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.gmaps_url) return parsed;
+      }
+    } catch {}
+    return null;
+  }
+
+  let quickRoute = loadQuickRoute();
+
+  function saveQuickRoute() {
+    try {
+      if (quickRoute) localStorage.setItem(QUICK_ROUTE_KEY, JSON.stringify(quickRoute));
+      else localStorage.removeItem(QUICK_ROUTE_KEY);
+    } catch {}
+  }
+
+  function isQuickMode() {
+    return activeTripId === QUICK_TAB_ID;
+  }
+
   function getActiveTrip() {
+    if (isQuickMode()) {
+      return {
+        id: QUICK_TAB_ID,
+        originName: "快速查詢",
+        destName: "貼上連結即睇",
+        routes: quickRoute ? [quickRoute] : [],
+      };
+    }
     return trips.find((t) => t.id === activeTripId) || trips[0];
   }
 
@@ -575,12 +619,34 @@
     return hkCatalogCache;
   }
 
-  function renderTripTabs() {
-    const trip = getActiveTrip();
-    els.originLabel.textContent = trip.originName;
-    els.destLabel.textContent = trip.destName;
-    els.openAddRouteBtn.textContent = `➕ 路線 (${(trip.routes || []).length}/${MAX_ROUTES_PER_TRIP})`;
+  function syncQuickPanelUI() {
+    const qm = isQuickMode();
+    if (els.routeHeaderBar) els.routeHeaderBar.style.display = qm ? "none" : "flex";
+    if (els.quickCheckPanel) els.quickCheckPanel.classList.toggle("show", qm);
+    if (!qm) return;
+    if (els.quickClearBtn) els.quickClearBtn.style.display = quickRoute ? "inline-block" : "none";
+    if (els.quickFlipTollBtn) {
+      if (quickRoute) {
+        const hasToll = (quickRoute.tunnels || []).length > 0;
+        els.quickFlipTollBtn.textContent = hasToll ? "🆓 改行免費路" : "💰 改行收費隧道";
+        els.quickFlipTollBtn.style.display = "inline-block";
+      } else {
+        els.quickFlipTollBtn.style.display = "none";
+      }
+    }
+  }
 
+  function renderTripTabs() {
+    const qm = isQuickMode();
+    const trip = getActiveTrip();
+    if (!qm) {
+      els.originLabel.textContent = trip.originName;
+      els.destLabel.textContent = trip.destName;
+      els.openAddRouteBtn.textContent = `➕ 路線 (${(trip.routes || []).length}/${MAX_ROUTES_PER_TRIP})`;
+    }
+    syncQuickPanelUI();
+
+    const quickTabHtml = `<button class="trip-tab quick-trip-tab ${qm ? "active" : ""}" id="quickTripTabBtn" type="button">⚡ 快速查詢</button>`;
     const tabsHtml = trips
       .map((t, idx) => {
         const isActive = t.id === activeTripId;
@@ -604,7 +670,25 @@
       trips.length < MAX_TRIPS
         ? `<button class="trip-tab add-trip-tab" id="addTripTabBtn" type="button">＋ 新增行程 (${trips.length}/${MAX_TRIPS})</button>`
         : "";
-    els.tripTabsStrip.innerHTML = tabsHtml + addBtnHtml;
+    els.tripTabsStrip.innerHTML = quickTabHtml + tabsHtml + addBtnHtml;
+
+    const quickBtn = document.getElementById("quickTripTabBtn");
+    if (quickBtn) {
+      quickBtn.addEventListener("click", () => {
+        if (activeTripId === QUICK_TAB_ID) {
+          if (els.quickUrlInput) els.quickUrlInput.focus();
+          return;
+        }
+        activeTripId = QUICK_TAB_ID;
+        currentDemo = "";
+        syncDemoButtons();
+        renderTripTabs();
+        runCheck(true);
+        if (!quickRoute && els.quickUrlInput) {
+          setTimeout(() => els.quickUrlInput.focus(), 80);
+        }
+      });
+    }
 
     els.tripTabsStrip.querySelectorAll(".trip-tab-move[data-move-trip-id]").forEach((mEl) => {
       mEl.addEventListener("click", (e) => {
@@ -999,6 +1083,11 @@
 
     const routes = data.routes || [];
     if (routes.length === 0) {
+      if (isQuickMode()) {
+        els.routesList.innerHTML = "";
+        els.footerMeta.textContent = `${APP_VERSION} · 貼上 Google Maps 分享連結即睇實時車速、隧道費及 CCTV`;
+        return;
+      }
       els.routesList.innerHTML = `
         <div class="empty-trip-card">
           <p>呢個行程仲未有行車路線。<br/>撳下面貼上 Google Maps 分享連結（最多可加 ${MAX_ROUTES_PER_TRIP} 條），即刻自動配對全港實時車速同高清 CCTV！</p>
@@ -1571,6 +1660,139 @@
   }
 
   els.analyzeAndAddRouteBtn.addEventListener("click", () => runRouteAnalysis(null));
+
+  // --- Instant Paste-Link-Only Quick Check Analyzer (Far-Left Tab) ---
+  function setQuickStatus(msg, cls) {
+    if (!els.quickStatusBox) return;
+    if (!msg) {
+      els.quickStatusBox.className = "form-status-box";
+      els.quickStatusBox.textContent = "";
+      return;
+    }
+    els.quickStatusBox.className = `form-status-box show ${cls || ""}`;
+    els.quickStatusBox.textContent = msg;
+  }
+
+  let quickAnalyzing = false;
+
+  async function runQuickLinkCheck(overrideAvoidTolls = null) {
+    if (quickAnalyzing) return;
+    const rawUrl = (els.quickUrlInput && els.quickUrlInput.value.trim()) || (quickRoute && quickRoute.gmaps_url) || "";
+    if (!rawUrl) {
+      setQuickStatus("請直接貼上 Google Maps 分享路徑連結。", "err");
+      return;
+    }
+
+    quickAnalyzing = true;
+    if (els.quickShortLinkHelper) els.quickShortLinkHelper.classList.remove("show");
+    if (els.quickAnalyzeBtn) {
+      els.quickAnalyzeBtn.disabled = true;
+      els.quickAnalyzeBtn.textContent = "⏳ 正在分析路線及配對 CCTV...";
+    }
+    setQuickStatus("正在解析 Google Maps 連結...", "");
+
+    try {
+      const parsed = await Engine.expandAndParseMapsUrl(rawUrl, (st) => setQuickStatus(st, ""));
+      const catalog = await ensureHkCatalog();
+      const autoNeedsToll = Engine.inferStopsRequireTolls
+        ? Engine.inferStopsRequireTolls(catalog, parsed.stops, "")
+        : false;
+      const effectiveAvoidTolls =
+        typeof overrideAvoidTolls === "boolean" ? overrideAvoidTolls : autoNeedsToll ? false : parsed.avoidTolls;
+      const traced = await Engine.traceDrivingRoute(parsed.stops, effectiveAvoidTolls, (st) => setQuickStatus(st, ""));
+      setQuickStatus("正在配對同向實時車速及高清 CCTV...", "");
+      const compiled = Engine.compileCustomRoute(catalog, traced, {
+        cleanUrl: parsed.cleanUrl,
+        avoidTolls: effectiveAvoidTolls,
+        customName: "",
+      });
+      delete compiled._preview;
+      quickRoute = compiled;
+      saveQuickRoute();
+      setQuickStatus("", "");
+      activeTripId = QUICK_TAB_ID;
+      currentDemo = "";
+      renderTripTabs();
+      await runCheck(true);
+      showToast(`⚡ 已載入：${compiled.name}`);
+    } catch (err) {
+      setQuickStatus(err.message || "解析失敗，請確認貼上嘅係完整 Google Maps 分享連結。", "err");
+      if (err && err.code === "SHORT_LINK_NEEDS_EXPAND" && err.shortUrl && els.quickShortLinkHelper) {
+        els.quickOpenShortLinkBtn.href = err.shortUrl;
+        els.quickShortLinkHelper.classList.add("show");
+      }
+    } finally {
+      quickAnalyzing = false;
+      if (els.quickAnalyzeBtn) {
+        els.quickAnalyzeBtn.disabled = false;
+        els.quickAnalyzeBtn.textContent = "🔍 即睇路況及 CCTV";
+      }
+    }
+  }
+
+  if (els.quickAnalyzeBtn) {
+    els.quickAnalyzeBtn.addEventListener("click", () => runQuickLinkCheck(null));
+  }
+
+  if (els.quickUrlInput) {
+    els.quickUrlInput.addEventListener("paste", () => {
+      setTimeout(() => {
+        const val = els.quickUrlInput.value.trim();
+        if (/https?:\/\/\S*(google\.com\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(val)) {
+          runQuickLinkCheck(null);
+        }
+      }, 60);
+    });
+    els.quickUrlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runQuickLinkCheck(null);
+      }
+    });
+  }
+
+  if (els.quickPasteBtn) {
+    els.quickPasteBtn.addEventListener("click", async () => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const txt = (await navigator.clipboard.readText()).trim();
+          if (txt) {
+            els.quickUrlInput.value = txt;
+            runQuickLinkCheck(null);
+            return;
+          }
+          showToast("剪貼簿目前係空嘅，請先喺 Google Maps 複製分享連結");
+          return;
+        }
+      } catch {}
+      els.quickUrlInput.focus();
+      showToast("請長按左邊輸入框貼上 Google Maps 連結");
+    });
+  }
+
+  if (els.quickFlipTollBtn) {
+    els.quickFlipTollBtn.addEventListener("click", () => {
+      if (!quickRoute) return;
+      const curHasToll = (quickRoute.tunnels || []).length > 0;
+      if (els.quickUrlInput && !els.quickUrlInput.value.trim()) {
+        els.quickUrlInput.value = quickRoute.gmaps_url || "";
+      }
+      runQuickLinkCheck(curHasToll);
+    });
+  }
+
+  if (els.quickClearBtn) {
+    els.quickClearBtn.addEventListener("click", () => {
+      quickRoute = null;
+      saveQuickRoute();
+      if (els.quickUrlInput) els.quickUrlInput.value = "";
+      setQuickStatus("", "");
+      if (els.quickShortLinkHelper) els.quickShortLinkHelper.classList.remove("show");
+      syncQuickPanelUI();
+      runCheck(true);
+      if (els.quickUrlInput) els.quickUrlInput.focus();
+    });
+  }
 
   els.confirmAddRouteBtn.addEventListener("click", () => {
     if (!pendingCompiledRoute) return;
