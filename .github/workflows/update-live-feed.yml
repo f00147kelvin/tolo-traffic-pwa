@@ -285,6 +285,27 @@ jobs:
           except Exception as e:
               print("Speed detectors error:", e)
 
+          try:
+              class _NoRedir(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self, req, fp, code, msg, headers, newurl):
+                      return None
+              opener = urllib.request.build_opener(_NoRedir)
+              r_url = "https://maps.app.goo.gl/6KhkGDRHp46kYJJ29"
+              for step_i in range(5):
+                  try:
+                      req = urllib.request.Request(r_url, headers={"User-Agent": "Mozilla/5.0"})
+                      resp = opener.open(req, timeout=10)
+                      print(f"GMAPS_STEP_{step_i}: {resp.status} {resp.geturl()}")
+                      break
+                  except urllib.error.HTTPError as he:
+                      loc = he.headers.get("Location")
+                      print(f"GMAPS_STEP_{step_i}: {he.code} -> {loc}")
+                      if not loc:
+                          break
+                      r_url = loc
+          except Exception as e:
+              print("GMAPS_RESOLVE_ERR:", e)
+
           out = {
               "updated_at": now.isoformat(),
               "updated_at_display": now.strftime("%H:%M"),
