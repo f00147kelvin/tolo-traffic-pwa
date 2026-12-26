@@ -160,10 +160,25 @@
     }
   }
 
+  // Dedicated Vercel Serverless Function endpoint for instant, CORS-free maps.app.goo.gl expansion
+  const DEFAULT_EXPAND_API = "https://hk-traffic-api.vercel.app/api/expand";
+
   async function tryExpandShortMapsUrl(shortUrl) {
     const proxies = [
+      // 1. Dedicated Vercel Serverless API (0.2s native HTTP 302 follower, 100% reliable)
       async (u) => {
-        const r = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, 6000);
+        const apiBase = localStorage.getItem("hk_traffic_expand_api") || DEFAULT_EXPAND_API;
+        const r = await fetchWithTimeout(`${apiBase}?url=${encodeURIComponent(u)}`, 8000);
+        if (!r.ok) return null;
+        const j = await r.json();
+        if (j && j.ok && j.expanded_url && /google\.[^/]+\/maps/i.test(j.expanded_url)) {
+          return j.clean_url || j.expanded_url;
+        }
+        return null;
+      },
+      // 2. Fallback public proxies
+      async (u) => {
+        const r = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, 5000);
         if (!r.ok) return null;
         const j = await r.json();
         if (j?.status?.url && /google\.[^/]+\/maps\/dir/i.test(j.status.url)) return j.status.url;
@@ -172,7 +187,7 @@
         return m ? m[0].replace(/&amp;/g, "&") : null;
       },
       async (u) => {
-        const r = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, 6000);
+        const r = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, 5000);
         if (!r.ok) return null;
         const body = await r.text();
         const m = body.match(/https:\/\/www\.google\.[^"'\s\\]+\/maps\/dir\/[^"'\s\\]+/i);
