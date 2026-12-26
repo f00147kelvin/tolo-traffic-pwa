@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest?v=55" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png?v=55" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=55" />
-  <link rel="stylesheet" href="./styles.css?v=56" />
+  <link rel="stylesheet" href="./styles.css?v=57" />
 </head>
 <body>
   <main class="app-shell">
@@ -24,6 +24,11 @@
           <div class="brand-sub" id="lastCheckedText">載入中...</div>
         </div>
       </div>
+      <button class="toll-pill-btn" id="openTollBoardBtn" type="button" aria-label="實時分時段隧道費">
+        <span class="toll-pill-dot" id="tollPillDot"></span>
+        <span class="toll-pill-icon" id="tollPillIcon">🚗</span>
+        <span class="toll-pill-text">隧道費</span>
+      </button>
       <div class="topbar-actions">
         <button class="refresh-top-btn" id="topRefreshBtn" aria-label="重新整理">🔄 更新</button>
         <button class="icon-btn" id="openSettingsBtn" aria-label="設定">⚙️</button>
@@ -176,6 +181,20 @@
     </div>
   </div>
 
+  <!-- Real-Time Time-Varying Tunnel Toll Board Modal -->
+  <div class="modal-backdrop" id="tollBoardModal">
+    <div class="modal-sheet">
+      <div class="modal-header" style="margin-bottom:8px;">
+        <h3>🚧 分時段隧道實時收費</h3>
+        <button class="icon-btn" id="closeTollBoardBtn" aria-label="關閉">✕</button>
+      </div>
+      <div class="toll-board-clock" id="tollBoardClock">🕒 計算中...</div>
+      <div class="vehicle-picker-row" id="vehiclePickerRow" role="tablist" aria-label="選擇車種"></div>
+      <div class="toll-board-list" id="tollBoardList"></div>
+      <div class="toll-board-footnote">按運輸署易通行（HKeToll）官方分時段收費表實時計算，以過收費點時間為準。固定收費隧道（城隧／獅隧／青沙／香隧 $8、大老山 $20）不隨時間變動。</div>
+    </div>
+  </div>
+
   <!-- CCTV Zoom Modal -->
   <div class="modal-backdrop" id="cctvModal">
     <div class="modal-sheet">
@@ -217,7 +236,7 @@
 
   <div class="toast-banner" id="toastBanner"></div>
 
-  <script src="./route-engine.js?v=56"></script>
-  <script src="./app.js?v=56"></script>
+  <script src="./route-engine.js?v=57"></script>
+  <script src="./app.js?v=57"></script>
 </body>
 </html>
