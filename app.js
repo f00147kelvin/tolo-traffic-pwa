@@ -36,6 +36,7 @@
       baseline_minutes: 29,
       distance_km: 32.5,
       via: [{ lat: 22.4265, lng: 114.2055 }],
+      gmaps_direct_url: { yl_to_tw: "https://maps.app.goo.gl/b7KLjpWwvHNWf5EH8" },
       nav_waypoint: { yl_to_tw: "吐露港公路, 香港", tw_to_yl: "吐露港公路, 香港" },
       keywords: ["吐露港", "粉嶺公路", "新田公路", "元洲仔", "科學園", "馬料水", "大埔公路沙田段", "康樂園", "白石角", "沙田馬場"],
     },
@@ -264,17 +265,21 @@
     return /Android/i.test(navigator.userAgent || "");
   }
 
-  function buildNavLinks(origin, dest, singleWaypoint) {
-    // Option B: 1 single key highway waypoint to force Google Maps onto the chosen route
-    const gObj = {
-      api: "1",
-      origin: origin.gmaps_query || `${origin.lat},${origin.lng}`,
-      destination: dest.gmaps_query || `${dest.lat},${dest.lng}`,
-      travelmode: "driving",
-    };
-    if (singleWaypoint) gObj.waypoints = singleWaypoint;
-    const gParams = new URLSearchParams(gObj);
-    const gWebUrl = `https://www.google.com/maps/dir/?${gParams.toString()}`;
+  function buildNavLinks(origin, dest, singleWaypoint, directGmapsUrl) {
+    let gWebUrl;
+    if (directGmapsUrl) {
+      gWebUrl = directGmapsUrl;
+    } else {
+      const gObj = {
+        api: "1",
+        origin: origin.gmaps_query || `${origin.lat},${origin.lng}`,
+        destination: dest.gmaps_query || `${dest.lat},${dest.lng}`,
+        travelmode: "driving",
+      };
+      if (singleWaypoint) gObj.waypoints = singleWaypoint;
+      gWebUrl = `https://www.google.com/maps/dir/?${new URLSearchParams(gObj).toString()}`;
+    }
+
     const wParams = new URLSearchParams({
       ll: `${dest.lat},${dest.lng}`,
       navigate: "yes",
@@ -282,8 +287,9 @@
     const wWebUrl = `https://waze.com/ul?${wParams.toString()}`;
 
     if (isAndroid()) {
+      const gStripped = gWebUrl.replace(/^https?:\/\//i, "");
       const gIntent =
-        `intent://www.google.com/maps/dir/?${gParams.toString()}` +
+        `intent://${gStripped}` +
         `#Intent;scheme=https;package=com.google.android.apps.maps;` +
         `S.browser_fallback_url=${encodeURIComponent(gWebUrl)};end`;
       const wIntent =
@@ -374,6 +380,7 @@
     const key = (prefs.gmapsKey || "").trim();
     const makeBase = (tpl) => {
       const wp = tpl.nav_waypoint ? tpl.nav_waypoint[prefs.direction] : "";
+      const directUrl = tpl.gmaps_direct_url ? tpl.gmaps_direct_url[prefs.direction] : "";
       return {
         id: tpl.id,
         name: tpl.name,
@@ -385,7 +392,7 @@
         distance_km: tpl.distance_km,
         toll: calcRouteToll(tpl.id, hktDate),
         data_mode: "baseline_estimate",
-        nav_links: buildNavLinks(origin, dest, wp),
+        nav_links: buildNavLinks(origin, dest, wp, directUrl),
       };
     };
 
@@ -610,6 +617,7 @@
     const routes = ROUTE_TEMPLATES.map((tpl) => {
       const [live, base] = times[tpl.id];
       const wp = tpl.nav_waypoint ? tpl.nav_waypoint[prefs.direction] : "";
+      const directUrl = tpl.gmaps_direct_url ? tpl.gmaps_direct_url[prefs.direction] : "";
       return {
         id: tpl.id,
         name: tpl.name,
@@ -621,7 +629,7 @@
         distance_km: tpl.distance_km,
         toll: calcRouteToll(tpl.id, hktDate),
         data_mode: "demo_simulation",
-        nav_links: buildNavLinks(origin, dest, wp),
+        nav_links: buildNavLinks(origin, dest, wp, directUrl),
       };
     });
 
