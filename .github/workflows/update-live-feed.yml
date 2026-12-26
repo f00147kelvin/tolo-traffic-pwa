@@ -290,7 +290,7 @@ jobs:
                   def redirect_request(self, req, fp, code, msg, headers, newurl):
                       return None
               opener = urllib.request.build_opener(_NoRedir)
-              r_url = "https://maps.app.goo.gl/6KhkGDRHp46kYJJ29"
+              r_url = "https://maps.app.goo.gl/iUTRyqutRJ2NNoF26"
               for step_i in range(5):
                   try:
                       req = urllib.request.Request(r_url, headers={"User-Agent": "Mozilla/5.0"})
@@ -305,6 +305,26 @@ jobs:
                       r_url = loc
           except Exception as e:
               print("GMAPS_RESOLVE_ERR:", e)
+
+          try:
+              cam_xml = urllib.request.urlopen(urllib.request.Request("https://static.data.gov.hk/td/traffic-snapshot-images/code/Traffic_Camera_Locations_Tc.xml", headers=HEADERS), timeout=15).read().decode("utf-8", errors="replace")
+              croot = ET.fromstring(cam_xml)
+              cands = []
+              for img in croot.findall(".//image"):
+                  key = (img.findtext("key") or "").strip()
+                  desc = (img.findtext("description") or "").strip()
+                  if any(k in desc for k in ("元朗公路", "屯門公路", "深井", "轉車站", "小欖", "三聖", "新墟", "汀九", "荃灣路")):
+                      cands.append((key, desc))
+              print(f"CCTV_CANDS_COUNT={len(cands)}")
+              for key, desc in cands[:40]:
+                  try:
+                      b = urllib.request.urlopen(urllib.request.Request(f"https://tdcctv.data.one.gov.hk/{key}.JPG", headers=HEADERS), timeout=6).read()
+                      if len(b) > 7000:
+                          print(f"CCTV_OK: {key} | {len(b)}B | {desc}")
+                  except Exception:
+                      pass
+          except Exception as e:
+              print("CCTV_PROBE_ERR:", e)
 
           out = {
               "updated_at": now.isoformat(),
