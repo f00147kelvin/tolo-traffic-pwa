@@ -1981,22 +1981,22 @@ body {
 }
 
 /* ==========================================================================
-   Car Cockpit Ambient Lighting Visual Layers (MBUX / iDrive Style)
+   Car Cockpit Ambient Lighting Visual Layers (MBUX / iDrive High-Luminance)
    ========================================================================== */
 :root {
   --amb-c1: #38bdf8;
   --amb-c2: #10b981;
   --amb-grad: linear-gradient(90deg, #f59e0b, #10b981, #38bdf8, #a855f7, #f59e0b);
-  --amb-alpha: 0.72;
+  --amb-alpha: 0.92;
   --amb-beat: 1;
 }
 
 body.amb-lvl-low {
-  --amb-alpha: 0.42;
+  --amb-alpha: 0.62;
 }
 
 body.amb-lvl-med {
-  --amb-alpha: 0.72;
+  --amb-alpha: 0.9;
 }
 
 body.amb-lvl-high {
@@ -2021,10 +2021,13 @@ body.ambient-on .ambient-layer {
   top: 0;
   left: 0;
   right: 0;
-  height: 3.5px;
-  background: linear-gradient(90deg, var(--amb-c1), var(--amb-c2), var(--amb-c1));
-  box-shadow: 0 0 14px var(--amb-c1), 0 0 28px var(--amb-c2);
-  opacity: calc(0.9 * var(--amb-beat));
+  height: 5px;
+  background: linear-gradient(90deg, var(--amb-c1), #ffffff 50%, var(--amb-c2));
+  box-shadow:
+    0 0 12px var(--amb-c1),
+    0 0 28px var(--amb-c1),
+    0 0 54px var(--amb-c2);
+  opacity: min(1, calc(0.95 * var(--amb-beat)));
 }
 
 .ambient-top-wash {
@@ -2032,19 +2035,62 @@ body.ambient-on .ambient-layer {
   top: 0;
   left: 0;
   right: 0;
-  height: 92px;
-  background: radial-gradient(ellipse 80% 100% at 50% 0%, color-mix(in srgb, var(--amb-c1) 34%, transparent), transparent 76%);
-  opacity: calc(0.85 * var(--amb-beat));
+  height: 155px;
+  background: radial-gradient(
+    ellipse 92% 100% at 50% 0%,
+    color-mix(in srgb, var(--amb-c1) 58%, transparent),
+    color-mix(in srgb, var(--amb-c2) 22%, transparent) 48%,
+    transparent 82%
+  );
+  opacity: min(1, calc(0.92 * var(--amb-beat)));
 }
 
 .ambient-side-aura {
   position: fixed;
   inset: 0;
   box-shadow:
-    inset 3px 0 18px color-mix(in srgb, var(--amb-c1) 36%, transparent),
-    inset -3px 0 18px color-mix(in srgb, var(--amb-c2) 36%, transparent),
-    inset 0 -3px 16px color-mix(in srgb, var(--amb-c2) 28%, transparent);
-  opacity: calc(0.8 * var(--amb-beat));
+    inset 5px 0 32px color-mix(in srgb, var(--amb-c1) 70%, transparent),
+    inset -5px 0 32px color-mix(in srgb, var(--amb-c2) 70%, transparent),
+    inset 0 -6px 34px color-mix(in srgb, var(--amb-c2) 58%, transparent);
+  opacity: min(1, calc(0.95 * var(--amb-beat)));
+}
+
+/* Crisp glowing left & right door-trim LED light-pipes */
+.ambient-side-aura::before,
+.ambient-side-aura::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  pointer-events: none;
+}
+
+.ambient-side-aura::before {
+  left: 0;
+  background: linear-gradient(180deg, var(--amb-c1), var(--amb-c2), var(--amb-c1));
+  box-shadow: 0 0 14px var(--amb-c1), 0 0 28px var(--amb-c1);
+}
+
+.ambient-side-aura::after {
+  right: 0;
+  background: linear-gradient(180deg, var(--amb-c2), var(--amb-c1), var(--amb-c2));
+  box-shadow: 0 0 14px var(--amb-c2), 0 0 28px var(--amb-c2);
+}
+
+body.amb-lvl-high .ambient-top-strip {
+  height: 6px;
+  box-shadow:
+    0 0 16px #ffffff,
+    0 0 34px var(--amb-c1),
+    0 0 70px var(--amb-c2);
+}
+
+body.amb-lvl-high .ambient-side-aura {
+  box-shadow:
+    inset 8px 0 46px color-mix(in srgb, var(--amb-c1) 86%, transparent),
+    inset -8px 0 46px color-mix(in srgb, var(--amb-c2) 86%, transparent),
+    inset 0 -8px 46px color-mix(in srgb, var(--amb-c2) 74%, transparent);
 }
 
 /* Flowing Multi-Color Gradient Mode */
@@ -2073,24 +2119,24 @@ body.amb-gradient .ambient-side-aura {
 body.amb-breathe .ambient-top-strip,
 body.amb-breathe .ambient-top-wash,
 body.amb-breathe .ambient-side-aura {
-  animation: ambBreathe 3.6s ease-in-out infinite;
+  animation: ambBreathe 3.2s ease-in-out infinite;
 }
 
 @keyframes ambBreathe {
-  0%, 100% { opacity: 0.25; }
+  0%, 100% { opacity: 0.32; }
   50% { opacity: 1; }
 }
 
 /* Music Mode: Sleek 5-bar Live Spectrum Indicator at Top Center */
 .ambient-eq-dock {
   position: fixed;
-  top: 5px;
+  top: 7px;
   left: 50%;
   transform: translateX(-50%);
   display: none;
   align-items: flex-end;
   gap: 3px;
-  height: 12px;
+  height: 14px;
   padding: 0 6px;
 }
 
@@ -2099,31 +2145,39 @@ body.amb-breathe .ambient-side-aura {
 }
 
 .ambient-eq-bar {
-  width: 3px;
-  height: 12px;
+  width: 3.5px;
+  height: 14px;
   border-radius: 999px;
-  background: linear-gradient(180deg, var(--amb-c1), var(--amb-c2));
-  box-shadow: 0 0 6px var(--amb-c1);
+  background: linear-gradient(180deg, #ffffff, var(--amb-c1), var(--amb-c2));
+  box-shadow: 0 0 10px var(--amb-c1);
   transform-origin: bottom center;
   transform: scaleY(0.25);
   transition: transform 0.06s linear;
 }
 
 /* Synced Cockpit Card Rim Accents when Ambient Light is ON */
+body.ambient-on .route-card {
+  border-color: color-mix(in srgb, var(--amb-c2) 42%, var(--border));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--amb-c2) 14%, transparent);
+}
+
 body.ambient-on .route-card.recommended {
-  border-color: color-mix(in srgb, var(--amb-c1) 75%, transparent);
+  border-width: 1.5px;
+  border-color: color-mix(in srgb, var(--amb-c1) 92%, #ffffff);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--amb-c1) 28%, transparent),
-    0 4px 20px color-mix(in srgb, var(--amb-c1) 20%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--amb-c1) 45%, transparent),
+    0 0 28px color-mix(in srgb, var(--amb-c1) 38%, transparent),
+    inset 0 1px 18px color-mix(in srgb, var(--amb-c1) 20%, transparent);
 }
 
 body.ambient-on .route-header {
-  border-color: color-mix(in srgb, var(--amb-c2) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--amb-c1) 62%, var(--border));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--amb-c1) 20%, transparent);
 }
 
 body.ambient-on .toll-pill-btn {
-  border-color: color-mix(in srgb, var(--amb-c1) 58%, transparent);
-  box-shadow: 0 2px 12px color-mix(in srgb, var(--amb-c1) 22%, transparent);
+  border-color: color-mix(in srgb, var(--amb-c1) 78%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--amb-c1) 36%, transparent);
 }
 
 body.amb-gradient .route-card.recommended {
@@ -2132,16 +2186,16 @@ body.amb-gradient .route-card.recommended {
 
 @keyframes ambCardPulse {
   0%, 100% {
-    border-color: rgba(245, 158, 11, 0.72);
-    box-shadow: 0 4px 20px rgba(245, 158, 11, 0.2);
+    border-color: rgba(245, 158, 11, 0.92);
+    box-shadow: 0 0 28px rgba(245, 158, 11, 0.36), inset 0 1px 18px rgba(245, 158, 11, 0.2);
   }
   33% {
-    border-color: rgba(16, 185, 129, 0.75);
-    box-shadow: 0 4px 20px rgba(16, 185, 129, 0.22);
+    border-color: rgba(16, 185, 129, 0.95);
+    box-shadow: 0 0 28px rgba(16, 185, 129, 0.38), inset 0 1px 18px rgba(16, 185, 129, 0.2);
   }
   66% {
-    border-color: rgba(56, 189, 248, 0.78);
-    box-shadow: 0 4px 20px rgba(56, 189, 248, 0.24);
+    border-color: rgba(56, 189, 248, 0.95);
+    box-shadow: 0 0 30px rgba(56, 189, 248, 0.42), inset 0 1px 18px rgba(56, 189, 248, 0.22);
   }
 }
 
