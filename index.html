@@ -9,7 +9,7 @@
   <title>香港路況通｜多行程實時路線比較</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=35" />
+  <link rel="stylesheet" href="./styles.css?v=36" />
 </head>
 <body>
   <main class="app-shell">
@@ -88,6 +88,13 @@
       <div style="display:flex;gap:8px;margin-top:6px;">
         <button class="save-btn" id="saveTripBtn" style="flex:1;margin-top:0;">💾 儲存行程</button>
         <button class="mini-action-btn danger" id="deleteTripBtn" type="button" style="display:none;padding:0 14px;border-radius:12px;">🗑 刪除行程</button>
+      </div>
+      <div id="manualImportWrap" style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.16);display:none;">
+        <div class="form-field" style="margin-bottom:6px;">
+          <label for="manualImportInput">📥 或貼上朋友 WhatsApp 分享嘅行程連結直接匯入</label>
+          <textarea class="form-textarea" id="manualImportInput" style="min-height:54px;" placeholder="直接貼上成段 WhatsApp 分享訊息或 ?import=... 連結"></textarea>
+        </div>
+        <button class="mini-action-btn primary" id="manualImportBtn" type="button" style="width:100%;padding:9px;font-size:12.5px;">📥 解析並匯入此分享行程</button>
       </div>
     </div>
   </div>
@@ -179,9 +186,25 @@
     </div>
   </div>
 
+  <!-- In-App Share Import Modal (works reliably even inside WhatsApp Custom Tabs / WebView!) -->
+  <div class="modal-backdrop" id="importTripModal" style="align-items:center;">
+    <div class="modal-sheet" style="border-radius:18px;max-width:440px;">
+      <div class="modal-header">
+        <h3>📥 匯入分享行程</h3>
+        <button class="icon-btn" id="closeImportTripBtn" aria-label="關閉">✕</button>
+      </div>
+      <div id="importTripSummary" style="font-size:13.5px;color:#e2e8f0;line-height:1.5;margin-bottom:10px;"></div>
+      <div class="form-status-box" id="importTripStatus"></div>
+      <div style="display:flex;gap:8px;">
+        <button class="save-btn" id="confirmImportTripBtn" style="flex:1;margin-top:0;">✅ 立即匯入</button>
+        <button class="mini-action-btn" id="cancelImportTripBtn" type="button" style="padding:0 16px;border-radius:12px;">取消</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast-banner" id="toastBanner"></div>
 
-  <script src="./route-engine.js?v=35"></script>
-  <script src="./app.js?v=35"></script>
+  <script src="./route-engine.js?v=36"></script>
+  <script src="./app.js?v=36"></script>
 </body>
 </html>
