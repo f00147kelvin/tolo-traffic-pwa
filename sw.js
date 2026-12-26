@@ -1,9 +1,10 @@
-const CACHE_NAME = "tolo-static-pwa-v30";
+const CACHE_NAME = "tolo-static-pwa-v31";
 const SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=30",
-  "./app.js?v=30",
+  "./styles.css?v=31",
+  "./route-engine.js?v=31",
+  "./app.js?v=31",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -25,7 +26,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith("live-feed.json")) {
+  if (url.pathname.endsWith("live-feed.json") || url.pathname.endsWith("hk-catalog.json")) {
     e.respondWith(fetch(e.request));
     return;
   }
