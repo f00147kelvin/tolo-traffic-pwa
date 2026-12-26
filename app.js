@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v56";
+  const APP_VERSION = "v57";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const PREFS_KEY = "hk_traffic_prefs_v31";
   const TRIPS_KEY = "hk_traffic_trips_v31";
@@ -178,6 +178,14 @@
     lastCheckedText: document.getElementById("lastCheckedText"),
     topRefreshBtn: document.getElementById("topRefreshBtn"),
     openSettingsBtn: document.getElementById("openSettingsBtn"),
+    openTollBoardBtn: document.getElementById("openTollBoardBtn"),
+    tollPillDot: document.getElementById("tollPillDot"),
+    tollPillIcon: document.getElementById("tollPillIcon"),
+    tollBoardModal: document.getElementById("tollBoardModal"),
+    closeTollBoardBtn: document.getElementById("closeTollBoardBtn"),
+    tollBoardClock: document.getElementById("tollBoardClock"),
+    vehiclePickerRow: document.getElementById("vehiclePickerRow"),
+    tollBoardList: document.getElementById("tollBoardList"),
     installBanner: document.getElementById("installBanner"),
     installPwaBtn: document.getElementById("installPwaBtn"),
     tripTabsStrip: document.getElementById("tripTabsStrip"),
@@ -1815,6 +1823,95 @@
   els.escalationModal.addEventListener("click", (e) => e.target === els.escalationModal && els.escalationModal.classList.remove("open"));
   els.closeCctvBtn.addEventListener("click", () => els.cctvModal.classList.remove("open"));
   els.cctvModal.addEventListener("click", (e) => e.target === els.cctvModal && els.cctvModal.classList.remove("open"));
+
+  // --- Live Time-Varying Tunnel Toll Board (Topbar Pill + Modal) ---
+  const WEEKDAYS_HK = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+  let selectedVehicle = prefs.vehicleType || "private_car";
+  let tollBoardTimerId = null;
+
+  function renderTollBoard(updateModalContent = false) {
+    if (!Engine || typeof Engine.getLiveTimeVaryingTolls !== "function") return;
+    const nowHkt = getHktNow();
+    const data = Engine.getLiveTimeVaryingTolls(nowHkt, selectedVehicle);
+
+    if (els.tollPillIcon) els.tollPillIcon.textContent = data.vehicle.icon;
+    if (els.tollPillDot) {
+      els.tollPillDot.className = `toll-pill-dot tier-${data.overallTier}`;
+    }
+
+    if (!updateModalContent || !els.tollBoardList) return;
+
+    const dayName = WEEKDAYS_HK[nowHkt.getDay()];
+    const holTag = data.isHoliday
+      ? nowHkt.getDay() === 0
+        ? "（假日收費）"
+        : "（公眾假期收費）"
+      : "（平日／周六收費）";
+    if (els.tollBoardClock) {
+      els.tollBoardClock.textContent = `🕒 ${formatHm(nowHkt)} · ${dayName}${holTag}`;
+    }
+
+    if (els.vehiclePickerRow) {
+      els.vehiclePickerRow.innerHTML = (Engine.VEHICLE_CLASSES || [])
+        .map(
+          (vc) => `
+          <button class="vehicle-chip ${vc.id === selectedVehicle ? "active" : ""}" type="button" data-vehicle="${vc.id}" role="tab" aria-selected="${vc.id === selectedVehicle}">
+            <span class="vehicle-chip-icon">${vc.icon}</span>
+            <span class="vehicle-chip-label">${vc.label}</span>
+          </button>`
+        )
+        .join("");
+      els.vehiclePickerRow.querySelectorAll(".vehicle-chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedVehicle = btn.dataset.vehicle || "private_car";
+          prefs.vehicleType = selectedVehicle;
+          savePrefs(prefs);
+          renderTollBoard(true);
+        });
+      });
+    }
+
+    els.tollBoardList.innerHTML = data.items
+      .map(
+        (item) => `
+        <div class="toll-tunnel-card tier-${item.tier}">
+          <div class="toll-tunnel-left">
+            <div class="toll-tunnel-name-row">
+              <span class="toll-tunnel-name">${escapeHtml(item.name)}</span>
+              <span class="toll-tier-badge tier-${item.tier}">${escapeHtml(item.tierLabel)}</span>
+            </div>
+            <div class="toll-tunnel-next">${escapeHtml(item.nextNote)}</div>
+            <div class="toll-tunnel-range">${escapeHtml(item.rangeText)}</div>
+          </div>
+          <div class="toll-tunnel-price tier-${item.tier}">${escapeHtml(item.feeText)}</div>
+        </div>`
+      )
+      .join("");
+  }
+
+  function closeTollBoardModal() {
+    if (els.tollBoardModal) els.tollBoardModal.classList.remove("open");
+    if (tollBoardTimerId) {
+      clearInterval(tollBoardTimerId);
+      tollBoardTimerId = null;
+    }
+  }
+
+  if (els.openTollBoardBtn && els.tollBoardModal) {
+    els.openTollBoardBtn.addEventListener("click", () => {
+      renderTollBoard(true);
+      els.tollBoardModal.classList.add("open");
+      if (tollBoardTimerId) clearInterval(tollBoardTimerId);
+      tollBoardTimerId = setInterval(() => renderTollBoard(true), 15000);
+    });
+    if (els.closeTollBoardBtn) els.closeTollBoardBtn.addEventListener("click", closeTollBoardModal);
+    els.tollBoardModal.addEventListener("click", (e) => {
+      if (e.target === els.tollBoardModal) closeTollBoardModal();
+    });
+  }
+
+  renderTollBoard(false);
+  setInterval(() => renderTollBoard(false), 30000);
 
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
