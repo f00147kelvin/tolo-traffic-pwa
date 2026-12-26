@@ -227,8 +227,9 @@
       throw Object.assign(new Error("請貼上有效的 Google Maps 分享連結"), { code: "NO_URL" });
     }
 
+    const isShortLink = /maps\.app\.goo\.gl|goo\.gl\/maps/i.test(urlStr);
     let fullUrl = urlStr;
-    if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(urlStr)) {
+    if (isShortLink) {
       if (onStatus) onStatus("正在展開 Google Maps 短連結...");
       const expanded = await tryExpandShortMapsUrl(urlStr);
       if (!expanded) {
@@ -240,14 +241,18 @@
       fullUrl = expanded;
     }
 
-    // Strip noisy UTM/tracking params while preserving /maps/dir/.../data=...
+    // Preserve original short link (maps.app.goo.gl/...) for Google Maps App navigation so ALL waypoints stay 100% intact!
     let cleanUrl = fullUrl;
-    try {
-      const parsed = new URL(fullUrl);
-      if (/\/maps\/dir\//i.test(parsed.pathname)) {
-        cleanUrl = `${parsed.origin}${parsed.pathname}`;
-      }
-    } catch {}
+    if (isShortLink) {
+      cleanUrl = urlStr;
+    } else {
+      try {
+        const parsed = new URL(fullUrl);
+        if (/\/maps\/dir\//i.test(parsed.pathname)) {
+          cleanUrl = `${parsed.origin}${parsed.pathname}`;
+        }
+      } catch {}
+    }
 
     const avoidTolls = /!2b1/.test(fullUrl) || /avoid=tolls/i.test(fullUrl);
     const stops = [];
@@ -603,6 +608,17 @@
       if (def && !incidentKws.includes(def.name)) incidentKws.push(def.name);
     }
 
+    // Sample 3-4 road-snapped checkpoints along polyline for optional TDAS ETA queries
+    const etaStops = [];
+    if (poly.length >= 2) {
+      const nPts = poly.length;
+      const pickIdxs = traced.distance_km >= 18 ? [0, Math.floor(nPts * 0.38), Math.floor(nPts * 0.72), nPts - 1] : [0, Math.floor(nPts * 0.5), nPts - 1];
+      for (const idx of pickIdxs) {
+        const p = poly[Math.min(nPts - 1, Math.max(0, idx))];
+        if (p) etaStops.push([Math.round(p[0] * 10000) / 10000, Math.round(p[1] * 10000) / 10000]);
+      }
+    }
+
     return {
       id: `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       is_custom: true,
@@ -611,6 +627,7 @@
       baseline_minutes: traced.baseline_minutes,
       distance_km: traced.distance_km,
       gmaps_url: meta.cleanUrl,
+      eta_stops: etaStops,
       tunnels,
       incident_kws: incidentKws.slice(0, 14),
       segments_def: segmentsDef,
@@ -669,12 +686,31 @@
       const loItem = sorted[0];
       const hiItem = sorted[sorted.length - 1];
 
-      const freeKmh = 64.0;
-      const ratio = Math.max(1.0, Math.min(2.6, freeKmh / Math.max(15.0, avgKmh)));
-      liveMin = Math.round((routeDef.baseline_minutes || 30) * ratio);
+      // Per-segment weighted travel time (fast segments never dilute slow segments!)
+      const baseMin = routeDef.baseline_minutes || 30;
+      const hm = hktDate ? hktDate.getHours() * 60 + hktDate.getMinutes() : 720;
+      const dow = hktDate ? hktDate.getDay() : 1;
+      const isPeak = (hm >= 450 && hm <= 570) || (hm >= 1050 && hm <= 1200) || ((dow === 0 || dow === 6) && hm >= 720 && hm <= 1200);
+      const urbanShare = baseMin * 0.28 * (isPeak ? 1.25 : 1.05);
+      const activeSegs = segOut.filter((s) => s.kmh != null);
+      const segFreeKmh = 68.0;
+      let hwyMin = 0;
+      if (activeSegs.length > 0) {
+        const eachBase = (baseMin * 0.72) / activeSegs.length;
+        for (const sg of activeSegs) {
+          const ratio = Math.max(1.0, Math.min(3.2, segFreeKmh / Math.max(12.0, sg.kmh)));
+          hwyMin += eachBase * ratio;
+        }
+      } else {
+        const ratio = Math.max(1.0, Math.min(2.8, segFreeKmh / Math.max(15.0, avgKmh)));
+        hwyMin = baseMin * 0.72 * ratio;
+      }
+
+      liveMin = Math.round(urbanShare + hwyMin);
       if (bItem.kmh <= 22) liveMin += 8;
       else if (bItem.kmh <= 35) liveMin += 4;
-      extraMin = Math.max(0, liveMin - (routeDef.baseline_minutes || 30));
+      else if (loItem.kmh <= 48) liveMin += 2;
+      extraMin = Math.max(0, liveMin - baseMin);
 
       speedInfo = {
         avg_kmh: avgKmh,
