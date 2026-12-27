@@ -1085,6 +1085,42 @@
     return dLast < best ? dLast : best;
   }
 
+  // 100% OPEN-AIR toll plazas for all 9 Hong Kong toll tunnels!
+  // NEVER pass underground mountain-bore coordinates into Google Maps waypoints= (Google Maps snaps
+  // coordinates under Lion Rock / Tai Lam / Aberdeen mountain to hiking peaks like 標高點 358!).
+  // Every plaza below is flat open-air highway sky and snaps to the exact driving carriageway of polyline.
+  const HK_TUNNEL_OPEN_PLAZAS = {
+    tailam: [22.4168, 114.0637],     // 青朗公路大欖隧道收費廣場 (open air)
+    shingmun: [22.3808, 114.167],    // 城門隧道公路沙田收費廣場 (open air)
+    lionrock: [22.3593, 114.1752],   // 獅子山隧道公路沙田收費廣場 (open air, 900m north of Lion Rock Peak)
+    tatescairn: [22.3783, 114.2108], // 大老山公路沙田收費廣場 (open air, 2km north of Tate's Cairn Peak)
+    tsingsha: [22.36002, 114.16346], // 青沙公路沙田嶺收費廣場 (open air between bores)
+    aberdeen: [22.2506, 114.17757],  // 香港仔隧道黃竹坑收費廣場 (open air, 1.4km south of Mt Nicholson)
+    whc: [22.30051, 114.15614],      // 西區海底隧道九龍收費廣場 (open air)
+    cht: [22.29896, 114.1808],       // 紅磡海底隧道九龍收費廣場 (open air)
+    ehc: [22.29877, 114.22982],      // 東區海底隧道藍田收費廣場 (open air)
+  };
+
+  // Mountain & underwater tunnel exclusion zones (never pick a corridor waypoint inside any tunnel bore!)
+  const HK_TUNNEL_BORE_EXCLUSIONS = [
+    [22.39731, 114.06112, 1300], // Tai Lam mountain bore
+    [22.37853, 114.15767, 850],  // Shing Mun mountain bore
+    [22.35156, 114.17741, 700],  // Lion Rock mountain bore
+    [22.36069, 114.2111, 1350],  // Tate's Cairn mountain bore
+    [22.3495, 114.15603, 750],   // Eagle's Nest mountain bore
+    [22.26247, 114.18052, 850],  // Aberdeen mountain bore
+    [22.2954, 114.15142, 650],   // WHC underwater bore
+    [22.29181, 114.182, 650],    // CHT underwater bore
+    [22.29439, 114.22144, 750],  // EHC underwater bore
+  ];
+
+  function isInsideTunnelBore(lat, lng) {
+    for (const [bLat, bLng, rM] of HK_TUNNEL_BORE_EXCLUSIONS) {
+      if (haversineM(lat, lng, bLat, bLng) < rM) return true;
+    }
+    return false;
+  }
+
   function buildAlternativeGmapsUrl(origStop, destStop, polyline, avoidTolls, isLiveOrigin, opts = {}) {
     const destStr = `${destStop.lat.toFixed(6)},${destStop.lng.toFixed(6)}`;
     const params = [`api=1`, `destination=${destStr}`, `travelmode=driving`];
@@ -1100,21 +1136,25 @@
         (p) => Array.isArray(p) && p.length >= 2
       );
 
-      // 1. Place 1 exact carriageway point dead-center inside each detected tunnel bore
-      //    (physically locks Google Maps onto that exact tunnel tube in both FWD & REV directions,
-      //     even if Android Google Maps still has "Avoid Tolls" checked from a previous route!).
+      // 1. For each detected toll tunnel, snap its 100% OPEN-AIR toll plaza onto the exact driving carriageway vertex
+      //    (ZERO mountain peaks, ZERO underwater coordinates, exact southbound/northbound lane!).
       for (const th of tunnelHits) {
-        const pt = pointAtProgM(idx, th.progM);
-        if (pt && !waypoints.some((w) => Math.abs(w.progM - th.progM) < 1200)) {
-          waypoints.push({ lat: pt[0], lng: pt[1], progM: th.progM });
+        const plaza = HK_TUNNEL_OPEN_PLAZAS[th.id];
+        if (!plaza) continue;
+        const proj = projectPoint(plaza[0], plaza[1], idx);
+        if (proj.distM > 550) continue;
+        const v = vertexAtProgM(idx, proj.progM);
+        if (v && !waypoints.some((w) => Math.abs(w.progM - v.progM) < 1600)) {
+          waypoints.push(v);
         }
-        if (waypoints.length >= 3) break;
+        if (waypoints.length >= 2) break;
       }
 
-      // 2. For FREE routes (0 tunnels) OR when another alternative shares the exact same tunnel(s),
-      //    pick 1 exact straight-expressway vertex maximizing true distance from ALL other routes!
-      const needCorridorWp = waypoints.length === 0 || (waypoints.length < 3 && opts.sharesTunnelsWithOther);
-      if (needCorridorWp && idx.totalM > 3000) {
+      // 2. ALWAYS check for a distant open-air expressway corridor waypoint!
+      //    - Required when FREE route (0 tunnels) OR sharing tunnels with another route
+      //    - ALSO required whenever this route takes a major approach highway >= 1800m away from other routes
+      //      (e.g. Yuen Long -> San Tin/Tolo Highway -> Lion Rock Tunnel vs Tai Lam Tunnel -> Kowloon!).
+      if (waypoints.length < 3 && idx.totalM > 3000) {
         const detsById = opts.detCoordById || null;
         const ordDets = Array.isArray(opts.orderedDetectors) ? opts.orderedDetectors : [];
         let bestWp = null;
@@ -1123,10 +1163,10 @@
         const evalProg = (progM) => {
           const frac = progM / idx.totalM;
           if (frac < 0.14 || frac > 0.86) return;
-          if (waypoints.some((w) => Math.abs(w.progM - progM) < 2200)) return;
+          if (waypoints.some((w) => Math.abs(w.progM - progM) < 3500)) return;
           if (!isStraightExpressway(idx, progM)) return;
           const v = vertexAtProgM(idx, progM);
-          if (!v) return;
+          if (!v || isInsideTunnelBore(v.lat, v.lng)) return;
           let minOtherD = 99999;
           for (const op of otherPolys) {
             const d = minDistToOtherPoly(v.lat, v.lng, op);
@@ -1140,7 +1180,7 @@
         };
 
         if (detsById && ordDets.length > 0) {
-          const stepD = Math.max(1, Math.floor(ordDets.length / 14));
+          const stepD = Math.max(1, Math.floor(ordDets.length / 16));
           for (let i = 0; i < ordDets.length; i += stepD) {
             const coord = detsById.get(ordDets[i][0]);
             if (!coord) continue;
@@ -1152,7 +1192,9 @@
           evalProg(idx.totalM * (k / 12));
         }
 
-        if (bestWp && (otherPolys.length === 0 || bestDist >= 300)) {
+        const mustAdd = waypoints.length === 0 || opts.sharesTunnelsWithOther;
+        const threshold = mustAdd ? 300 : 1800;
+        if (bestWp && (otherPolys.length === 0 || bestDist >= threshold)) {
           waypoints.push(bestWp);
         }
       }
