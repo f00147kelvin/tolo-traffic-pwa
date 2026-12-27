@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v81";
+  const APP_VERSION = "v82";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
