@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = "v85";
-  const QUICK_ROUTE_VER = 85;
+  const APP_VERSION = "v87";
+  const QUICK_ROUTE_VER = 87;
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -428,11 +428,16 @@
     return clean;
   }
 
+  function sanitizeHttpUrl(raw, fallback) {
+    const s = String(raw || "").trim();
+    return /^https?:\/\//i.test(s) ? s : fallback;
+  }
+
   function buildGmapsNavLink(gmapsUrl, avoidTolls) {
     // Convert 3+ stop /maps/dir/A/B/C/data=... into proven ?api=1&origin=A&destination=C&waypoints=B&travelmode=driving
     // using ONLY the user's exact stops from their original link (prevents Android Maps App from dropping final stop C!).
     // For 2-stop routes without waypoints, keep /maps/dir/A/B/data=... with explicit !2b0/!2b1.
-    let raw = String(gmapsUrl || "https://www.google.com/maps").trim();
+    let raw = sanitizeHttpUrl(gmapsUrl, "https://www.google.com/maps");
     if (typeof avoidTolls === "boolean" && Engine && Engine.enforceGoogleMapsTollFlag) {
       raw = Engine.enforceGoogleMapsTollFlag(raw, avoidTolls);
     }
@@ -467,8 +472,8 @@
   }
 
   function resolveIncidentUrl(inc) {
-    if (inc.url) return inc.url;
-    const src = String(inc.source || "");
+    if (inc && inc.url && /^https?:\/\//i.test(String(inc.url).trim())) return String(inc.url).trim();
+    const src = String(inc?.source || "");
     if (src.includes("Telegram") || src.includes("TG")) return "https://t.me/s/HK_Traffic_News";
     if (src.includes("運輸署")) return "https://www.td.gov.hk/tc/special_news/spnews.htm";
     if (src.includes("881") || src.includes("商台")) return "https://www.881903.com/news/traffic";
@@ -1037,7 +1042,7 @@
         static_duration_min: base,
         extra_min: Math.max(0, live - base),
         speed_info: sp,
-        toll: Engine.calcTunnelsToll(tpl.tunnels, hktDate),
+        toll: Engine.calcTunnelsToll(tpl.tunnels, hktDate, prefs.vehicleType || "private_car"),
         nav_links: buildGmapsNavLink(tpl.gmaps_url),
         slow_cameras: (sp.slow_cameras || []).map((c) => ({
           ...c,
@@ -1097,7 +1102,7 @@
           static_duration_min: tpl.baseline_minutes,
           extra_min: extraMin,
           speed_info: sp,
-          toll: Engine.calcTunnelsToll(tpl.tunnels, hktDate),
+          toll: Engine.calcTunnelsToll(tpl.tunnels, hktDate, prefs.vehicleType || "private_car"),
           nav_links: buildGmapsNavLink(tpl.gmaps_url, (tpl.tunnels || []).length === 0),
           slow_cameras: slowCams,
           cameras: cams,
@@ -2017,6 +2022,7 @@
       const routes = buildRoutesForTrip(trip, liveFeed, hktNow);
       renderResult({
         is_demo: false,
+        is_preliminary: !liveFeed.ok,
         checked_at_display: formatHm(hktNow),
         sync_display: liveFeed.updated_at_display,
         routes,
@@ -2089,7 +2095,7 @@
         saveTrips();
         renderTripTabs();
         renderManageRoutesList(trip);
-        runCheck();
+        runCheck(true);
         showToast(`已刪除路線：${rname}`);
       });
     });
@@ -2169,7 +2175,7 @@
     saveTrips();
     renderTripTabs();
     els.tripModal.classList.remove("open");
-    runCheck();
+    runCheck(true);
     showToast("已刪除行程");
   });
 
@@ -2259,7 +2265,7 @@
       pendingCompiledRoute = compiled;
       const pv = compiled._preview || {};
       const segTags = (compiled.segments_def || []).map((s) => s.label).join(" · ") || "（無主要幹道探測器）";
-      const tollInfo = Engine.calcTunnelsToll(compiled.tunnels, getHktNow()).label;
+      const tollInfo = Engine.calcTunnelsToll(compiled.tunnels, getHktNow(), prefs.vehicleType || "private_car").label;
       const flipLabel = pv.avoidTolls ? "💰 其實要行收費隧道？撳呢度自動切換" : "🆓 其實想行免費路（避開收費）？撳呢度自動切換";
       setAddRouteStatus("", "");
       els.routePreviewBox.className = `form-status-box show ${pv.loopWarning ? "err" : "ok"}`;
@@ -2426,6 +2432,8 @@
         delete altCompiled._preview;
 
         // Re-check final tunnel/detector corridor uniqueness against all kept routes
+        // Also drop nonsensical 3-tunnel detour loops that are slower than primary!
+        if ((altCompiled.tunnels || []).length >= 3 && cand.baseline_minutes > (traced.baseline_minutes || 20) + 3) continue;
         if (keptRoutes.some((kr) => sameDetectorCorridor(altCompiled, kr))) continue;
         if (allEnf) {
           altCompiled.enforcement_cams = Engine.matchEnforcementCameras(cand.polyline, allEnf);
@@ -2474,16 +2482,32 @@
           primaryCompiled.short_name = quickTitle.slice(0, 14);
         }
       } else {
-        // Disambiguate identical auto-generated corridor names if any
-        const seenNames = new Map();
+        // Disambiguate identical auto-generated corridor names using actual tunnel names (clearer than generic （收費）)
+        const TUNNEL_SHORT = {
+          tailam: "大欖", shingmun: "城隧", lionrock: "獅隧", tatescairn: "大老山",
+          tsingsha: "青沙", aberdeen: "香隧", cht: "紅隧", ehc: "東隧", whc: "西隧",
+        };
+        const nameCounts = new Map();
         for (const r of keptRoutes) {
           const baseName = r.name || "香港路線";
-          const count = seenNames.get(baseName) || 0;
-          if (count > 0) {
-            const tag = (r.tunnels || []).length === 0 ? "（免費）" : "（收費）";
-            r.name = baseName.includes(tag) ? `${baseName} #${count + 1}` : `${baseName}${tag}`;
+          nameCounts.set(baseName, (nameCounts.get(baseName) || 0) + 1);
+        }
+        const usedFinal = new Set();
+        for (const r of keptRoutes) {
+          const baseName = r.name || "香港路線";
+          if ((nameCounts.get(baseName) || 0) > 1) {
+            const tList = (r.tunnels || []).map((id) => TUNNEL_SHORT[id] || id);
+            const tag = tList.length === 0 ? "（免隧道費）" : `（經${tList.join("+")}）`;
+            let cand = baseName.includes(tag) ? baseName : `${baseName}${tag}`;
+            let n = 2;
+            while (usedFinal.has(cand)) {
+              cand = `${baseName}${tag} #${n++}`;
+            }
+            r.name = cand;
+            usedFinal.add(cand);
+          } else {
+            usedFinal.add(baseName);
           }
-          seenNames.set(baseName, count + 1);
         }
       }
 
@@ -3222,7 +3246,7 @@
     saveTrips();
     renderTripTabs();
     els.settingsModal.classList.remove("open");
-    runCheck();
+    runCheck(true);
     showToast("已還原預設行程");
   });
 
@@ -3233,14 +3257,15 @@
     savePrefs(prefs);
     els.settingsModal.classList.remove("open");
     startAutoMonitor();
-    runCheck();
+    runCheck(true);
   });
 
-  els.topRefreshBtn.addEventListener("click", runCheck);
+  els.topRefreshBtn.addEventListener("click", () => runCheck(true));
   els.exitDemoBtn.addEventListener("click", () => {
     currentDemo = "";
     syncDemoButtons();
-    runCheck();
+    if (els.demoActiveBar) els.demoActiveBar.classList.remove("show");
+    runCheck(true);
   });
 
   els.closeEscalationBtn.addEventListener("click", () => els.escalationModal.classList.remove("open"));
@@ -3306,13 +3331,8 @@
           savePrefs(prefs);
           tollCountdownSec = TOLL_AUTO_REFRESH_SEC;
           renderTollBoard(true);
-          if (openParkingRouteIds.size > 0 && latestEvaluated && latestEvaluated.length > 0) {
-            const byId = new Map(latestEvaluated.map(({ route: r }) => [r.id, r]));
-            openParkingRouteIds.forEach((rid) => {
-              const rObj = byId.get(rid);
-              const pEl = els.routesList.querySelector(`[data-parking-panel-id="${CSS.escape ? CSS.escape(rid) : rid}"]`);
-              if (rObj && pEl) renderParkingSection(rObj, pEl, false);
-            });
+          if (latestEvaluated && latestEvaluated.length > 0 && !currentDemo) {
+            renderActiveTripImmediate();
           }
         });
       });
@@ -3446,7 +3466,9 @@
   }
 
   let swReg = null;
+  let blockSwReload = false;
   if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
+    const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker
       .register("./sw.js")
       .then((reg) => {
@@ -3456,6 +3478,8 @@
       .catch(() => {});
     let reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
+      // Never wipe an active Google Maps share / WhatsApp import or double-reload on initial SW install!
+      if (!hadController || blockSwReload || quickAnalyzing) return;
       if (!reloaded) {
         reloaded = true;
         window.location.reload();
@@ -3469,6 +3493,9 @@
 
   // Boot
   const incomingShare = checkIncomingShareImport();
+  if ((incomingShare && incomingShare.handledQuickShare) || (els.importTripModal && els.importTripModal.classList.contains("open"))) {
+    blockSwReload = true;
+  }
   renderTripTabs();
   startAutoMonitor();
   if (incomingShare && incomingShare.handledQuickShare) {
