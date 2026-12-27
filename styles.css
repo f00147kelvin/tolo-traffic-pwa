@@ -759,13 +759,33 @@ body {
   line-height: 1.3;
 }
 
-.enf-cam-km {
+.enf-cam-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   flex-shrink: 0;
-  font-size: 11.5px;
+}
+
+.enf-act-btn {
+  text-decoration: none;
+  border-radius: 8px;
+  padding: 4px 7px;
+  font-size: 11px;
   font-weight: 800;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.enf-act-btn.map {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #e0f2fe;
+}
+
+.enf-act-btn.sv {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.44);
+  color: #fde68a;
 }
 
 .enf-footnote {
@@ -2750,6 +2770,16 @@ body.theme-day .enf-badge.sec {
 
 body.theme-day .enf-badge.rlc {
   color: #dc2626;
+}
+
+body.theme-day .enf-act-btn.map {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
+}
+
+body.theme-day .enf-act-btn.sv {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
 }
 
 body.theme-day .modal-backdrop {
