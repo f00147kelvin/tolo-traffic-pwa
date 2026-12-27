@@ -1,12 +1,12 @@
-const CACHE_NAME = "hk-today-route-pwa-v74";
+const CACHE_NAME = "hk-today-route-pwa-v75";
 const SHELL = [
   "./",
   "./index.html",
   "./guide.html",
-  "./styles.css?v=74",
-  "./route-engine.js?v=74",
-  "./app.js?v=74",
-  "./manifest.webmanifest?v=55",
+  "./styles.css?v=75",
+  "./route-engine.js?v=75",
+  "./app.js?v=75",
+  "./manifest.webmanifest?v=75",
   "./icons/icon-192.png?v=55",
   "./icons/icon-512.png?v=55",
   "./icons/icon-maskable-192.png?v=55",
@@ -34,15 +34,28 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(e.request));
     return;
   }
+  const isDynamicShareOrImport =
+    url.searchParams.has("shared_text") ||
+    url.searchParams.has("shared_url") ||
+    url.searchParams.has("shared_title") ||
+    url.searchParams.has("import");
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        if (res && res.status === 200) {
+        if (res && res.status === 200 && !isDynamicShareOrImport) {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(e.request, copy));
         }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() =>
+        caches.match(e.request).then((hit) => {
+          if (hit) return hit;
+          if (e.request.mode === "navigate" || isDynamicShareOrImport) {
+            return caches.match("./index.html");
+          }
+          return undefined;
+        })
+      )
   );
 });
