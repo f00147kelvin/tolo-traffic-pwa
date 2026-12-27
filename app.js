@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v76";
+  const APP_VERSION = "v77";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -194,6 +194,14 @@
     tripTabsStrip: document.getElementById("tripTabsStrip"),
     routeHeaderBar: document.getElementById("routeHeaderBar"),
     quickCheckPanel: document.getElementById("quickCheckPanel"),
+    quickCollapsedBar: document.getElementById("quickCollapsedBar"),
+    quickCollapsedInfo: document.getElementById("quickCollapsedInfo"),
+    quickCollapsedTitle: document.getElementById("quickCollapsedTitle"),
+    quickCollapsedCount: document.getElementById("quickCollapsedCount"),
+    quickExpandBtn: document.getElementById("quickExpandBtn"),
+    quickCollapsedClearBtn: document.getElementById("quickCollapsedClearBtn"),
+    quickExpandableBody: document.getElementById("quickExpandableBody"),
+    quickCollapseBtn: document.getElementById("quickCollapseBtn"),
     quickUrlInput: document.getElementById("quickUrlInput"),
     quickPasteBtn: document.getElementById("quickPasteBtn"),
     quickAnalyzeBtn: document.getElementById("quickAnalyzeBtn"),
@@ -308,6 +316,7 @@
   }
 
   let quickState = loadQuickState();
+  let quickInputExpanded = quickState.routes.length === 0;
 
   function saveQuickState() {
     try {
@@ -643,9 +652,25 @@
     if (els.quickCheckPanel) els.quickCheckPanel.classList.toggle("show", qm);
     if (!qm) return;
     const cnt = (quickState.routes || []).length;
+    const isCollapsed = cnt > 0 && !quickInputExpanded && !quickAnalyzing;
+    if (els.quickCheckPanel) els.quickCheckPanel.classList.toggle("collapsed", isCollapsed);
+    if (els.quickCollapsedBar) els.quickCollapsedBar.style.display = isCollapsed ? "flex" : "none";
+    if (els.quickExpandableBody) els.quickExpandableBody.style.display = isCollapsed ? "none" : "block";
+    if (els.quickCollapseBtn) els.quickCollapseBtn.style.display = cnt > 0 && !isCollapsed ? "inline-block" : "none";
     if (els.quickClearBtn) els.quickClearBtn.style.display = cnt > 0 ? "inline-block" : "none";
+    if (els.quickCollapsedTitle) {
+      els.quickCollapsedTitle.textContent = quickState.title ? `📍 ${quickState.title}` : "⚡ 快速查詢結果";
+    }
+    if (els.quickCollapsedCount) {
+      if (cnt > 1) {
+        els.quickCollapsedCount.style.display = "inline-block";
+        els.quickCollapsedCount.textContent = `原線＋${cnt - 1} 替代`;
+      } else {
+        els.quickCollapsedCount.style.display = "none";
+      }
+    }
     if (els.quickTripBanner) {
-      if (cnt > 1 && quickState.title) {
+      if (!isCollapsed && cnt > 1 && quickState.title) {
         const altCnt = cnt - 1;
         els.quickTripBanner.style.display = "flex";
         els.quickTripBanner.innerHTML = `<span class="quick-trip-banner-route">📍 ${escapeHtml(quickState.title)}</span><span class="quick-trip-banner-count">原線＋${altCnt} 條替代</span>`;
@@ -696,7 +721,13 @@
     if (quickBtn) {
       quickBtn.addEventListener("click", () => {
         if (activeTripId === QUICK_TAB_ID) {
-          if (els.quickUrlInput) els.quickUrlInput.focus();
+          if (quickState.routes.length > 0) {
+            quickInputExpanded = !quickInputExpanded;
+            syncQuickPanelUI();
+            if (quickInputExpanded && els.quickUrlInput) setTimeout(() => els.quickUrlInput.focus(), 60);
+          } else if (els.quickUrlInput) {
+            els.quickUrlInput.focus();
+          }
           return;
         }
         activeTripId = QUICK_TAB_ID;
@@ -1281,7 +1312,7 @@
 
     if (btnEl) {
       const isOpen = openToiletRouteIds.has(route.id);
-      btnEl.textContent = isOpen ? `🚻 收起公廁 ▴` : `🚻 公廁 ▾`;
+      btnEl.textContent = isOpen ? `🚻 收起 ▴` : `🚻 公廁 ▾`;
     }
 
     const mode = toiletModeByRoute.get(route.id) || "shortest";
@@ -1404,7 +1435,7 @@
 
     if (btnEl) {
       const isOpen = openCamRouteIds.has(route.id);
-      btnEl.textContent = isOpen ? `📸 收起快相(${cams.length}) ▴` : `📸 快相(${cams.length}) ▾`;
+      btnEl.textContent = isOpen ? `📸 收起 ▴` : `📸 快相(${cams.length}) ▾`;
     }
 
     const secCnt = cams.filter((c) => c.kind === "sec").length;
@@ -1782,12 +1813,6 @@
                   ${isRec ? '<span class="rec-tag">★ 最快推薦</span>' : ""}
                 </div>
                 <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
-                <div class="nav-actions">
-                  <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
-                  <button class="nav-link detail-toggle-btn ${isParkingOpen ? "open" : ""}" type="button" data-parking-route-id="${escapeHtml(r.id)}" aria-expanded="${isParkingOpen ? "true" : "false"}">${isParkingOpen ? "🅿️ 收起車位 ▴" : "🅿️ 車位 ▾"}</button>
-                  <button class="nav-link cam-toggle-btn ${isCamOpen ? "open" : ""}" type="button" data-cam-route-id="${escapeHtml(r.id)}" aria-expanded="${isCamOpen ? "true" : "false"}">${isCamOpen ? `📸 收起快相${camCountSuffix} ▴` : `📸 快相${camCountSuffix} ▾`}</button>
-                  <button class="nav-link toilet-toggle-btn ${isToiletOpen ? "open" : ""}" type="button" data-toilet-route-id="${escapeHtml(r.id)}" aria-expanded="${isToiletOpen ? "true" : "false"}">${isToiletOpen ? "🚻 收起公廁 ▴" : "🚻 公廁 ▾"}</button>
-                </div>
               </div>
               <div class="route-right">
                 <div class="eta-inline">
@@ -1796,6 +1821,12 @@
                 </div>
                 ${speedGridHtml}
               </div>
+            </div>
+            <div class="route-action-bar">
+              <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
+              <button class="nav-link detail-toggle-btn ${isParkingOpen ? "open" : ""}" type="button" data-parking-route-id="${escapeHtml(r.id)}" aria-expanded="${isParkingOpen ? "true" : "false"}">${isParkingOpen ? "🅿️ 收起 ▴" : "🅿️ 車位 ▾"}</button>
+              <button class="nav-link cam-toggle-btn ${isCamOpen ? "open" : ""}" type="button" data-cam-route-id="${escapeHtml(r.id)}" aria-expanded="${isCamOpen ? "true" : "false"}">${isCamOpen ? `📸 收起 ▴` : `📸 快相${camCountSuffix} ▾`}</button>
+              <button class="nav-link toilet-toggle-btn ${isToiletOpen ? "open" : ""}" type="button" data-toilet-route-id="${escapeHtml(r.id)}" aria-expanded="${isToiletOpen ? "true" : "false"}">${isToiletOpen ? "🚻 收起 ▴" : "🚻 公廁 ▾"}</button>
             </div>
             <div class="route-parking-block ${isParkingOpen ? "open" : ""}" data-parking-panel-id="${escapeHtml(r.id)}"></div>
             <div class="route-cam-block ${isCamOpen ? "open" : ""}" data-cam-panel-id="${escapeHtml(r.id)}"></div>
@@ -1849,7 +1880,7 @@
         else openParkingRouteIds.delete(rid);
         btn.classList.toggle("open", nowOpen);
         btn.setAttribute("aria-expanded", nowOpen ? "true" : "false");
-        btn.textContent = nowOpen ? "🅿️ 收起車位 ▴" : "🅿️ 車位 ▾";
+        btn.textContent = nowOpen ? "🅿️ 收起 ▴" : "🅿️ 車位 ▾";
         panelEl.classList.toggle("open", nowOpen);
         if (nowOpen) {
           renderParkingSection(routeObj, panelEl, false);
@@ -1879,7 +1910,7 @@
             ? enforcementCamCache.get(ck).length
             : null;
         const sfx = cnt != null ? `(${cnt})` : "";
-        btn.textContent = nowOpen ? `📸 收起快相${sfx} ▴` : `📸 快相${sfx} ▾`;
+        btn.textContent = nowOpen ? "📸 收起 ▴" : `📸 快相${sfx} ▾`;
         panelEl.classList.toggle("open", nowOpen);
         if (nowOpen) {
           renderCamSection(routeObj, panelEl, btn);
@@ -1901,7 +1932,7 @@
         else openToiletRouteIds.delete(rid);
         btn.classList.toggle("open", nowOpen);
         btn.setAttribute("aria-expanded", nowOpen ? "true" : "false");
-        btn.textContent = nowOpen ? "🚻 收起公廁 ▴" : "🚻 公廁 ▾";
+        btn.textContent = nowOpen ? "🚻 收起 ▴" : "🚻 公廁 ▾";
         panelEl.classList.toggle("open", nowOpen);
         if (nowOpen) {
           renderToiletSection(routeObj, panelEl, btn);
@@ -2272,6 +2303,8 @@
     }
 
     quickAnalyzing = true;
+    quickInputExpanded = true;
+    syncQuickPanelUI();
     if (els.quickShortLinkHelper) els.quickShortLinkHelper.classList.remove("show");
     if (els.quickAnalyzeBtn) {
       els.quickAnalyzeBtn.disabled = true;
@@ -2410,6 +2443,8 @@
       };
       saveQuickState();
       setQuickStatus("", "");
+      quickAnalyzing = false;
+      quickInputExpanded = false;
       activeTripId = QUICK_TAB_ID;
       currentDemo = "";
       renderTripTabs();
@@ -2420,6 +2455,7 @@
         showToast(`⚡ 已載入：${primaryCompiled.name}`);
       }
     } catch (err) {
+      quickInputExpanded = true;
       setQuickStatus(err.message || "解析失敗，請確認貼上嘅係完整 Google Maps 分享連結。", "err");
       if (err && err.code === "SHORT_LINK_NEEDS_EXPAND" && err.shortUrl && els.quickShortLinkHelper) {
         els.quickOpenShortLinkBtn.href = err.shortUrl;
@@ -2427,6 +2463,7 @@
       }
     } finally {
       quickAnalyzing = false;
+      syncQuickPanelUI();
       if (els.quickAnalyzeBtn) {
         els.quickAnalyzeBtn.disabled = false;
         els.quickAnalyzeBtn.textContent = "🔍 即睇路況及 CCTV";
@@ -2474,17 +2511,36 @@
     });
   }
 
-  if (els.quickClearBtn) {
-    els.quickClearBtn.addEventListener("click", () => {
-      quickState = { title: "", sourceUrl: "", routes: [] };
-      lastQuickShareMeta = null;
-      saveQuickState();
-      if (els.quickUrlInput) els.quickUrlInput.value = "";
-      setQuickStatus("", "");
-      if (els.quickShortLinkHelper) els.quickShortLinkHelper.classList.remove("show");
+  function clearQuickCheck() {
+    quickState = { title: "", sourceUrl: "", routes: [] };
+    lastQuickShareMeta = null;
+    quickInputExpanded = true;
+    saveQuickState();
+    if (els.quickUrlInput) els.quickUrlInput.value = "";
+    setQuickStatus("", "");
+    if (els.quickShortLinkHelper) els.quickShortLinkHelper.classList.remove("show");
+    syncQuickPanelUI();
+    runCheck(true);
+    if (els.quickUrlInput) els.quickUrlInput.focus();
+  }
+
+  function expandQuickInput() {
+    quickInputExpanded = true;
+    syncQuickPanelUI();
+    if (els.quickUrlInput) {
+      els.quickUrlInput.select();
+      els.quickUrlInput.focus();
+    }
+  }
+
+  if (els.quickClearBtn) els.quickClearBtn.addEventListener("click", clearQuickCheck);
+  if (els.quickCollapsedClearBtn) els.quickCollapsedClearBtn.addEventListener("click", clearQuickCheck);
+  if (els.quickExpandBtn) els.quickExpandBtn.addEventListener("click", expandQuickInput);
+  if (els.quickCollapsedInfo) els.quickCollapsedInfo.addEventListener("click", expandQuickInput);
+  if (els.quickCollapseBtn) {
+    els.quickCollapseBtn.addEventListener("click", () => {
+      quickInputExpanded = false;
       syncQuickPanelUI();
-      runCheck(true);
-      if (els.quickUrlInput) els.quickUrlInput.focus();
     });
   }
 
