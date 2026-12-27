@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v67";
+  const APP_VERSION = "v68";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
   const QUICK_ROUTE_KEY = "hk_traffic_quick_route_v1";
@@ -1508,9 +1508,9 @@
                 ${speedGridHtml}
               </div>
             </div>
-            ${cctvHtml}
             <div class="route-parking-block ${isParkingOpen ? "open" : ""}" data-parking-panel-id="${escapeHtml(r.id)}"></div>
             <div class="route-cam-block ${isCamOpen ? "open" : ""}" data-cam-panel-id="${escapeHtml(r.id)}"></div>
+            ${cctvHtml}
             ${buildEvidenceHtml(r, badge)}
           </article>`;
       })
