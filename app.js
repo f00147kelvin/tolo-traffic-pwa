@@ -1,5 +1,6 @@
 (() => {
-  const APP_VERSION = "v68";
+  const APP_VERSION = "v69";
+  const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
   const QUICK_ROUTE_KEY = "hk_traffic_quick_route_v1";
@@ -1067,6 +1068,8 @@
       { lat: 22.430695, lng: 114.037303 },
       { lat: 22.4955, lng: 114.1285 },
       { lat: 22.4265, lng: 114.2055 },
+      { lat: 22.38224, lng: 114.18775 },
+      { lat: 22.371979, lng: 114.175043 },
       { lat: 22.374391, lng: 114.173452 },
     ],
     tailam_shingmun: [
@@ -1091,8 +1094,10 @@
 
   async function resolveEnforcementCamsForRoute(route) {
     if (!route) return [];
-    if (Array.isArray(route.enforcement_cams)) return route.enforcement_cams;
-    const cacheKey = `${route.id}|${route.gmaps_url || ""}`;
+    if (Array.isArray(route.enforcement_cams) && route.enforcement_ver === ENFORCEMENT_MATCH_VER) {
+      return route.enforcement_cams;
+    }
+    const cacheKey = `${ENFORCEMENT_MATCH_VER}|${route.id}|${route.gmaps_url || ""}`;
     if (enforcementCamCache.has(cacheKey)) return enforcementCamCache.get(cacheKey);
 
     const allCams = await Engine.fetchEnforcementCameras();
@@ -1115,8 +1120,10 @@
 
   async function renderCamSection(route, blockEl, btnEl) {
     if (!blockEl) return;
-    const cacheKey = `${route.id}|${route.gmaps_url || ""}`;
-    const hasImmediate = Array.isArray(route.enforcement_cams) || enforcementCamCache.has(cacheKey);
+    const cacheKey = `${ENFORCEMENT_MATCH_VER}|${route.id}|${route.gmaps_url || ""}`;
+    const hasImmediate =
+      (Array.isArray(route.enforcement_cams) && route.enforcement_ver === ENFORCEMENT_MATCH_VER) ||
+      enforcementCamCache.has(cacheKey);
     if (!hasImmediate) {
       blockEl.innerHTML = `<div class="parking-loading">⏳ 正在比對運輸署全港固定快相及衝紅燈相機（只計同方向）...</div>`;
     }
@@ -1477,12 +1484,13 @@
 
         const isParkingOpen = openParkingRouteIds.has(r.id);
         const isCamOpen = openCamRouteIds.has(r.id);
-        const camCacheKey = `${r.id}|${r.gmaps_url || ""}`;
-        const knownCamCount = Array.isArray(r.enforcement_cams)
-          ? r.enforcement_cams.length
-          : enforcementCamCache.has(camCacheKey)
-          ? enforcementCamCache.get(camCacheKey).length
-          : null;
+        const camCacheKey = `${ENFORCEMENT_MATCH_VER}|${r.id}|${r.gmaps_url || ""}`;
+        const knownCamCount =
+          Array.isArray(r.enforcement_cams) && r.enforcement_ver === ENFORCEMENT_MATCH_VER
+            ? r.enforcement_cams.length
+            : enforcementCamCache.has(camCacheKey)
+            ? enforcementCamCache.get(camCacheKey).length
+            : null;
         const camCountSuffix = knownCamCount != null ? `(${knownCamCount})` : "";
 
         return `
@@ -1581,12 +1589,13 @@
         else openCamRouteIds.delete(rid);
         btn.classList.toggle("open", nowOpen);
         btn.setAttribute("aria-expanded", nowOpen ? "true" : "false");
-        const ck = `${rid}|${routeObj.gmaps_url || ""}`;
-        const cnt = Array.isArray(routeObj.enforcement_cams)
-          ? routeObj.enforcement_cams.length
-          : enforcementCamCache.has(ck)
-          ? enforcementCamCache.get(ck).length
-          : null;
+        const ck = `${ENFORCEMENT_MATCH_VER}|${rid}|${routeObj.gmaps_url || ""}`;
+        const cnt =
+          Array.isArray(routeObj.enforcement_cams) && routeObj.enforcement_ver === ENFORCEMENT_MATCH_VER
+            ? routeObj.enforcement_cams.length
+            : enforcementCamCache.has(ck)
+            ? enforcementCamCache.get(ck).length
+            : null;
         const sfx = cnt != null ? `(${cnt})` : "";
         btn.textContent = nowOpen ? `📸 收起快相${sfx} ▴` : `📸 快相${sfx} ▾`;
         panelEl.classList.toggle("open", nowOpen);
@@ -1896,6 +1905,7 @@
       try {
         const allEnf = await Engine.fetchEnforcementCameras();
         compiled.enforcement_cams = Engine.matchEnforcementCameras(traced.polyline, allEnf);
+        compiled.enforcement_ver = ENFORCEMENT_MATCH_VER;
       } catch {}
 
       pendingCompiledRoute = compiled;
@@ -1991,6 +2001,7 @@
       try {
         const allEnf = await Engine.fetchEnforcementCameras();
         compiled.enforcement_cams = Engine.matchEnforcementCameras(traced.polyline, allEnf);
+        compiled.enforcement_ver = ENFORCEMENT_MATCH_VER;
       } catch {}
       delete compiled._preview;
       if (quickTitle) {
