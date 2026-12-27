@@ -536,7 +536,7 @@
         fee = 8;
       } else if (tid === "tatescairn") {
         nm = "大老山";
-        fee = vType === "motorcycle" ? 15 : vType === "goods" || vType === "bus" ? 24 : 20;
+        fee = vType === "motorcycle" ? 15 : vType === "bus" ? 32 : vType === "goods" ? 24 : 20;
       } else if (tid === "tsingsha") {
         nm = "青沙";
         fee = 8;
@@ -575,11 +575,14 @@
   }
 
   function shortenRoadBase(roadTc) {
-    const base = String(roadTc || "")
+    let base = String(roadTc || "")
       .replace(/\s*-\s*[東西南北]行.*$/, "")
       .replace(/\(\d+\)\s*$/, "")
       .split("近")[0]
       .trim();
+    // Strip trailing English translation when Chinese road name is present (e.g. "彌敦道 Nathan Road" -> "彌敦道")
+    const zhPrefix = base.match(/^([\u4e00-\u9fff][\u4e00-\u9fff0-9－\-–—（）()]*)\s+[A-Za-z]/);
+    if (zhPrefix && zhPrefix[1]) base = zhPrefix[1].trim();
     return base
       .replace(/^大埔公路[- ]?沙田段.*$/, "沙田大埔道")
       .replace(/^城門隧道公路.*$/, "城隧公路")
