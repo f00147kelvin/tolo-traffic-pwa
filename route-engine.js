@@ -574,33 +574,41 @@
   const DEFAULT_TOILETS_API = "https://hk-traffic-api.vercel.app/api/toilets";
 
   async function tryExpandShortMapsUrl(shortUrl) {
+    const callExpandApi = async (u, bust) => {
+      const apiBase = localStorage.getItem("hk_traffic_expand_api") || DEFAULT_EXPAND_API;
+      const suffix = bust ? `&cb=${Date.now()}` : "";
+      const r = await fetchWithTimeout(`${apiBase}?url=${encodeURIComponent(u)}${suffix}`, 11000);
+      if (!r.ok) return null;
+      const j = await r.json();
+      if (j && j.ok && j.expanded_url && /google\.[^/]+\/maps/i.test(j.expanded_url)) {
+        return j.clean_url || j.expanded_url;
+      }
+      return null;
+    };
+
     const proxies = [
-      // 1. Dedicated Vercel Serverless API (0.2s native HTTP 302 follower, 100% reliable)
+      // 1. Dedicated Hong Kong Vercel Serverless API (with server-side propagation retries)
+      (u) => callExpandApi(u, false),
+      // 2. Retry once with cache-buster after 900ms (for brand-new Google Maps share links)
       async (u) => {
-        const apiBase = localStorage.getItem("hk_traffic_expand_api") || DEFAULT_EXPAND_API;
-        const r = await fetchWithTimeout(`${apiBase}?url=${encodeURIComponent(u)}`, 8000);
-        if (!r.ok) return null;
-        const j = await r.json();
-        if (j && j.ok && j.expanded_url && /google\.[^/]+\/maps/i.test(j.expanded_url)) {
-          return j.clean_url || j.expanded_url;
-        }
-        return null;
+        await new Promise((r) => setTimeout(r, 900));
+        return callExpandApi(u, true);
       },
-      // 2. Fallback public proxies
+      // 3. Fallback public proxies
       async (u) => {
         const r = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, 5000);
         if (!r.ok) return null;
         const j = await r.json();
-        if (j?.status?.url && /google\.[^/]+\/maps\/dir/i.test(j.status.url)) return j.status.url;
+        if (j?.status?.url && /google\.[^/]+\/maps/i.test(j.status.url)) return j.status.url;
         const body = String(j?.contents || "");
-        const m = body.match(/https:\/\/www\.google\.[^"'\s\\]+\/maps\/dir\/[^"'\s\\]+/i);
+        const m = body.match(/https:\/\/www\.google\.[^"'\s\\]+\/maps\/(?:dir|place)\/[^"'\s\\]+/i);
         return m ? m[0].replace(/&amp;/g, "&") : null;
       },
       async (u) => {
         const r = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, 5000);
         if (!r.ok) return null;
         const body = await r.text();
-        const m = body.match(/https:\/\/www\.google\.[^"'\s\\]+\/maps\/dir\/[^"'\s\\]+/i);
+        const m = body.match(/https:\/\/www\.google\.[^"'\s\\]+\/maps\/(?:dir|place)\/[^"'\s\\]+/i);
         return m ? m[0].replace(/&amp;/g, "&") : null;
       },
     ];
