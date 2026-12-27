@@ -1533,42 +1533,58 @@
   }
 
   async function rankRouteToiletsByDetour(polyline) {
-    if (!Array.isArray(polyline) || polyline.length < 2) return [];
+    if (!Array.isArray(polyline) || polyline.length < 2) return { shortest: [], along: [] };
     const allPlaces = await fetchToiletPlaces();
     const idx = buildPolylineIndex(polyline);
 
-    // 1. Pre-filter candidates within 1.5 km perpendicular distance of route (excluding immediate origin 150m)
-    const near = [];
+    // 1. Pre-filter candidates within 1.5 km perpendicular distance of route & bucket into 4 sequential journey zones (0..3)
+    const buckets = [[], [], [], []];
     for (const p of allPlaces) {
       const [name, addr, lat, lng, openHr] = p;
       const proj = projectPoint(lat, lng, idx);
       if (proj.distM > 1500) continue;
       if (proj.progM < 150 && idx.totalM > 1500) continue;
-      near.push({ name, addr: addr || "", lat, lng, open: openHr || "", distM: proj.distM, progM: proj.progM });
-    }
-    if (near.length === 0) return [];
-
-    // 2. Pick up to 16 best spatial candidates (closest to route, avoiding clusters within 120m)
-    near.sort((a, b) => a.distM - b.distM);
-    const picked = [];
-    for (const c of near) {
-      if (picked.some((e) => haversineM(e.lat, e.lng, c.lat, c.lng) < 120)) continue;
-      const pA = pointAtProgM(idx, Math.max(0, c.progM - 1800));
-      const pB = pointAtProgM(idx, Math.min(idx.totalM, c.progM + 1800));
-      if (!pA || !pB) continue;
-      picked.push({
-        a: [Math.round(pA[0] * 1e5) / 1e5, Math.round(pA[1] * 1e5) / 1e5],
-        t: [c.lat, c.lng],
-        b: [Math.round(pB[0] * 1e5) / 1e5, Math.round(pB[1] * 1e5) / 1e5],
-        name: c.name,
-        addr: c.addr,
-        open: c.open,
-        km: Math.round((c.progM / 1000) * 10) / 10,
+      const frac = idx.totalM > 0 ? proj.progM / idx.totalM : 0;
+      const zone = Math.min(3, Math.max(0, Math.floor(frac * 4)));
+      buckets[zone].push({
+        name,
+        addr: addr || "",
+        lat,
+        lng,
+        open: openHr || "",
+        distM: proj.distM,
+        progM: proj.progM,
+        zone,
       });
-      if (picked.length >= 16) break;
     }
 
-    // 3. Call Hong Kong Vercel Valhalla/OSRM matrix API to rank by REAL driving detour minutes (max 8)
+    // 2. Pick up to 5 closest distinct candidates per zone (up to 20 total) so BOTH global shortest AND 4-zone coverage are well represented!
+    const picked = [];
+    for (let z = 0; z < 4; z++) {
+      const list = buckets[z].sort((a, b) => a.distM - b.distM);
+      let countZ = 0;
+      for (const c of list) {
+        if (picked.some((e) => haversineM(e.t[0], e.t[1], c.lat, c.lng) < 120)) continue;
+        const pA = pointAtProgM(idx, Math.max(0, c.progM - 1800));
+        const pB = pointAtProgM(idx, Math.min(idx.totalM, c.progM + 1800));
+        if (!pA || !pB) continue;
+        picked.push({
+          a: [Math.round(pA[0] * 1e5) / 1e5, Math.round(pA[1] * 1e5) / 1e5],
+          t: [c.lat, c.lng],
+          b: [Math.round(pB[0] * 1e5) / 1e5, Math.round(pB[1] * 1e5) / 1e5],
+          name: c.name,
+          addr: c.addr,
+          open: c.open,
+          zone: z,
+          km: Math.round((c.progM / 1000) * 10) / 10,
+        });
+        countZ += 1;
+        if (countZ >= 5) break;
+      }
+    }
+    if (picked.length === 0) return { shortest: [], along: [] };
+
+    // 3. Call Hong Kong Vercel Valhalla/OSRM matrix API once -> gets BOTH shortest (max 4) & along-route zones (max 4)!
     const apiBase = localStorage.getItem("hk_traffic_toilets_api") || DEFAULT_TOILETS_API;
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), 12000);
@@ -1581,10 +1597,11 @@
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const json = await resp.json();
-      if (!json || !json.ok || !Array.isArray(json.results)) {
-        throw new Error(json?.error || "未能計算兜路時間");
-      }
-      return json.results.slice(0, 8);
+      if (!json || !json.ok) throw new Error(json?.error || "未能計算兜路時間");
+      return {
+        shortest: Array.isArray(json.shortest) ? json.shortest.slice(0, 4) : (json.results || []).slice(0, 4),
+        along: Array.isArray(json.along) ? json.along.slice(0, 4) : [],
+      };
     } finally {
       clearTimeout(tid);
     }
