@@ -569,6 +569,7 @@
   // Dedicated Vercel Serverless Function endpoints (Hong Kong hkg1 region)
   const DEFAULT_EXPAND_API = "https://hk-traffic-api.vercel.app/api/expand";
   const DEFAULT_ROUTE_API = "https://hk-traffic-api.vercel.app/api/route";
+  const DEFAULT_PARKING_API = "https://hk-traffic-api.vercel.app/api/parking";
 
   async function tryExpandShortMapsUrl(shortUrl) {
     const proxies = [
@@ -1085,6 +1086,11 @@
       }
     }
 
+    const destPt =
+      tracedPoly.length > 0
+        ? [Math.round(tracedPoly[tracedPoly.length - 1][0] * 1e6) / 1e6, Math.round(tracedPoly[tracedPoly.length - 1][1] * 1e6) / 1e6]
+        : null;
+
     return {
       id: `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       is_custom: true,
@@ -1095,6 +1101,7 @@
       gmaps_url: finalGmapsUrl,
       avoid_tolls: effectiveAvoidTolls,
       eta_stops: etaStops,
+      dest_coord: destPt,
       tunnels,
       incident_kws: incidentKws.slice(0, 14),
       segments_def: segmentsDef,
@@ -1286,9 +1293,72 @@
     }
   }
 
+  function extractDestCoord(route) {
+    if (!route) return null;
+    if (Array.isArray(route.dest_coord) && route.dest_coord.length === 2) {
+      const [la, lo] = route.dest_coord;
+      if (la >= 22.1 && la <= 22.6 && lo >= 113.8 && lo <= 114.5) return { lat: la, lng: lo };
+    }
+    if (Array.isArray(route.eta_stops) && route.eta_stops.length > 0) {
+      const last = route.eta_stops[route.eta_stops.length - 1];
+      if (Array.isArray(last) && last.length === 2) {
+        const [la, lo] = last;
+        if (la >= 22.1 && la <= 22.6 && lo >= 113.8 && lo <= 114.5) return { lat: la, lng: lo };
+      }
+    }
+    const url = String(route.gmaps_url || "");
+    if (url) {
+      try {
+        const u = new URL(url);
+        const destParam = u.searchParams.get("destination") || u.searchParams.get("daddr") || "";
+        const dm = destParam.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+        if (dm) {
+          const la = parseFloat(dm[1]);
+          const lo = parseFloat(dm[2]);
+          if (la >= 22.1 && la <= 22.6 && lo >= 113.8 && lo <= 114.5) return { lat: la, lng: lo };
+        }
+      } catch {}
+      const re8m2 = /!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g;
+      let m;
+      let lastValid = null;
+      while ((m = re8m2.exec(url)) !== null) {
+        const la = parseFloat(m[1]);
+        const lo = parseFloat(m[2]);
+        if (la >= 22.1 && la <= 22.6 && lo >= 113.8 && lo <= 114.5) lastValid = { lat: la, lng: lo };
+      }
+      if (lastValid) return lastValid;
+      const dirM = url.match(/\/maps\/dir\/([^?]+)/i);
+      if (dirM) {
+        const segs = dirM[1].split("/").filter((s) => s && !s.startsWith("@") && !s.startsWith("data="));
+        for (let i = segs.length - 1; i >= 0; i--) {
+          const dec = decodeURIComponent(segs[i].replace(/\+/g, " ")).trim();
+          const ll = dec.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
+          if (ll) {
+            const la = parseFloat(ll[1]);
+            const lo = parseFloat(ll[2]);
+            if (la >= 22.1 && la <= 22.6 && lo >= 113.8 && lo <= 114.5) return { lat: la, lng: lo };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  async function fetchNearbyParking(lat, lng, vehicleType = "privateCar") {
+    const apiBase = localStorage.getItem("hk_traffic_parking_api") || DEFAULT_PARKING_API;
+    const url = `${apiBase}?lat=${encodeURIComponent(lat.toFixed(6))}&lng=${encodeURIComponent(lng.toFixed(6))}&vehicle=${encodeURIComponent(vehicleType)}`;
+    const resp = await fetchWithTimeout(url, 9000);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const json = await resp.json();
+    if (!json || !json.ok) throw new Error(json?.error || "未能讀取停車場資料");
+    return json;
+  }
+
   window.HKRouteEngine = {
     expandAndParseMapsUrl,
     resolveStopDisplayName,
+    extractDestCoord,
+    fetchNearbyParking,
     traceDrivingRoute,
     compileCustomRoute,
     evaluateCustomRoute,
