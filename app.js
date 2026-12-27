@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v73";
+  const APP_VERSION = "v74";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -1153,17 +1153,95 @@
     return { href: `https://${pathAndQuery}`, use_blank: true };
   }
 
+  function buildMiniRouteMapSvg(polyline, starLat, starLng) {
+    if (!Array.isArray(polyline) || polyline.length < 2) return "";
+    // Downsample polyline to ~42 points for crisp ultra-lightweight SVG
+    const step = Math.max(1, Math.floor(polyline.length / 42));
+    const pts = [];
+    for (let i = 0; i < polyline.length; i += step) pts.push(polyline[i]);
+    const lastPt = polyline[polyline.length - 1];
+    if (pts[pts.length - 1] !== lastPt) pts.push(lastPt);
+
+    let minLat = starLat, maxLat = starLat, minLng = starLng, maxLng = starLng;
+    for (const [la, lo] of pts) {
+      if (la < minLat) minLat = la;
+      if (la > maxLat) maxLat = la;
+      if (lo < minLng) minLng = lo;
+      if (lo > maxLng) maxLng = lo;
+    }
+
+    const W = 68, H = 58, PAD = 9;
+    const cosLat = Math.cos((((minLat + maxLat) * 0.5) * Math.PI) / 180);
+    const spanX = Math.max(0.002, (maxLng - minLng) * cosLat);
+    const spanY = Math.max(0.002, maxLat - minLat);
+    const scale = Math.min((W - PAD * 2) / spanX, (H - PAD * 2) / spanY);
+    const drawnW = spanX * scale;
+    const drawnH = spanY * scale;
+    const offX = (W - drawnW) / 2;
+    const offY = (H - drawnH) / 2;
+
+    const toXY = (la, lo) => [
+      offX + (lo - minLng) * cosLat * scale,
+      offY + (maxLat - la) * scale,
+    ];
+
+    const polyStr = pts
+      .map(([la, lo]) => {
+        const [x, y] = toXY(la, lo);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+
+    const [sx, sy] = toXY(pts[0][0], pts[0][1]);
+    const [ex, ey] = toXY(lastPt[0], lastPt[1]);
+    const [tx, ty] = toXY(starLat, starLng);
+
+    // Find nearest point on rendered polyline for dashed detour connector
+    let nearX = sx, nearY = sy, bestD2 = Infinity;
+    for (const [la, lo] of pts) {
+      const [px, py] = toXY(la, lo);
+      const d2 = (px - tx) * (px - tx) + (py - ty) * (py - ty);
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        nearX = px;
+        nearY = py;
+      }
+    }
+
+    // 5-point star centered at (tx, ty) with outer radius 6.2, inner radius 2.7
+    const starPts = [];
+    for (let k = 0; k < 10; k++) {
+      const ang = (-Math.PI / 2) + (k * Math.PI) / 5;
+      const r = k % 2 === 0 ? 6.4 : 2.8;
+      starPts.push(`${(tx + Math.cos(ang) * r).toFixed(1)},${(ty + Math.sin(ang) * r).toFixed(1)}`);
+    }
+
+    return `<svg class="toilet-minimap-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
+      <line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}" class="mm-grid"/>
+      <line x1="${W / 2}" y1="0" x2="${W / 2}" y2="${H}" class="mm-grid"/>
+      <polyline points="${polyStr}" class="mm-route-glow"/>
+      <polyline points="${polyStr}" class="mm-route"/>
+      <line x1="${nearX.toFixed(1)}" y1="${nearY.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" class="mm-detour"/>
+      <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.6" class="mm-start"/>
+      <circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="2.6" class="mm-end"/>
+      <polygon points="${starPts.join(" ")}" class="mm-star"/>
+    </svg>`;
+  }
+
   async function renderToiletSection(route, blockEl, btnEl) {
     if (!blockEl) return;
-    const cacheKey = `v2|${route.id}|${route.gmaps_url || ""}`;
+    const cacheKey = `v3|${route.id}|${route.gmaps_url || ""}`;
     let data = toiletRouteCache.get(cacheKey);
-    if (!data) {
+    let poly = tracedPolyCache.get(`${route.id}|${route.gmaps_url || ""}`) || null;
+    if (!data || !poly) {
       blockEl.innerHTML = `<div class="parking-loading">⏳ 正在搜尋全段公廁並計算實際兜路分鐘...</div>`;
       try {
-        const poly = await getPolylineForRoute(route);
+        poly = await getPolylineForRoute(route);
         if (!poly) throw new Error("未能取得路線軌跡");
-        data = await Engine.rankRouteToiletsByDetour(poly);
-        toiletRouteCache.set(cacheKey, data);
+        if (!data) {
+          data = await Engine.rankRouteToiletsByDetour(poly);
+          toiletRouteCache.set(cacheKey, data);
+        }
       } catch (err) {
         blockEl.innerHTML = `<div class="parking-empty">⚠️ 暫時未能載入沿途公廁資料（${escapeHtml(String(err?.message || err))}）<button class="mini-action-btn primary toilet-retry-btn" type="button" style="margin-left:8px;">🔄 重試</button></div>`;
         const retryBtn = blockEl.querySelector(".toilet-retry-btn");
@@ -1179,7 +1257,7 @@
 
     const mode = toiletModeByRoute.get(route.id) || "shortest";
     const list = mode === "along" ? data.along || [] : data.shortest || [];
-    const zoneNames = ["前段", "中前段", "中後段", "尾段"];
+    const zoneNames = ["前段", "前段", "中前段", "中前段", "中後段", "中後段", "尾段", "尾段"];
 
     const modeBarHtml = `
       <div class="toilet-mode-row">
@@ -1192,30 +1270,33 @@
       bodyHtml = `<div class="parking-empty">此路線附近暫未找到合適嘅公廁。</div>`;
     } else {
       const destCoord = Engine.extractDestCoord ? Engine.extractDestCoord(route) : null;
-      const circledNums = ["①", "②", "③", "④"];
+      const circledNums = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧"];
       const itemsHtml = list
-        .slice(0, 4)
+        .slice(0, 8)
         .map((item, idx) => {
           const num = circledNums[idx] || `${idx + 1}.`;
           const extraMin = Math.max(1, Number(item.extra_min) || 1);
           const detCls = extraMin <= 2 ? "ok" : extraMin <= 5 ? "warn" : "bad";
           const zoneTag =
-            mode === "along" && typeof item.zone === "number" && zoneNames[item.zone]
+            typeof item.zone === "number" && zoneNames[item.zone]
               ? `<span class="toilet-zone-tag">${zoneNames[item.zone]}</span>`
               : "";
           const openTag = item.open ? `<span class="toilet-open-tag">${escapeHtml(item.open)}</span>` : "";
+          const mapLink = buildMapPinHref(item.t[0], item.t[1]);
           const svLink = buildStreetViewHref(item.t[0], item.t[1]);
           const navLink = buildToiletWaypointNavHref(item.t[0], item.t[1], destCoord);
+          const miniMapSvg = buildMiniRouteMapSvg(poly, item.t[0], item.t[1]);
           return `
-            <div class="enf-cam-item">
-              <div class="enf-cam-left">
+            <div class="toilet-card-item">
+              <a class="toilet-minimap-link" href="${escapeHtml(mapLink.href)}" ${mapLink.use_blank ? 'target="_blank" rel="noopener"' : ""} title="點擊開啟 Google Maps 位置">${miniMapSvg}</a>
+              <div class="toilet-card-body">
                 <div class="enf-cam-top">${num} ${zoneTag}<span class="toilet-detour-badge dt-${detCls}">🚻 兜路約 +${extraMin} 分</span>${openTag}</div>
                 <div class="enf-cam-label">${escapeHtml(item.name)}</div>
                 ${item.addr ? `<div class="parking-meta">${escapeHtml(item.addr)}</div>` : ""}
-              </div>
-              <div class="enf-cam-actions">
-                <a class="enf-act-btn sv" href="${escapeHtml(svLink.href)}" ${svLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>👁️ 街景</a>
-                <a class="enf-act-btn map" href="${escapeHtml(navLink.href)}" ${navLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>🧭 經此去</a>
+                <div class="toilet-card-actions">
+                  <a class="enf-act-btn sv" href="${escapeHtml(svLink.href)}" ${svLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>👁️ 街景</a>
+                  <a class="enf-act-btn map" href="${escapeHtml(navLink.href)}" ${navLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>🧭 經此去</a>
+                </div>
               </div>
             </div>`;
         })
@@ -1225,8 +1306,8 @@
 
     const noteTxt =
       mode === "along"
-        ? "沿住起點 ➔ 終點各路段各揀 1 個兜路最短嘅公廁／油站（最多 4 個，該段冇就唔顯示）；撳「🧭 經此去」在 Google Maps 睇實時兜路時間。"
-        : "全段按額外兜路分鐘由短至長揀出最多 4 個公廁／油站；撳「🧭 經此去」自動加中途站並在 Google Maps 睇實時兜路時間。";
+        ? "沿住起點(綠點) ➔ 終點(紅點)各路段各揀 1 個兜路最短公廁（最多 8 個，★ 為兜路位置，撳縮圖可開地圖）。"
+        : "全段按額外兜路分鐘由短至長排頭 8 個（綠點起點 ➔ 紅點終點，★ 為兜路位置，撳縮圖可開地圖）。";
 
     blockEl.innerHTML = `${modeBarHtml}${bodyHtml}<div class="enf-footnote">${noteTxt}</div>`;
 
