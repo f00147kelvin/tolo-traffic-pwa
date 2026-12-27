@@ -894,6 +894,89 @@ body {
   color: #bae6fd;
 }
 
+.toilet-card-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.toilet-minimap-link {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #0b1322;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  line-height: 0;
+  box-shadow: inset 0 0 12px rgba(2, 132, 199, 0.16);
+}
+
+.toilet-minimap-svg {
+  display: block;
+}
+
+.toilet-minimap-svg .mm-grid {
+  stroke: rgba(148, 163, 184, 0.12);
+  stroke-width: 1;
+}
+
+.toilet-minimap-svg .mm-route-glow {
+  fill: none;
+  stroke: rgba(56, 189, 248, 0.35);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toilet-minimap-svg .mm-route {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.toilet-minimap-svg .mm-detour {
+  stroke: #fbbf24;
+  stroke-width: 1.4;
+  stroke-dasharray: 2 2;
+}
+
+.toilet-minimap-svg .mm-start {
+  fill: #22c55e;
+  stroke: #0b1322;
+  stroke-width: 1;
+}
+
+.toilet-minimap-svg .mm-end {
+  fill: #f43f5e;
+  stroke: #0b1322;
+  stroke-width: 1;
+}
+
+.toilet-minimap-svg .mm-star {
+  fill: #fbbf24;
+  stroke: #ffffff;
+  stroke-width: 0.9;
+  filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.95));
+}
+
+.toilet-card-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.toilet-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+}
+
 .nav-link {
   text-decoration: none;
   background: var(--surface-2);
@@ -2921,6 +3004,30 @@ body.theme-day .toilet-mode-btn.active {
 body.theme-day .toilet-zone-tag {
   background: rgba(2, 132, 199, 0.12);
   color: #0369a1;
+}
+
+body.theme-day .toilet-minimap-link {
+  background: #e2e8f0;
+  border-color: rgba(2, 132, 199, 0.35);
+  box-shadow: none;
+}
+
+body.theme-day .toilet-minimap-svg .mm-grid {
+  stroke: rgba(15, 23, 42, 0.1);
+}
+
+body.theme-day .toilet-minimap-svg .mm-route {
+  stroke: #0284c7;
+}
+
+body.theme-day .toilet-minimap-svg .mm-start,
+body.theme-day .toilet-minimap-svg .mm-end {
+  stroke: #ffffff;
+}
+
+body.theme-day .toilet-minimap-svg .mm-star {
+  fill: #f59e0b;
+  stroke: #78350f;
 }
 
 body.theme-day .modal-backdrop {
