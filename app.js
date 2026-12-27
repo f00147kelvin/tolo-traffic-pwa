@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v65";
+  const APP_VERSION = "v66";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
   const QUICK_ROUTE_KEY = "hk_traffic_quick_route_v1";
@@ -1057,6 +1057,108 @@
     return out;
   }
 
+  const openParkingRouteIds = new Set();
+  const parkingCache = new Map();
+
+  function mapVehicleToParkingType(vId) {
+    if (vId === "motorcycle") return "motorCycle";
+    if (vId === "goods") return "LGV";
+    if (vId === "bus") return "coach";
+    return "privateCar";
+  }
+
+  function parkingVehicleLabel(pType) {
+    if (pType === "motorCycle") return "電單車";
+    if (pType === "LGV") return "輕型貨車";
+    if (pType === "coach") return "旅遊巴";
+    return "私家車";
+  }
+
+  function buildPointNavHref(lat, lng) {
+    const web = `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=driving`;
+    if (isAndroid()) {
+      return {
+        href: `intent://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=driving#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`,
+        use_blank: false,
+      };
+    }
+    return { href: web, use_blank: true };
+  }
+
+  function formatDistM(m) {
+    if (m >= 1000) return `${(m / 1000).toFixed(1)} km`;
+    return `${m} m`;
+  }
+
+  async function renderParkingSection(route, blockEl, forceRefresh = false) {
+    if (!blockEl) return;
+    const coord = Engine.extractDestCoord ? Engine.extractDestCoord(route) : null;
+    if (!coord) {
+      blockEl.innerHTML = `<div class="parking-empty">⚠️ 未能從此路線取得終點座標，請重新貼上完整 Google Maps 連結。</div>`;
+      return;
+    }
+
+    const pType = mapVehicleToParkingType(prefs.vehicleType || "private_car");
+    const vLabel = parkingVehicleLabel(pType);
+    const cacheKey = `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}|${pType}`;
+    const cached = parkingCache.get(cacheKey);
+    const nowTs = Date.now();
+
+    let payload = null;
+    if (!forceRefresh && cached && nowTs - cached.ts < 60000) {
+      payload = cached.data;
+    } else {
+      blockEl.innerHTML = `<div class="parking-loading">⏳ 正在查詢終點附近運輸署實時空置車位（${escapeHtml(vLabel)}）...</div>`;
+      try {
+        payload = await Engine.fetchNearbyParking(coord.lat, coord.lng, pType);
+        parkingCache.set(cacheKey, { ts: Date.now(), data: payload });
+      } catch (err) {
+        blockEl.innerHTML = `<div class="parking-empty">⚠️ 暫時未能載入終點車位資料（${escapeHtml(String(err?.message || err))}）<button class="mini-action-btn primary parking-retry-btn" type="button" style="margin-left:8px;">🔄 重試</button></div>`;
+        const retryBtn = blockEl.querySelector(".parking-retry-btn");
+        if (retryBtn) retryBtn.addEventListener("click", () => renderParkingSection(route, blockEl, true));
+        return;
+      }
+    }
+
+    const parks = Array.isArray(payload?.parks) ? payload.parks : [];
+    const radiusTxt = payload?.radius_m >= 1000 ? `${(payload.radius_m / 1000).toFixed(1)} 公里` : `${payload?.radius_m || 800} 米`;
+    const headHtml = `
+      <div class="parking-head">
+        <span class="parking-title">🅿️ 終點 ${radiusTxt} 內實時車位（${escapeHtml(vLabel)}）</span>
+        <button class="parking-refresh-btn" type="button">🔄 刷新</button>
+      </div>`;
+
+    if (parks.length === 0) {
+      blockEl.innerHTML = `${headHtml}<div class="parking-empty">終點 ${radiusTxt} 內暫無接入政府實時車位系統嘅停車場（多數私人屋苑／村屋／露天場未有提供實時空位）。</div>`;
+    } else {
+      const itemsHtml = parks
+        .map((p) => {
+          const nav = buildPointNavHref(p.lat, p.lng);
+          const metaParts = [formatDistM(p.dist_m)];
+          if (p.height_m) metaParts.push(`限高 ${p.height_m}m`);
+          if (p.vacancy_ev != null && p.vacancy_ev > 0) metaParts.push(`⚡EV ${p.vacancy_ev}`);
+          const subText = p.address ? `${metaParts.join(" · ")} · ${p.address}` : metaParts.join(" · ");
+          const dot = p.status === "ok" ? "🟢" : p.status === "low" ? "🟡" : p.status === "full" || p.status === "closed" ? "🔴" : "⚪";
+          return `
+            <div class="parking-item">
+              <div class="parking-item-left">
+                <div class="parking-name">${escapeHtml(p.name)}</div>
+                <div class="parking-meta">${escapeHtml(subText)}</div>
+              </div>
+              <div class="parking-item-right">
+                <span class="parking-vac-badge st-${escapeHtml(p.status)}">${dot} ${escapeHtml(p.status_label)}</span>
+                <a class="parking-nav-btn" href="${escapeHtml(nav.href)}" ${nav.use_blank ? 'target="_blank" rel="noopener"' : ""}>🧭 導航</a>
+              </div>
+            </div>`;
+        })
+        .join("");
+      blockEl.innerHTML = `${headHtml}<div class="parking-list">${itemsHtml}</div>`;
+    }
+
+    const refBtn = blockEl.querySelector(".parking-refresh-btn");
+    if (refBtn) refBtn.addEventListener("click", () => renderParkingSection(route, blockEl, true));
+  }
+
   function renderResult(data) {
     els.lastCheckedText.innerHTML = data.is_demo
       ? "模擬模式"
@@ -1264,6 +1366,8 @@
             ? `<div class="route-cctv-block">${slowRowHtml}${curatedRowHtml}</div>`
             : "";
 
+        const isParkingOpen = openParkingRouteIds.has(r.id);
+
         return `
           <article class="route-card ${isRec ? "recommended" : ""}">
             <div class="route-card-top">
@@ -1275,6 +1379,7 @@
                 <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
                 <div class="nav-actions">
                   <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
+                  <button class="nav-link detail-toggle-btn ${isParkingOpen ? "open" : ""}" type="button" data-parking-route-id="${escapeHtml(r.id)}" aria-expanded="${isParkingOpen ? "true" : "false"}">${isParkingOpen ? "🅿️ 收起車位 ▴" : "🅿️ 終點車位 ▾"}</button>
                 </div>
               </div>
               <div class="route-right">
@@ -1286,6 +1391,7 @@
               </div>
             </div>
             ${cctvHtml}
+            <div class="route-parking-block ${isParkingOpen ? "open" : ""}" data-parking-panel-id="${escapeHtml(r.id)}"></div>
             ${buildEvidenceHtml(r, badge)}
           </article>`;
       })
@@ -1316,6 +1422,29 @@
         els.cctvModalImg.referrerPolicy = "no-referrer";
         els.cctvModalImg.src = (imgEl && imgEl.src) || card.dataset.img;
         els.cctvModal.classList.add("open");
+      });
+    });
+
+    const routeById = new Map(evaluated.map(({ route: r }) => [r.id, r]));
+    els.routesList.querySelectorAll("[data-parking-route-id]").forEach((btn) => {
+      const rid = btn.dataset.parkingRouteId;
+      const routeObj = routeById.get(rid);
+      const panelEl = els.routesList.querySelector(`[data-parking-panel-id="${CSS.escape ? CSS.escape(rid) : rid}"]`);
+      if (openParkingRouteIds.has(rid) && routeObj && panelEl) {
+        renderParkingSection(routeObj, panelEl, false);
+      }
+      btn.addEventListener("click", () => {
+        if (!routeObj || !panelEl) return;
+        const nowOpen = !openParkingRouteIds.has(rid);
+        if (nowOpen) openParkingRouteIds.add(rid);
+        else openParkingRouteIds.delete(rid);
+        btn.classList.toggle("open", nowOpen);
+        btn.setAttribute("aria-expanded", nowOpen ? "true" : "false");
+        btn.textContent = nowOpen ? "🅿️ 收起車位 ▴" : "🅿️ 終點車位 ▾";
+        panelEl.classList.toggle("open", nowOpen);
+        if (nowOpen) {
+          renderParkingSection(routeObj, panelEl, false);
+        }
       });
     });
 
