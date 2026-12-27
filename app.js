@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = "v87";
-  const QUICK_ROUTE_VER = 87;
+  const APP_VERSION = "v88";
+  const QUICK_ROUTE_VER = 88;
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -644,7 +644,9 @@
       lastLiveFeedCache = parsed;
       return parsed;
     } catch {
-      return lastLiveFeedCache || { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
+      // Network down (tunnel / car park): reuse last data but FLAG it as stale so the UI never pretends it's fresh
+      if (lastLiveFeedCache) return { ...lastLiveFeedCache, stale: true };
+      return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
     } finally {
       clearTimeout(timer);
     }
@@ -1597,6 +1599,8 @@
   function renderResult(data) {
     els.lastCheckedText.innerHTML = data.is_demo
       ? "模擬模式"
+      : data.is_offline
+      ? `⚠️ 網絡中斷 · ${data.sync_display ? `顯示 ${escapeHtml(data.sync_display)} 舊資料` : "顯示基準車程"}`
       : prefs.autoMonitor
       ? `<span class="monitor-dot"></span>${data.checked_at_display} 更新 · <span id="countdownSpan">${monitorCountdown}s</span>`
       : `${data.checked_at_display} 更新`;
@@ -2022,7 +2026,8 @@
       const routes = buildRoutesForTrip(trip, liveFeed, hktNow);
       renderResult({
         is_demo: false,
-        is_preliminary: !liveFeed.ok,
+        is_preliminary: !liveFeed.ok || !!liveFeed.stale,
+        is_offline: !liveFeed.ok || !!liveFeed.stale,
         checked_at_display: formatHm(hktNow),
         sync_display: liveFeed.updated_at_display,
         routes,
@@ -2195,8 +2200,10 @@
   }
 
   let pendingCompiledRoute = null;
+  let addRouteSeq = 0;
 
   function openAddRouteModal() {
+    addRouteSeq++;
     const trip = getActiveTrip();
     if ((trip.routes || []).length >= MAX_ROUTES_PER_TRIP) {
       showToast(`每個行程最多可加 ${MAX_ROUTES_PER_TRIP} 條路線，請先喺 ✏️ 刪除舊路線`);
@@ -2234,6 +2241,8 @@
     }
 
     pendingCompiledRoute = null;
+    const myAddSeq = ++addRouteSeq;
+    const analysisTripId = trip.id;
     els.confirmAddRouteBtn.style.display = "none";
     els.routePreviewBox.className = "form-status-box";
     els.routePreviewBox.innerHTML = "";
@@ -2262,6 +2271,8 @@
         compiled.enforcement_ver = ENFORCEMENT_MATCH_VER;
       } catch {}
 
+      // Modal was closed / reopened (or trip changed) while analysing -> discard this stale result
+      if (myAddSeq !== addRouteSeq || getActiveTrip().id !== analysisTripId || !els.addRouteModal.classList.contains("open")) return;
       pendingCompiledRoute = compiled;
       const pv = compiled._preview || {};
       const segTags = (compiled.segments_def || []).map((s) => s.label).join(" · ") || "（無主要幹道探測器）";
@@ -2310,6 +2321,7 @@
   }
 
   let quickAnalyzing = false;
+  let quickRunSeq = 0;
   let lastQuickShareMeta = null;
 
   async function runQuickLinkCheck(overrideAvoidTolls = null, shareMeta = null) {
@@ -2320,6 +2332,7 @@
       setQuickStatus("請喺 Google Maps 按「分享 ➔ 今日行邊」，或手動貼上分享連結。", "err");
       return;
     }
+    const myQuickRun = ++quickRunSeq;
 
     quickAnalyzing = true;
     quickInputExpanded = true;
@@ -2410,14 +2423,20 @@
       for (let i = 0; i < orderedAlts.length && keptRoutes.length < 4; i++) {
         const cand = orderedAlts[i];
         if (!cand || !Array.isArray(cand.polyline) || cand.polyline.length < 2) continue;
-        const isFreeCand = !!cand.avoidTolls;
-        const limMin = isFreeCand ? maxFreeBaseMin : maxBaseMin;
+        // A "toll-free" query across Victoria Harbour still has to use a toll harbour tunnel -> only treat as FREE
+        // when the traced geometry really contains ZERO toll tunnels (stops 73-min hiking-trail "free" detours slipping in!)
+        const geoTunnels = Engine.detectTunnelsFromPolyline ? Engine.detectTunnelsFromPolyline(cand.polyline).map((t) => t.id) : [];
+        const isFreeCand = geoTunnels.length === 0;
+        const priMin = traced.baseline_minutes || 25;
+        const limMin = isFreeCand ? maxFreeBaseMin : Math.min(maxBaseMin, Math.round(priMin * 1.6) + 4);
         const limKm = isFreeCand ? maxFreeDistKm : maxDistKm;
         if (cand.baseline_minutes > limMin || cand.distance_km > limKm) continue;
         if (keptPolys.some((kp) => Engine.calcPolylineOverlapRatio(cand.polyline, kp) >= 0.72)) continue;
+        // A slower free detour is pointless once a much faster free route is already listed
+        if (isFreeCand && keptRoutes.some((kr) => (kr.tunnels || []).length === 0 && (kr.baseline_minutes || 99) <= cand.baseline_minutes - 8)) continue;
 
         const prelimTunnels = Engine.detectTunnelsFromText ? Engine.detectTunnelsFromText((cand.stepRoads || []).join(" "), "") : [];
-        const candAvoidTolls = cand.avoidTolls && prelimTunnels.length === 0;
+        const candAvoidTolls = geoTunnels.length === 0 && prelimTunnels.length === 0;
         const altNavUrl = Engine.buildAlternativeGmapsUrl
           ? Engine.buildAlternativeGmapsUrl(firstStop, lastStop, cand.polyline, candAvoidTolls, !!parsed.isSinglePlace)
           : parsed.cleanUrl;
@@ -2435,6 +2454,25 @@
         // Also drop nonsensical 3-tunnel detour loops that are slower than primary!
         if ((altCompiled.tunnels || []).length >= 3 && cand.baseline_minutes > (traced.baseline_minutes || 20) + 3) continue;
         if (keptRoutes.some((kr) => sameDetectorCorridor(altCompiled, kr))) continue;
+        // Dominated route: slower than the shared route AND costs more tunnel toll -> pointless choice, drop it
+        {
+          const nowT = getHktNow();
+          const vt = prefs.vehicleType || "private_car";
+          const altToll = Engine.calcTunnelsToll(altCompiled.tunnels, nowT, vt).total_hkd;
+          const priToll = Engine.calcTunnelsToll(primaryCompiled.tunnels, nowT, vt).total_hkd;
+          if ((altCompiled.tunnels || []).length > 0 && altToll > priToll && cand.baseline_minutes >= (traced.baseline_minutes || 20) + 3) continue;
+        }
+        // Near-duplicate: same tunnel set + similar length + substantial overlap with an already-kept route
+        {
+          const tKey = [...(altCompiled.tunnels || [])].sort().join(",");
+          const dupIdx = keptRoutes.findIndex(
+            (kr, j) =>
+              [...(kr.tunnels || [])].sort().join(",") === tKey &&
+              Math.abs((kr.distance_km || 0) - (altCompiled.distance_km || 0)) <= Math.max(1.5, (kr.distance_km || 0) * 0.08) &&
+              Engine.calcPolylineOverlapRatio(cand.polyline, keptPolys[j]) >= 0.5
+          );
+          if (dupIdx >= 0) continue;
+        }
         if (allEnf) {
           altCompiled.enforcement_cams = Engine.matchEnforcementCameras(cand.polyline, allEnf);
           altCompiled.enforcement_ver = ENFORCEMENT_MATCH_VER;
@@ -2477,7 +2515,9 @@
       }
 
       if (keptRoutes.length === 1) {
-        if (quickTitle) {
+        // Keep the real road-corridor name on the card (the place-to-place title is already shown in the Quick bar);
+        // only fall back to the place title when no road names could be found at all.
+        if (quickTitle && /^路線（/.test(primaryCompiled.name || "") && !/出發點|目的地/.test(quickTitle)) {
           primaryCompiled.name = quickTitle;
           primaryCompiled.short_name = quickTitle.slice(0, 14);
         }
@@ -2512,6 +2552,7 @@
       }
 
       delete lastLevelsByTrip[QUICK_TAB_ID];
+      if (myQuickRun !== quickRunSeq) return; // cleared / superseded while analysing -> discard stale result
       quickState = {
         ver: QUICK_ROUTE_VER,
         title: quickTitle || primaryCompiled.name,
@@ -2522,7 +2563,13 @@
       setQuickStatus("", "");
       quickAnalyzing = false;
       quickInputExpanded = false;
-      activeTripId = QUICK_TAB_ID;
+      const userLeftQuickTab = activeTripId !== QUICK_TAB_ID;
+      if (userLeftQuickTab) {
+        // User switched to another trip while analysing: never yank them back mid-drive
+        renderTripTabs();
+        showToast(`⚡ 快速查詢已完成（${keptRoutes.length} 條路線），撒「⚡ 快速查詢」即可睇`);
+        return;
+      }
       currentDemo = "";
       renderTripTabs();
       await runCheck(true);
@@ -2589,6 +2636,7 @@
   }
 
   function clearQuickCheck() {
+    quickRunSeq++;
     quickState = { ver: QUICK_ROUTE_VER, title: "", sourceUrl: "", routes: [] };
     lastQuickShareMeta = null;
     quickInputExpanded = true;
@@ -2676,6 +2724,11 @@
 
   els.confirmImportTripBtn.addEventListener("click", async () => {
     if (!pendingImportTrip) return;
+    if (trips.length >= MAX_TRIPS) {
+      els.importTripStatus.className = "form-status-box show err";
+      els.importTripStatus.textContent = `行程已滿 ${MAX_TRIPS} 個，請先刪除舊行程再匯入`;
+      return;
+    }
     const decoded = pendingImportTrip;
     els.confirmImportTripBtn.disabled = true;
     els.confirmImportTripBtn.textContent = "⏳ 正在匯入及配對...";
@@ -2697,10 +2750,13 @@
         const parsed = await Engine.expandAndParseMapsUrl(rt.gmaps_url, (st) => {
           els.importTripStatus.textContent = `第 ${i + 1}/${total} 條（${rt.name}）：${st}`;
         });
-        const traced = await Engine.traceDrivingRoute(parsed.stops, parsed.avoidTolls);
+        // Same toll auto-heal as "➕ 路線": if the stops / name clearly need a toll tunnel, never trace a toll-free detour
+        const needsToll = Engine.inferStopsRequireTolls ? Engine.inferStopsRequireTolls(catalog, parsed.stops, rt.name || "") : false;
+        const impAvoid = needsToll ? false : parsed.avoidTolls;
+        const traced = await Engine.traceDrivingRoute(parsed.stops, impAvoid);
         const compiled = Engine.compileCustomRoute(catalog, traced, {
           cleanUrl: parsed.cleanUrl,
-          avoidTolls: parsed.avoidTolls,
+          avoidTolls: impAvoid,
           customName: rt.name,
         });
         delete compiled._preview;
@@ -3047,6 +3103,7 @@
   }
 
   function applyAmbientLighting(userTriggered = false) {
+    if (!["off", "solid", "gradient", "breathe", "music"].includes(prefs.ambientMode || "off")) prefs.ambientMode = "off";
     const mode = prefs.ambientMode || "off";
     const pct = getAmbientBrightness();
     const colorId = prefs.ambientColor || "ice";
