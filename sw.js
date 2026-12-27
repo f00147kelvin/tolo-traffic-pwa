@@ -1,12 +1,12 @@
-const CACHE_NAME = "hk-today-route-pwa-v75";
+const CACHE_NAME = "hk-today-route-pwa-v76";
 const SHELL = [
   "./",
   "./index.html",
   "./guide.html",
-  "./styles.css?v=75",
-  "./route-engine.js?v=75",
-  "./app.js?v=75",
-  "./manifest.webmanifest?v=75",
+  "./styles.css?v=76",
+  "./route-engine.js?v=76",
+  "./app.js?v=76",
+  "./manifest.webmanifest?v=76",
   "./icons/icon-192.png?v=55",
   "./icons/icon-512.png?v=55",
   "./icons/icon-maskable-192.png?v=55",
