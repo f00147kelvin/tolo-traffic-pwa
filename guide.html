@@ -392,9 +392,9 @@
       <div class="mode-row">
         <div class="mode-tabs">
           <button id="modeWizardBtn" class="mode-btn active" type="button">一步一步睇</button>
-          <button id="modeAllBtn" class="mode-btn" type="button">展開全部 7 步</button>
+          <button id="modeAllBtn" class="mode-btn" type="button">展開全部 9 步</button>
         </div>
-        <span id="progressLabel" class="progress-label">步驟 1 / 7</span>
+        <span id="progressLabel" class="progress-label">步驟 1 / 9</span>
       </div>
 
       <div class="progress-track">
@@ -529,14 +529,55 @@
       },
       {
         num: 5,
-        short: "5. 隧道費",
+        short: "5. 快速查詢",
+        icon: "⚡",
+        title: "Google Maps「分享直入」⚡ 快速查詢＋替代路線",
+        summary: "臨時想去新地方唔使建立行程，喺 Google Maps 撳「分享 ➔ 今日行邊」自動貼入即睇原線＋收費／免費替代路線！",
+        bullets: [
+          "<strong>Android 一撳直入</strong>：裝好 App 後，喺 Google Maps 揀好路線或單一目的地 ➔ 按「分享」➔ 揀 <code>今日行邊</code>，自動跳入 <code>⚡ 快速查詢</code> 分析。",
+          "<strong>自動搵齊收費／免費替代路線</strong>：除咗原本條路，系統會同時搵出其他收費隧道或 <code>$0 免隧道費</code> 替代路線並列比較。",
+          "<strong>查詢後自動收起輸入框</strong>：騰出畫面空間直接睇路況同 CCTV，想查新地方再撳 <code>🔍 查新</code> 即可展開。"
+        ],
+        mockup: `
+          <div class="mock-box" style="border-color:rgba(245,158,11,0.45);">
+            <div class="mock-row">
+              <span style="color:#fde68a;font-weight:800;">📍 元朗區 ➔ 西環</span>
+              <span class="mock-tag" style="background:rgba(14,165,233,0.22);color:#7dd3fc;">原線＋2 替代</span>
+            </div>
+            <div style="margin-top:7px;font-size:11.5px;color:#cbd5e1;">Google Maps 分享 ➔ 自動解析 ➔ 並列比較車程、隧道費與 CCTV</div>
+          </div>`
+      },
+      {
+        num: 6,
+        short: "6. 車位快相公廁",
+        icon: "🚻",
+        title: "每條路線一排過查「終點車位、同向快相、沿途公廁」",
+        summary: "每張路線卡底部一排 4 個掣，撳落去即刻喺 CCTV 上面展開，唔會彈走畫面！",
+        bullets: [
+          "<code>🅿️ 車位</code>：查詢終點附近運輸署實時空置車位（自動跟隨你揀嘅車種，並嚴格過濾維港兩岸，唔會亂派對面海）。",
+          "<code>📸 快相</code>：只顯示<strong>沿途同方向</strong>嘅固定偵速相機同衝紅燈相機（反方向唔會干擾你），仲可以一撳開街景睇實位。",
+          "<code>🚻 公廁</code>：包含食環署公廁及油站洗手間，支援<strong>「兜路最少」</strong>同<strong>「沿途各段」</strong>兩種模式（最多 8 個），每個附有<strong>前段／中段／尾段</strong>標示同可點擊嘅<strong>路線縮圖</strong>！"
+        ],
+        mockup: `
+          <div class="mock-box">
+            <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:5px;text-align:center;">
+              <span class="mock-btn mock-btn-blue" style="padding:5px 4px;font-size:11px;">🧭 Maps</span>
+              <span class="mock-btn" style="padding:5px 4px;font-size:11px;background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;">🅿️ 車位</span>
+              <span class="mock-btn" style="padding:5px 4px;font-size:11px;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.45);color:#fde68a;">📸 快相</span>
+              <span class="mock-btn" style="padding:5px 4px;font-size:11px;background:rgba(168,85,247,0.2);border:1px solid rgba(168,85,247,0.45);color:#d8b4fe;">🚻 公廁</span>
+            </div>
+          </div>`
+      },
+      {
+        num: 7,
+        short: "7. 隧道費",
         icon: "🚧",
-        title: "頂欄「🚗 隧道費」— 實時分時段收費表",
-        summary: "隨時撳頂欄中間個膠囊掣，即時睇晒西隧、紅隧、東隧同大欖隧道嘅當前價錢！",
+        title: "頂欄「🚗 隧道費」— 實時分時段收費＋全線車種同步",
+        summary: "隨時撳頂欄中間個膠囊掣，即時睇晒西隧、紅隧、東隧同大欖隧道嘅當前價錢，仲會即時同步去所有路線卡！",
         bullets: [
           "頂欄圓點會隨實時時段轉色：<strong>🟢 非繁忙 ／ 🟡 一般 ／ 🟠 過渡升價 ／ 🔵 過渡減價 ／ 🔴 繁忙</strong>。",
-          "彈窗頂部圖示一撳切換車種：<code>🚗 私家車</code>、<code>🏍️ 電單車</code>、<code>🚕 的士</code>、<code>🚚 貨車</code>、<code>🚌 巴士</code>（自動記住常用車種）。",
-          "內置<strong>周日及公眾假期</strong>同每 2 分鐘過渡價計算，仲有<strong>跳秒時鐘＋15 秒自動更新倒數</strong>！"
+          "彈窗頂部圖示一撳切換車種：<code>🚗 私家車</code>、<code>🏍️ 電單車</code>、<code>🚕 的士</code>、<code>🚚 貨車</code>、<code>🚌 巴士</code>，<strong>所有路線卡隧道費同終點車位即時同步更新</strong>。",
+          "內置<strong>2026／2027 香港公眾假期</strong>同每 2 分鐘過渡價計算，仲有<strong>跳秒時鐘＋15 秒自動更新倒數</strong>！"
         ],
         mockup: `
           <div class="mock-box">
@@ -558,15 +599,15 @@
           </div>`
       },
       {
-        num: 6,
-        short: "6. 塞車警報",
+        num: 8,
+        short: "8. 塞車警報",
         icon: "🚨",
-        title: "每分鐘自動監察＋塞車即時彈窗改行",
+        title: "每分鐘自動監察＋塞車即時彈窗改行＋車廂氣氛燈",
         summary: "開車前或者擺喺車架開住 App，每 1 分鐘靜默更新路況，一有惡化即刻彈窗提醒你改路！",
         bullets: [
           "道路由 <strong>🟢 暢順 ➔ 🟡 慢車</strong> 或升級去 <strong>🔴 撞車／嚴重塞車</strong> 時，會震動並彈出警報（可喺 ⚙️ 開啟廣東話語音讀出）。",
-          "想繼續行原路直接撳頂部 <code>知道了，暫時不更改</code>。",
-          "想即轉其他路線，撳下面相應路線右邊 <code>🧭 改行</code>，即刻跳去 Google Maps 改道！"
+          "想繼續行原路直接撳頂部 <code>知道了，暫時不更改</code>；想改道撳相應路線右邊 <code>🧭 改行</code> 即跳 Google Maps。",
+          "<code>⚙️ 設定</code> 仲可以自由切換<strong>☀️ 日間／🌙 夜間／🌗 自動日夜模式</strong>，以及<strong>🚘 車廂氣氛燈</strong>（單色／漸變／呼吸／隨音響＋亮度滑桿）！"
         ],
         mockup: `
           <div class="mock-box" style="background:rgba(127,29,29,0.18);border-color:rgba(239,68,68,0.5);">
@@ -579,8 +620,8 @@
           </div>`
       },
       {
-        num: 7,
-        short: "7. 分享",
+        num: 9,
+        short: "9. 分享",
         icon: "🔗",
         title: "一撳分享路線或整個 App 畀親友",
         summary: "整好咗套常用路線，3 秒傳去 WhatsApp 畀屋企人直接匯入，唔使佢哋重新 set 過！",
