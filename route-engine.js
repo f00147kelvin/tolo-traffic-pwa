@@ -1370,17 +1370,105 @@
     return enforcementCamsCache;
   }
 
-  function parse8DirVec(label, boundCode) {
+  function pointAtProgM(idx, targetM) {
+    const segs = idx.segs;
+    if (!segs || segs.length === 0) return null;
+    const clamped = Math.max(0, Math.min(idx.totalM, targetM));
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (clamped <= s.startM + s.lenM || i === segs.length - 1) {
+        const t = s.lenM > 0 ? Math.max(0, Math.min(1, (clamped - s.startM) / s.lenM)) : 0;
+        return [s.lat1 + (s.lat2 - s.lat1) * t, s.lng1 + (s.lng2 - s.lng1) * t];
+      }
+    }
+    const last = segs[segs.length - 1];
+    return [last.lat2, last.lng2];
+  }
+
+  function getMacroTangent(idx, progM) {
+    const p1 = pointAtProgM(idx, progM - 450);
+    const p2 = pointAtProgM(idx, progM + 450);
+    if (!p1 || !p2) return null;
+    const cosLat = Math.cos(((p1[0] + p2[0]) * 0.5 * Math.PI) / 180);
+    const dx = (p2[1] - p1[1]) * cosLat;
+    const dy = p2[0] - p1[0];
+    const norm = Math.hypot(dx, dy);
+    if (norm < 1e-6) return null;
+    return [dx / norm, dy / norm];
+  }
+
+  function getCameraDirVec(label, boundCode, lat, lng) {
     const s = String(label || "");
+    // Extract ONLY parenthesized direction tag right after road name so cross-street labels like "與沙田路南行支路交界" never fool it!
+    const parenM = s.match(/[（(]([^）)]+)[）)]/);
+    const dirTag = parenM ? parenM[1] : "";
+
+    // 1. Hong Kong expressways whose official TD "北行/南行" runs East-West or diagonally
+    if (s.includes("屯門公路") && lng > 113.992 && lat < 22.378) {
+      if (/南行|東行|九龍|荃灣/i.test(dirTag)) return [0.94, -0.34];
+      if (/北行|西行|屯門|元朗/i.test(dirTag)) return [-0.94, 0.34];
+    }
+    if (s.includes("吐露港公路") && lat >= 22.434 && lng <= 114.188) {
+      if (/南行|沙田|九龍/i.test(dirTag)) return [0.82, -0.57];
+      if (/北行|大埔|粉嶺|上水/i.test(dirTag)) return [-0.82, 0.57];
+    }
+    if (s.includes("元朗公路")) {
+      if (/南行|屯門/i.test(dirTag)) return [-0.78, -0.62];
+      if (/北行|元朗|上水/i.test(dirTag)) return [0.78, 0.62];
+    }
+    if (s.includes("新田公路")) {
+      if (/北行|粉嶺|上水/i.test(dirTag)) return [0.62, 0.78];
+      if (/南行|元朗/i.test(dirTag)) return [-0.62, -0.78];
+    }
+    if (s.includes("大埔公路")) {
+      if (/北行|大埔|沙田/i.test(dirTag)) return [0.62, 0.78];
+      if (/南行|九龍|深水埗/i.test(dirTag)) return [-0.62, -0.78];
+    }
+    if (s.includes("柴灣道")) {
+      if (/柴灣|東行/i.test(dirTag)) return [0.65, -0.76];
+      if (/筲箕灣|西行/i.test(dirTag)) return [-0.65, 0.76];
+    }
+    if (s.includes("青山公路")) {
+      if (/屯門方向|西行/i.test(dirTag)) return [-0.92, 0.38];
+      if (/元朗市方向|九龍方向|東行/i.test(dirTag)) return [0.92, -0.38];
+    }
+
+    // 2. Named HK destination-direction tags ("XX方向")
+    if (/深水埗方向/i.test(dirTag)) return [-0.55, -0.83];
+    if (/美孚方向/i.test(dirTag)) return [-0.95, -0.3];
+    if (/九龍方向/i.test(dirTag)) {
+      if (s.includes("清水灣") || s.includes("西貢")) return [-0.75, -0.66];
+      return [0.92, -0.38];
+    }
+    if (/西貢方向|大坳門方向/i.test(dirTag)) return [0.75, 0.66];
+    if (/沙田方向/i.test(dirTag)) return [-0.8, -0.6];
+    if (/香港仔方向|向香港仔/i.test(dirTag)) return [0.35, -0.94];
+    if (/中環方向/i.test(dirTag)) return [0.35, 0.94];
+    if (/上環方向/i.test(dirTag)) return [0.78, 0.62];
+    if (/灣仔方向/i.test(dirTag)) return [-0.55, 0.83];
+    if (/尖沙咀方向/i.test(dirTag)) return [-0.45, -0.89];
+    if (/大埔方向|康樂園方向/i.test(dirTag)) return [0.78, 0.62];
+    if (/八鄉方向|錦田方向/i.test(dirTag)) return [-0.78, -0.62];
+    if (/大尾篤方向/i.test(dirTag)) return [0.95, 0.3];
+
+    // 3. Standard 8-point compass direction (prefer parenthesized tag first!)
     const D = 0.7071;
-    if (/東北行|NORTHEAST/i.test(s)) return [D, D];
-    if (/東南行|SOUTHEAST/i.test(s)) return [D, -D];
-    if (/西北行|NORTHWEST/i.test(s)) return [-D, D];
-    if (/西南行|SOUTHWEST/i.test(s)) return [-D, -D];
-    if (/北行|NORTH/i.test(s) || boundCode === "N") return [0, 1];
-    if (/南行|SOUTH/i.test(s) || boundCode === "S") return [0, -1];
-    if (/東行|EAST/i.test(s) || boundCode === "E") return [1, 0];
-    if (/西行|WEST/i.test(s) || boundCode === "W") return [-1, 0];
+    const src = dirTag || s;
+    if (/東北行|NORTHEAST/i.test(src)) return [D, D];
+    if (/東南行|SOUTHEAST/i.test(src)) return [D, -D];
+    if (/西北行|NORTHWEST/i.test(src)) return [-D, D];
+    if (/西南行|SOUTHWEST/i.test(src)) return [-D, -D];
+    if (/北行|NORTH/i.test(src)) return [0, 1];
+    if (/南行|SOUTH/i.test(src)) return [0, -1];
+    if (/東行|EAST/i.test(src)) return [1, 0];
+    if (/西行|WEST/i.test(src)) return [-1, 0];
+
+    if (!dirTag && boundCode) {
+      if (boundCode === "N") return [0, 1];
+      if (boundCode === "S") return [0, -1];
+      if (boundCode === "E") return [1, 0];
+      if (boundCode === "W") return [-1, 0];
+    }
     return null;
   }
 
@@ -1390,15 +1478,22 @@
     const hits = [];
     for (const c of allCameras) {
       const [kind, label, bound, lat, lng, limit] = c;
+      const isRlc = kind === "rlc";
       const proj = projectPoint(lat, lng, idx);
-      if (proj.distM > 65) continue;
-      const vec = parse8DirVec(label, bound);
+      const maxDist = isRlc ? 30 : 45;
+      if (proj.distM > maxDist) continue;
+
+      const vec = getCameraDirVec(label, bound, lat, lng);
       if (vec) {
-        const dot = proj.ux * vec[0] + proj.uy * vec[1];
-        if (dot < 0.2) continue;
+        const localDot = proj.ux * vec[0] + proj.uy * vec[1];
+        const macro = getMacroTangent(idx, proj.progM);
+        const macroDot = macro ? macro[0] * vec[0] + macro[1] * vec[1] : localDot;
+        // Strict same-direction check: BOTH macro corridor heading AND local road tangent must agree!
+        if (macroDot < 0.42 || localDot < 0.15) continue;
       }
+
       hits.push({
-        kind: kind === "rlc" ? "rlc" : "sec",
+        kind: isRlc ? "rlc" : "sec",
         label: String(label || "").trim(),
         km: Math.round((proj.progM / 1000) * 10) / 10,
         progM: proj.progM,
@@ -1408,11 +1503,14 @@
       });
     }
     hits.sort((a, b) => a.progM - b.progM);
-    // Deduplicate cameras of same kind within 35m along route
+    // Deduplicate identical labels or same-kind cameras within 45m along route
     const dedup = [];
+    const seenLabels = new Set();
     for (const h of hits) {
+      if (seenLabels.has(h.label)) continue;
       const prev = dedup[dedup.length - 1];
-      if (prev && prev.kind === h.kind && Math.abs(prev.progM - h.progM) < 35) continue;
+      if (prev && prev.kind === h.kind && Math.abs(prev.progM - h.progM) < 45) continue;
+      seenLabels.add(h.label);
       dedup.push({ kind: h.kind, label: h.label, km: h.km, lat: h.lat, lng: h.lng, limit: h.limit });
     }
     return dedup;
