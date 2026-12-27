@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v78";
+  const APP_VERSION = "v79";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -2398,23 +2398,45 @@
 
         // Re-check final tunnel/detector corridor uniqueness against all kept routes
         if (keptRoutes.some((kr) => sameDetectorCorridor(altCompiled, kr))) continue;
-        // Ensure alternative nav URL matches final detected toll status
-        if (Engine.buildAlternativeGmapsUrl) {
-          altCompiled.gmaps_url = Engine.buildAlternativeGmapsUrl(
-            firstStop,
-            lastStop,
-            cand.polyline,
-            (altCompiled.tunnels || []).length === 0,
-            !!parsed.isSinglePlace
-          );
-        }
         if (allEnf) {
           altCompiled.enforcement_cams = Engine.matchEnforcementCameras(cand.polyline, allEnf);
           altCompiled.enforcement_ver = ENFORCEMENT_MATCH_VER;
         }
-        tracedPolyCache.set(`${altCompiled.id}|${altCompiled.gmaps_url || ""}`, cand.polyline);
         keptRoutes.push(altCompiled);
         keptPolys.push(cand.polyline);
+      }
+
+      // Finalize surgical Google Maps guidance URLs for every alternative route
+      // (places waypoints on open-air tunnel portals & distinct highway detectors, never side streets!)
+      if (Engine.buildAlternativeGmapsUrl && keptRoutes.length > 1) {
+        const detCoordById = new Map();
+        for (const d of (catalog && catalog.detectors) || []) {
+          detCoordById.set(d[0], [d[3], d[4]]);
+        }
+        for (let idxR = 1; idxR < keptRoutes.length; idxR++) {
+          const r = keptRoutes[idxR];
+          const rPoly = keptPolys[idxR];
+          const otherPolys = keptPolys.filter((_p, j) => j !== idxR);
+          const myTunnelKey = [...(r.tunnels || [])].sort().join(",");
+          const sharesTunnelsWithOther = keptRoutes.some(
+            (other, j) => j !== idxR && [...(other.tunnels || [])].sort().join(",") === myTunnelKey
+          );
+          r.gmaps_url = Engine.buildAlternativeGmapsUrl(
+            firstStop,
+            lastStop,
+            rPoly,
+            (r.tunnels || []).length === 0,
+            !!parsed.isSinglePlace,
+            {
+              tunnels: r.tunnels || [],
+              orderedDetectors: r.ordered_detectors || [],
+              otherPolys,
+              detCoordById,
+              sharesTunnelsWithOther,
+            }
+          );
+          tracedPolyCache.set(`${r.id}|${r.gmaps_url || ""}`, rPoly);
+        }
       }
 
       if (keptRoutes.length === 1) {
