@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v80";
+  const APP_VERSION = "v81";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -527,7 +527,11 @@
     // Strictly foreground-only: never alert when App is closed or hidden
     if (document.hidden || !escalations || escalations.length === 0) return;
     const trip = getActiveTrip();
-    const tripLabel = trip ? `${trip.originName} ➔ ${trip.destName}` : "當前行程";
+    const tripLabel = isQuickMode()
+      ? quickState.title || "快速查詢"
+      : trip
+      ? `${trip.originName} ➔ ${trip.destName}`
+      : "當前行程";
     const hasRed = escalations.some((e) => e.toLevel === 2);
     const escById = new Map(escalations.map((e) => [e.routeId, e]));
     const items = Array.isArray(routeItems)
@@ -2372,13 +2376,29 @@
         return hit / Math.min(dA.length, dB.size) >= 0.75;
       };
 
-      const maxBaseMin = (traced.baseline_minutes || 25) + 20;
+      const maxBaseMin = (traced.baseline_minutes || 25) + 22;
       const maxDistKm = Math.max((traced.distance_km || 10) * 1.45, (traced.distance_km || 10) + 10);
+      const maxFreeBaseMin = (traced.baseline_minutes || 25) + 35;
+      const maxFreeDistKm = Math.max((traced.distance_km || 10) * 1.75, (traced.distance_km || 10) + 16);
 
-      for (let i = 0; i < (altCandidates || []).length && keptRoutes.length < 4; i++) {
-        const cand = altCandidates[i];
+      // Prioritize true $0 toll-free candidates FIRST when primary route uses toll tunnels,
+      // guaranteeing at least one $0 completely free option whenever one exists!
+      const primaryHasToll = (primaryCompiled.tunnels || []).length > 0;
+      const orderedAlts = [...(altCandidates || [])].sort((a, b) => {
+        if (!primaryHasToll) return (a.baseline_minutes || 99) - (b.baseline_minutes || 99);
+        const aFree = a && a.avoidTolls ? 0 : 1;
+        const bFree = b && b.avoidTolls ? 0 : 1;
+        if (aFree !== bFree) return aFree - bFree;
+        return (a.baseline_minutes || 99) - (b.baseline_minutes || 99);
+      });
+
+      for (let i = 0; i < orderedAlts.length && keptRoutes.length < 4; i++) {
+        const cand = orderedAlts[i];
         if (!cand || !Array.isArray(cand.polyline) || cand.polyline.length < 2) continue;
-        if (cand.baseline_minutes > maxBaseMin || cand.distance_km > maxDistKm) continue;
+        const isFreeCand = !!cand.avoidTolls;
+        const limMin = isFreeCand ? maxFreeBaseMin : maxBaseMin;
+        const limKm = isFreeCand ? maxFreeDistKm : maxDistKm;
+        if (cand.baseline_minutes > limMin || cand.distance_km > limKm) continue;
         if (keptPolys.some((kp) => Engine.calcPolylineOverlapRatio(cand.polyline, kp) >= 0.72)) continue;
 
         const prelimTunnels = Engine.detectTunnelsFromText ? Engine.detectTunnelsFromText((cand.stepRoads || []).join(" "), "") : [];
