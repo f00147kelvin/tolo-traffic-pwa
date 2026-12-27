@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#080c14" />
-  <title>今日行邊｜新手 2 分鐘使用教學</title>
+  <title>今日行邊｜圖解使用教學（最新完整版）</title>
   <link rel="icon" type="image/png" href="./icons/icon-192.png?v=55" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=55" />
   <style>
@@ -12,13 +12,10 @@
       --bg: #080c14;
       --surface: #111827;
       --surface-2: #182234;
-      --border: rgba(148, 163, 184, 0.16);
+      --border: rgba(148, 163, 184, 0.18);
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -26,13 +23,13 @@
       padding: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans HK", "PingFang HK", "Segoe UI", Roboto, sans-serif;
-      line-height: 1.5;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans HK", "PingFang HK", "Microsoft JhengHei", "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
     }
     .wrap {
       max-width: 560px;
       margin: 0 auto;
-      padding: 14px 14px 36px;
+      padding: 14px 14px 40px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -67,7 +64,6 @@
       margin: 0;
       font-size: 17px;
       font-weight: 900;
-      letter-spacing: 0.01em;
     }
     .hero-sub {
       margin: 2px 0 0;
@@ -168,7 +164,7 @@
     .steps-list {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
     .step-head {
       display: flex;
@@ -194,7 +190,7 @@
     }
     .step-title {
       margin: 2px 0 0;
-      font-size: 15px;
+      font-size: 15.5px;
       font-weight: 900;
       color: #ffffff;
       line-height: 1.35;
@@ -204,89 +200,33 @@
       font-size: 12.5px;
       color: var(--muted);
     }
-    .mock-box {
+    .shot-wrap {
       margin-top: 12px;
-      border-radius: 13px;
-      background: #0b1220;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      padding: 11px;
-      font-size: 12px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      background: #050810;
+      position: relative;
+      cursor: zoom-in;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
-    .mock-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+    .shot-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
     }
-    .mock-btn {
-      display: inline-block;
-      padding: 6px 12px;
-      border-radius: 9px;
-      font-size: 12px;
+    .shot-zoom-hint {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      background: rgba(8, 12, 20, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #e2e8f0;
+      font-size: 10.5px;
       font-weight: 800;
-      color: #ffffff;
-      text-align: center;
-    }
-    .mock-btn-green { background: linear-gradient(135deg, #16a34a, #0ea5e9); }
-    .mock-btn-blue { background: linear-gradient(135deg, #0284c7, #2563eb); }
-    .mock-btn-emerald { background: linear-gradient(135deg, #16a34a, #15803d); }
-    .mock-grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      margin-top: 8px;
-    }
-    .mock-grid-5 {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 5px;
-      margin-top: 8px;
-      text-align: center;
-    }
-    .mock-cell {
-      background: rgba(30, 41, 59, 0.65);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      border-radius: 9px;
-      padding: 5px 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11.5px;
-    }
-    .mock-veh {
-      background: rgba(30, 41, 59, 0.65);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      border-radius: 10px;
-      padding: 5px 3px;
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--muted);
-    }
-    .mock-veh.active {
-      border-color: rgba(56, 189, 248, 0.72);
-      background: rgba(56, 189, 248, 0.18);
-      color: #ffffff;
-    }
-    .mock-tag {
-      display: inline-block;
-      padding: 2px 7px;
+      padding: 3px 8px;
       border-radius: 999px;
-      font-size: 11px;
-      font-weight: 800;
-    }
-    .pulse-dot {
-      display: inline-block;
-      width: 6px;
-      height: 6px;
-      border-radius: 999px;
-      background: #22c55e;
-      box-shadow: 0 0 6px rgba(34, 197, 94, 0.9);
-      margin-right: 5px;
-      animation: lp 1.4s ease-in-out infinite;
-    }
-    @keyframes lp {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.8); }
+      pointer-events: none;
     }
     .step-bullets {
       margin: 12px 0 0;
@@ -306,6 +246,16 @@
       font-size: 12px;
       font-family: inherit;
       font-weight: 700;
+    }
+    .tip-box {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      font-size: 12px;
+      color: #fde68a;
+      line-height: 1.45;
     }
     .wizard-nav {
       display: flex;
@@ -373,6 +323,37 @@
       font-size: 11.5px;
       color: var(--muted);
     }
+    /* Fullscreen Lightbox for Screenshot Zoom */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(2, 6, 23, 0.92);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 10px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 100%;
+      max-height: 84vh;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+    }
+    .lightbox-close {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -382,8 +363,8 @@
         <div class="hero-brand">
           <img class="hero-icon" src="./icons/icon-192.png?v=55" alt="今日行邊" />
           <div>
-            <h1 class="hero-title">《今日行邊》使用教學</h1>
-            <p class="hero-sub">2 分鐘上手全港實時路線、CCTV 同隧道費</p>
+            <h1 class="hero-title">《今日行邊》圖解使用教學</h1>
+            <p class="hero-sub">附實機箭咀截圖 · Google Maps 分享直入指南</p>
           </div>
         </div>
         <a class="back-pill" href="./index.html">← 返 App</a>
@@ -398,7 +379,7 @@
       </div>
 
       <div class="progress-track">
-        <div id="progressBar" class="progress-fill" style="width:14.3%;"></div>
+        <div id="progressBar" class="progress-fill" style="width:11.1%;"></div>
       </div>
 
       <nav id="stepStrip" class="step-strip" aria-label="教學步驟導覽"></nav>
@@ -414,6 +395,10 @@
     <section class="card">
       <h2 class="faq-title">❓ 常見問題</h2>
       <details class="faq-item">
+        <summary>點解我喺 Google Maps 撳「分享」見唔到《今日行邊》？</summary>
+        <p>Android 用戶必須先喺 Chrome 撳頂部「📲 安裝」或右上角「⋮ ➔ 安裝應用程式」將《今日行邊》安裝到桌面，系統分享選單先會自動出現「今日行邊」Icon。如果未安裝或用緊 iPhone，只要喺 Google Maps 撳「📋 複製連結」，再返嚟《今日行邊》撳「📋 貼上」一樣秒速查到！</p>
+      </details>
+      <details class="faq-item">
         <summary>呢個 App 要唔要收費、登記帳號或者入信用卡？</summary>
         <p>完全唔使！《今日行邊》100% 免費，直接接駁香港運輸署開放數據，無須登入，所有自訂行程同路線只儲存喺你自己部手機。</p>
       </details>
@@ -427,216 +412,140 @@
       </details>
       <details class="faq-item">
         <summary>點樣手動更新最新版本？</summary>
-        <p>App 會喺背景自動更新；平時只要撳右上角「🔄 更新」再重新開關一次 App，見到底部版本號更新即代表已經係最新版。</p>
+        <p>App 會喺背景自動更新；平時只要拉低重整或撳右上角「🔄 更新」再重新開關一次 App，見到底部版本號更新即代表已經係最新版。</p>
       </details>
     </section>
 
     <a class="footer-cta" href="./index.html">🚗 學識晒！立即返回《今日行邊》</a>
-    <div class="footer-note">《今日行邊》· 香港運輸署實時路況 · CCTV · 分時段隧道費</div>
+    <div class="footer-note">《今日行邊》v91 · 香港運輸署實時路況 · CCTV · 車位 · 快相 · 公廁 · 分時段隧道費</div>
+  </div>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-label="放大截圖">
+    <img id="lightboxImg" src="" alt="放大截圖" />
+    <button class="lightbox-close" id="lightboxClose" type="button">✕ 關閉放大圖</button>
   </div>
 
   <script>
     const STEPS = [
       {
         num: 1,
-        short: "1. 安裝",
-        icon: "📲",
-        title: "安裝到手機桌面（免去 Store）",
-        summary: "將《今日行邊》加到主畫面，以後好似原生 App 一樣一撳即開，仲有發光外框專屬 Icon！",
+        short: "1. Google Maps 分享",
+        icon: "🗺️",
+        title: "Google Maps 喺邊度撳「分享」？（一步一步圖解）",
+        summary: "唔使手動抄地址！喺 Google Maps 揀好目的地或路線，2 步直入《今日行邊》即刻睇晒路況、CCTV 同替代路線。",
+        img: "./guide-img/step1-gmaps-share.jpg?v=91",
         bullets: [
-          "<strong>Android（Chrome）</strong>：打開網址後撳頂部 <code>📲 安裝</code> 掣，或者撳右上角 <code>⋮</code> ➔「<strong>安裝應用程式</strong>」。",
-          "<strong>iPhone（Safari）</strong>：打開網址後撳底部中間 <code>分享 ↑</code> ➔ 向上拉撳「<strong>加入主畫面</strong>」。",
-          "已經裝好之後，隨時都可以喺 <code>⚙️ 設定</code> 搵返下載網址或分享畀朋友。"
+          "<strong>方法 A（分享成條路線）</strong>：喺 Google Maps 撳「路線」規劃好後，將底部按鈕列（<code>▲ 開始</code> 隔離）向左掃就會見到 <code>🔗 分享</code>（紅框位置）；或者撳右上角 <code>⋮</code>（黃圈位置）➔ 選「<strong>分享路線</strong>」。",
+          "<strong>方法 B（只分享單一目的地）</strong>：直接喺 Google Maps 搜尋任何地點，喺地點卡片底部撳 <code>🔗 分享</code>，系統會自動用你手機現時 GPS 位置作為起點！",
+          "<strong>第 2 步直入 App</strong>：彈出系統分享選單後，直接撳綠色框 <code>今日行邊</code> Icon，就會自動貼入並開始分析（未裝 PWA 或 iPhone 用戶可撳 <code>📋 複製連結</code> 再返 App 貼上）。"
         ],
-        mockup: `
-          <div class="mock-box">
-            <div class="mock-row">
-              <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-                <img src="./icons/icon-192.png?v=55" alt="" style="width:36px;height:36px;border-radius:10px;flex-shrink:0;" />
-                <div style="min-width:0;">
-                  <div style="font-weight:800;color:#fff;">安裝「今日行邊」到主畫面</div>
-                  <div style="font-size:11px;color:#94a3b8;">全港實時路線 · 一撳即查</div>
-                </div>
-              </div>
-              <span class="mock-btn mock-btn-green" style="flex-shrink:0;">安裝</span>
-            </div>
-          </div>`
+        tip: "💡 提示：支援短連結（maps.app.goo.gl/...）同完整網址，亦支援自己加咗中途點嘅路線！"
       },
       {
         num: 2,
-        short: "2. 加行程",
-        icon: "📍",
-        title: "建立自己嘅常行「行程」（最多 10 個）",
-        summary: "每個行程代表一組「起點 ➔ 終點」，例如「屋企 ➔ 公司」、「屋企 ➔ 學校」，返工放工一撳切換。",
+        short: "2. 安裝到桌面",
+        icon: "📲",
+        title: "安裝《今日行邊》到手機桌面（免去 App Store）",
+        summary: "裝好之後好似原生 App 一樣一撳即開，Android 更會自動啟用 Google Maps「分享直入」功能！",
+        img: "./guide-img/step2-install.jpg?v=91",
         bullets: [
-          "撳頂部橫向標籤最右邊 <code>＋ 新增行程</code>，輸入起點同終點名稱。",
-          "行程標籤可以<strong>左右掃動</strong>切換；揀中後撳 <code>◀</code> / <code>▶</code> 可以自由編排左右次序。",
-          "唔需要嘅行程可以撳標籤右邊 <code>✕</code>，或者撳 <code>✏️ 編輯</code> 入去改名／刪除路線。"
-        ],
-        mockup: `
-          <div class="mock-box" style="display:flex;gap:6px;overflow-x:auto;">
-            <span class="mock-tag" style="background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.6);color:#fff;white-space:nowrap;">屋企 ➔ 公司 ▶ ✕</span>
-            <span class="mock-tag" style="background:#182234;border:1px solid rgba(148,163,184,0.2);color:#94a3b8;white-space:nowrap;">屋企 ➔ 學校</span>
-            <span class="mock-tag" style="background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);color:#86efac;white-space:nowrap;">+ 新增行程 (2/10)</span>
-          </div>`
+          "<strong>箭咀 ①（Android Chrome）</strong>：打開網址後撳頂部 <code>安裝</code> 掣，或者撳瀏覽器右上角 <code>⋮</code> ➔「<strong>安裝應用程式</strong>」。",
+          "<strong>iPhone（Safari）</strong>：撳底部中間 <code>分享 ↑</code> ➔ 向上拉撳「<strong>加入主畫面</strong>」。",
+          "<strong>箭咀 ② / ③</strong>：右上角 <code>⚙️</code> 隨時搵返下載網址同教學；頂欄中間 <code>🚗 隧道費</code> 隨時開實時分時段收費表。"
+        ]
       },
       {
         num: 3,
-        short: "3. 加路線",
-        icon: "🗺️",
-        title: "由 Google Maps 貼上候選路線（最多 10 條）",
-        summary: "將平時會考慮嘅幾條行法（例如吐露港、大欖＋城隧、屯公）逐條貼入去，系統自動配對全港探測器同高清 CCTV！",
+        short: "3. 快速查詢",
+        icon: "⚡",
+        title: "⚡ 快速查詢：自動搵齊收費／$0 免隧道費替代路線",
+        summary: "臨時想去新地方唔使建立常行行程，分享入嚟自動幫你比較晒原路線同其他替代路線！",
+        img: "./guide-img/step3-quick.jpg?v=91",
         bullets: [
-          "<strong>第 1 步</strong>：喺 Google Maps 規劃好路線（想指定行某條隧道／幹道可以加中途點）。",
-          "<strong>第 2 步</strong>：撳 Google Maps <code>分享</code> ➔ 複製路徑連結（短連結 <code>maps.app.goo.gl/...</code> 或完整網址都支援）。",
-          "<strong>第 3 步</strong>：返嚟 App 撳 <code>＋ 路線</code> ➔ 貼上連結 ➔ 撳 <code>🔍 分析此路線</code>，核對自動偵測嘅隧道費同鏡頭後撳 <code>✅ 確認加入</code>！"
-        ],
-        mockup: `
-          <div class="mock-box">
-            <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;">貼上 Google Maps 分享連結：</div>
-            <div style="padding:7px 9px;border-radius:8px;border:1px solid rgba(56,189,248,0.35);color:#7dd3fc;font-family:monospace;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">https://maps.app.goo.gl/xrBtdETp2dkeDn2N9</div>
-            <div class="mock-grid-2">
-              <span class="mock-btn mock-btn-blue">🔍 分析此路線</span>
-              <span class="mock-btn mock-btn-emerald">✅ 確認加入</span>
-            </div>
-          </div>`
+          "<strong>箭咀 ①</strong>：頂部最左邊係 <code>⚡ 快速查詢</code> 專屬分頁（Google Maps 分享入嚟會自動跳去呢度）。",
+          "<strong>箭咀 ②</strong>：系統會同時列出你原本分享嘅路線，加埋其他收費隧道或 <code>$0 免隧道費</code> 替代路線並列比較。",
+          "<strong>箭咀 ③</strong>：查完後輸入框會<strong>自動收起成一行</strong>，唔會霸位；想查新地方只需撳 <code>🔍 查新 ▾</code> 展開，或者撳右邊 <code>✕</code> 清除。"
+        ]
       },
       {
         num: 4,
-        short: "4. 睇路況",
+        short: "4. 睇路況 CCTV",
         icon: "📹",
-        title: "一眼睇懂最快推薦、4 段車速同 2 行 CCTV",
-        summary: "系統自動將估計最快嘅路線置頂，並用顏色同高清快拍幫你 3 秒決定今日行邊條！",
+        title: "一眼睇懂最快推薦、4 段車速同 2 行實時 CCTV",
+        summary: "結合香港運輸署實時探測器同高清快拍，開車前 3 秒決定今日行邊條路！",
+        img: "./guide-img/step4-dashboard.jpg?v=91",
         bullets: [
-          "<strong>右上角車程＋紅黃綠燈</strong>：結合運輸署實時車程估算，最快路線自動置頂標示 <code>★ 最快推薦</code>。",
-          "<strong>4 段主要車速＋▲最高／▼最低位</strong>：一眼睇出全段邊度最順、邊個樽頸位最慢。",
-          "<strong>兩行高清 CCTV（起點 ➔ 終點由左至右）</strong>：有慢車時自動出現第一行「沿途慢車 CCTV」；第二行係精選全景鏡頭，<strong>撳圖可放大</strong>！",
-          "<strong>一撳 <code>🧭 Google Maps</code></strong>：直接用原生 Google Maps App 並保留原有中途點導航。"
-        ],
-        mockup: `
-          <div class="mock-box" style="border-color:rgba(56,189,248,0.4);">
-            <div class="mock-row">
-              <div><strong style="color:#fff;">大欖隧道 ➔ 城門隧道</strong> <span class="mock-tag" style="background:rgba(56,189,248,0.2);color:#7dd3fc;">★ 最快推薦</span></div>
-              <div style="white-space:nowrap;"><strong style="font-size:15px;color:#fff;">29 分</strong> <span class="mock-tag" style="background:rgba(34,197,94,0.2);color:#86efac;">🟢 暢順</span></div>
-            </div>
-            <div class="mock-grid-2">
-              <div class="mock-cell"><span>青朗/大欖</span><strong style="color:#86efac;">82 km/h</strong></div>
-              <div class="mock-cell"><span>汀九/屯公</span><strong style="color:#86efac;">71 km/h</strong></div>
-              <div class="mock-cell" style="grid-column:span 2;border-color:rgba(34,197,94,0.35);background:rgba(20,83,45,0.22);"><span>▲高 青朗近凹頭</span><strong style="color:#86efac;">94 km/h</strong></div>
-              <div class="mock-cell" style="grid-column:span 2;border-color:rgba(245,158,11,0.35);background:rgba(120,53,15,0.2);"><span>▼低 屯公近汀九</span><strong style="color:#fcd34d;">51 km/h</strong></div>
-            </div>
-          </div>`
+          "<strong>箭咀 ① / ②</strong>：估計最快嘅路線自動置頂標示 <code>★ 最快推薦</code>，右上角顯示實時預計分鐘＋紅黃綠燈狀態（🟢暢順 / 🟡慢車 / 🔴塞車）。",
+          "<strong>4 段幹道車速＋▲高▼低位</strong>：一眼睇晒沿途邊段暢順、邊個位塞緊。",
+          "<strong>箭咀 ③</strong>：一排過 4 個實戰按鈕（<code>🧭 Google Maps</code> 導航、<code>🅿️ 車位</code>、<code>📸 快相</code>、<code>🚻 公廁</code>）。",
+          "<strong>箭咀 ④</strong>：沿途實時 CCTV 按起點 ➔ 終點順序排列（有慢車時會自動加開「慢車鏡頭」行），<strong>撳圖即時放大</strong>！"
+        ]
       },
       {
         num: 5,
-        short: "5. 快速查詢",
-        icon: "⚡",
-        title: "Google Maps「分享直入」⚡ 快速查詢＋替代路線",
-        summary: "臨時想去新地方唔使建立行程，喺 Google Maps 撳「分享 ➔ 今日行邊」自動貼入即睇原線＋收費／免費替代路線！",
+        short: "5. 車位快相公廁",
+        icon: "🚻",
+        title: "一排過查「終點車位、同向快相、沿途公廁＋縮圖」",
+        summary: "全部直接喺 CCTV 上面展開，唔會彈走畫面，睇完即刻撳導航！",
+        img: "./guide-img/step5-tools.jpg?v=91",
         bullets: [
-          "<strong>Android 一撳直入</strong>：裝好 App 後，喺 Google Maps 揀好路線或單一目的地 ➔ 按「分享」➔ 揀 <code>今日行邊</code>，自動跳入 <code>⚡ 快速查詢</code> 分析。",
-          "<strong>自動搵齊收費／免費替代路線</strong>：除咗原本條路，系統會同時搵出其他收費隧道或 <code>$0 免隧道費</code> 替代路線並列比較。",
-          "<strong>查詢後自動收起輸入框</strong>：騰出畫面空間直接睇路況同 CCTV，想查新地方再撳 <code>🔍 查新</code> 即可展開。"
-        ],
-        mockup: `
-          <div class="mock-box" style="border-color:rgba(245,158,11,0.45);">
-            <div class="mock-row">
-              <span style="color:#fde68a;font-weight:800;">📍 元朗區 ➔ 西環</span>
-              <span class="mock-tag" style="background:rgba(14,165,233,0.22);color:#7dd3fc;">原線＋2 替代</span>
-            </div>
-            <div style="margin-top:7px;font-size:11.5px;color:#cbd5e1;">Google Maps 分享 ➔ 自動解析 ➔ 並列比較車程、隧道費與 CCTV</div>
-          </div>`
+          "<strong>箭咀 ①（🅿️ 車位）</strong>：即時顯示終點附近運輸署空置車位、限高同 EV 充電位（自動跟隨你揀嘅車種，且嚴格分開維港兩岸）。",
+          "<strong>箭咀 ②（📸 快相）</strong>：只顯示<strong>沿途同方向</strong>嘅固定偵速相機同衝紅燈相機（反方向唔會干擾你），支援一撳睇街景。",
+          "<strong>箭咀 ③（🚻 公廁雙模式）</strong>：包含食環署公廁＋油站洗手間，一撳切換 <code>公廁（兜路最少）</code> 同 <code>公廁（沿途各段）</code>（最多 8 個），每個附有 <code>前段 / 中段 / 尾段</code> 標示。",
+          "<strong>箭咀 ④（路線縮圖）</strong>：左邊縮圖標示綠點起點、紅點終點同 <strong>★ 兜路位置</strong>，撳圖或撳「🧭 經此去」即時導航！"
+        ]
       },
       {
         num: 6,
-        short: "6. 車位快相公廁",
-        icon: "🚻",
-        title: "每條路線一排過查「終點車位、同向快相、沿途公廁」",
-        summary: "每張路線卡底部一排 4 個掣，撳落去即刻喺 CCTV 上面展開，唔會彈走畫面！",
+        short: "6. 實時隧道費",
+        icon: "🚧",
+        title: "頂欄「🚗 隧道費」— 實時分時段收費＋車種全線同步",
+        summary: "隨時撳頂欄中間膠囊掣，即時掌握西隧、紅隧、東隧同大欖隧道嘅當前價錢同下個時段！",
+        img: "./guide-img/step6-tolls.jpg?v=91",
         bullets: [
-          "<code>🅿️ 車位</code>：查詢終點附近運輸署實時空置車位（自動跟隨你揀嘅車種，並嚴格過濾維港兩岸，唔會亂派對面海）。",
-          "<code>📸 快相</code>：只顯示<strong>沿途同方向</strong>嘅固定偵速相機同衝紅燈相機（反方向唔會干擾你），仲可以一撳開街景睇實位。",
-          "<code>🚻 公廁</code>：包含食環署公廁及油站洗手間，支援<strong>「兜路最少」</strong>同<strong>「沿途各段」</strong>兩種模式（最多 8 個），每個附有<strong>前段／中段／尾段</strong>標示同可點擊嘅<strong>路線縮圖</strong>！"
-        ],
-        mockup: `
-          <div class="mock-box">
-            <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:5px;text-align:center;">
-              <span class="mock-btn mock-btn-blue" style="padding:5px 4px;font-size:11px;">🧭 Maps</span>
-              <span class="mock-btn" style="padding:5px 4px;font-size:11px;background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;">🅿️ 車位</span>
-              <span class="mock-btn" style="padding:5px 4px;font-size:11px;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.45);color:#fde68a;">📸 快相</span>
-              <span class="mock-btn" style="padding:5px 4px;font-size:11px;background:rgba(168,85,247,0.2);border:1px solid rgba(168,85,247,0.45);color:#d8b4fe;">🚻 公廁</span>
-            </div>
-          </div>`
+          "<strong>箭咀 ①</strong>：跳秒時鐘＋每 15 秒自動更新倒數，內置 <strong>2026／2027 香港公眾假期</strong>及每 2 分鐘過渡升減價公式。",
+          "<strong>箭咀 ②</strong>：頂部一撳切換 5 種車種（<code>🚗 私家車</code> / <code>🏍️ 電單車</code> / <code>🚕 的士</code> / <code>🚚 貨車</code> / <code>🚌 巴士</code>），切換後<strong>所有路線卡隧道費＋終點車位會即時同步更新</strong>！",
+          "<strong>箭咀 ③</strong>：清楚顯示每條隧道現時收費、時段標籤及仲有幾多分鐘轉價。"
+        ]
       },
       {
         num: 7,
-        short: "7. 隧道費",
-        icon: "🚧",
-        title: "頂欄「🚗 隧道費」— 實時分時段收費＋全線車種同步",
-        summary: "隨時撳頂欄中間個膠囊掣，即時睇晒西隧、紅隧、東隧同大欖隧道嘅當前價錢，仲會即時同步去所有路線卡！",
+        short: "7. 常行行程",
+        icon: "📍",
+        title: "建立常行行程（最多 10 個）＆ 加候選路線（最多 10 條）",
+        summary: "返工、接送小朋友、假日常去地方可以預先存低幾條候選行法，每日一撳即比較！",
+        img: "./guide-img/step7-add-route.jpg?v=91",
         bullets: [
-          "頂欄圓點會隨實時時段轉色：<strong>🟢 非繁忙 ／ 🟡 一般 ／ 🟠 過渡升價 ／ 🔵 過渡減價 ／ 🔴 繁忙</strong>。",
-          "彈窗頂部圖示一撳切換車種：<code>🚗 私家車</code>、<code>🏍️ 電單車</code>、<code>🚕 的士</code>、<code>🚚 貨車</code>、<code>🚌 巴士</code>，<strong>所有路線卡隧道費同終點車位即時同步更新</strong>。",
-          "內置<strong>2026／2027 香港公眾假期</strong>同每 2 分鐘過渡價計算，仲有<strong>跳秒時鐘＋15 秒自動更新倒數</strong>！"
-        ],
-        mockup: `
-          <div class="mock-box">
-            <div class="mock-row" style="font-size:11.5px;">
-              <span style="color:#93c5fd;font-weight:700;font-variant-numeric:tabular-nums;">🕒 08:15:30 · 星期一（平日）</span>
-              <span class="mock-tag" style="background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.38);color:#86efac;"><span class="pulse-dot"></span>12s 後自動更新</span>
-            </div>
-            <div class="mock-grid-5">
-              <div class="mock-veh active">🚗<br/>私家車</div>
-              <div class="mock-veh">🏍️<br/>電單車</div>
-              <div class="mock-veh">🚕<br/>的士</div>
-              <div class="mock-veh">🚚<br/>貨車</div>
-              <div class="mock-veh">🚌<br/>巴士</div>
-            </div>
-            <div class="mock-row" style="margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(127,29,29,0.22);border:1px solid rgba(239,68,68,0.42);">
-              <span><strong style="color:#fff;">西區海底隧道</strong> <span class="mock-tag" style="background:rgba(239,68,68,0.24);color:#fecaca;">繁忙時段</span></span>
-              <strong style="font-size:18px;color:#fca5a5;">$60</strong>
-            </div>
-          </div>`
+          "<strong>新增／管理行程</strong>：撳頂部分頁最右邊 <code>＋ 新增行程</code> 建立行程；揀中行程後可撳 <code>◀</code> / <code>▶</code> 調整左右次序，或撳 <code>✏️</code> 改名／刪除路線。",
+          "<strong>箭咀 ①（貼上路線連結）</strong>：撳行程列 <code>➕ 路線</code>，貼上 Google Maps 分享連結（亦可自訂路線名稱）。",
+          "<strong>箭咀 ②（一撳分析加入）</strong>：撳 <code>🔍 分析此路線</code>，系統自動配對同向探測器、CCTV 同隧道費（亦可一撳切換收費／免費），確認後撳 <code>✅ 確認加入</code>。"
+        ]
       },
       {
         num: 8,
-        short: "8. 塞車警報",
+        short: "8. 塞車彈窗",
         icon: "🚨",
-        title: "每分鐘自動監察＋塞車即時彈窗改行＋車廂氣氛燈",
-        summary: "開車前或者擺喺車架開住 App，每 1 分鐘靜默更新路況，一有惡化即刻彈窗提醒你改路！",
+        title: "每分鐘自動監察＋塞車即時彈窗改行",
+        summary: "擺喺車架開住 App，每 1 分鐘自動刷新路況；一偵測到前面轉慢或撞車，即刻彈窗幫你轉路！",
+        img: "./guide-img/step8-alert.jpg?v=91",
         bullets: [
-          "道路由 <strong>🟢 暢順 ➔ 🟡 慢車</strong> 或升級去 <strong>🔴 撞車／嚴重塞車</strong> 時，會震動並彈出警報（可喺 ⚙️ 開啟廣東話語音讀出）。",
-          "想繼續行原路直接撳頂部 <code>知道了，暫時不更改</code>；想改道撳相應路線右邊 <code>🧭 改行</code> 即跳 Google Maps。",
-          "<code>⚙️ 設定</code> 仲可以自由切換<strong>☀️ 日間／🌙 夜間／🌗 自動日夜模式</strong>，以及<strong>🚘 車廂氣氛燈</strong>（單色／漸變／呼吸／隨音響＋亮度滑桿）！"
-        ],
-        mockup: `
-          <div class="mock-box" style="background:rgba(127,29,29,0.18);border-color:rgba(239,68,68,0.5);">
-            <div style="font-weight:900;color:#fecaca;margin-bottom:7px;">🚨 路況惡化：吐露港公路 🟢 ➔ 🔴 塞車/撞車</div>
-            <div style="text-align:center;padding:7px;border-radius:9px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);font-weight:800;margin-bottom:7px;">知道了，暫時不更改</div>
-            <div class="mock-row" style="padding:7px 9px;border-radius:9px;background:rgba(20,83,45,0.25);border:1px solid rgba(34,197,94,0.4);">
-              <span><strong style="color:#fff;">大欖 ➔ 城門隧道</strong> · 暢順 約 31 分</span>
-              <span class="mock-btn mock-btn-blue" style="padding:4px 10px;">🧭 改行</span>
-            </div>
-          </div>`
+          "<strong>自動惡化警報</strong>：道路由 🟢 暢順轉為 🟡 慢車／🔴 撞車塞車時，會震動並彈出警報（可喺 ⚙️ 開啟廣東話語音讀出）。",
+          "<strong>箭咀 ①</strong>：想繼續行原本條路，直接撳 <code>知道了，暫時不更改</code> 關閉提示。",
+          "<strong>箭咀 ②</strong>：想即刻改道，撳下面標示 <code>★ 最快推薦</code> 路線右邊嘅 <code>🧭 改行</code>，即刻跳入 Google Maps 導航！"
+        ]
       },
       {
         num: 9,
-        short: "9. 分享",
-        icon: "🔗",
-        title: "一撳分享路線或整個 App 畀親友",
-        summary: "整好咗套常用路線，3 秒傳去 WhatsApp 畀屋企人直接匯入，唔使佢哋重新 set 過！",
+        short: "9. 氣氛燈／分享",
+        icon: "✨",
+        title: "日間／夜間模式、車廂氣氛燈 ＆ 一撳分享畀親友",
+        summary: "喺 ⚙️ 設定自由調校日夜主題同車廂氣氛燈，亦可以 3 秒分享行程或成個 App 畀屋企人朋友！",
+        img: "./guide-img/step9-settings-share.jpg?v=91",
         bullets: [
-          "<strong>分享指定行程</strong>：撳行程列右邊 <code>🔗</code> 掣 ➔ 傳去 WhatsApp，對方撳連結即彈「📥 匯入分享行程」一撳匯入。",
-          "<strong>分享成個 App 下載</strong>：撳右上角 <code>⚙️ 設定</code> ➔ 撳 <code>📤 分享畀朋友下載</code> 或 <code>📋 複製</code> 下載網址。",
-          "朋友自己裝完<strong>唔會睇到你私人設定嘅其他行程</strong>，安心分享！"
-        ],
-        mockup: `
-          <div class="mock-box">
-            <div class="mock-grid-2" style="margin-top:0;">
-              <span class="mock-btn" style="background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.5);color:#d1fae5;">📤 分享畀朋友下載</span>
-              <span class="mock-btn" style="background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.45);color:#e0f2fe;">🔗 分享此行程路線</span>
-            </div>
-          </div>`
+          "<strong>箭咀 ①（日夜模式）</strong>：支援 <code>🌙 夜間</code>、<code>☀️ 日間</code> 同 <code>🌗 自動日夜</code>（日間高對比度防反光，夜晚護眼）。",
+          "<strong>箭咀 ②（車廂氣氛燈）</strong>：支援單色、漸變、呼吸同隨音響跳動效果，仲有<strong>亮度滑桿（15%–150%）</strong>任你微調。",
+          "<strong>箭咀 ③（一撳分享）</strong>：撳 <code>📤 分享畀朋友下載</code> 或 <code>📋 複製</code> 傳去 WhatsApp；亦可以喺主畫面行程列撳 <code>🔗</code> 分享整套路線畀家人直接匯入！"
+        ]
       }
     ];
 
@@ -652,6 +561,20 @@
     const progressBar = document.getElementById("progressBar");
     const modeWizardBtn = document.getElementById("modeWizardBtn");
     const modeAllBtn = document.getElementById("modeAllBtn");
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImg = document.getElementById("lightboxImg");
+    const lightboxClose = document.getElementById("lightboxClose");
+
+    function openLightbox(src, alt) {
+      lightboxImg.src = src;
+      lightboxImg.alt = alt || "放大截圖";
+      lightbox.classList.add("open");
+    }
+    function closeLightbox() {
+      lightbox.classList.remove("open");
+    }
+    lightboxClose.addEventListener("click", closeLightbox);
+    lightbox.addEventListener("click", (e) => { if (e.target === lightbox) closeLightbox(); });
 
     function renderStepCard(step) {
       return `
@@ -664,11 +587,21 @@
               <p class="step-summary">${step.summary}</p>
             </div>
           </div>
-          ${step.mockup}
+          <div class="shot-wrap" data-zoom-src="${step.img}" data-zoom-alt="${step.title}">
+            <img src="${step.img}" alt="${step.title}" loading="eager" />
+            <span class="shot-zoom-hint">🔍 撳圖放大</span>
+          </div>
           <ul class="step-bullets">
             ${step.bullets.map((b) => `<li>${b}</li>`).join("")}
           </ul>
+          ${step.tip ? `<div class="tip-box">${step.tip}</div>` : ""}
         </article>`;
+    }
+
+    function bindZoomHandlers() {
+      stepsContainer.querySelectorAll(".shot-wrap[data-zoom-src]").forEach((el) => {
+        el.addEventListener("click", () => openLightbox(el.dataset.zoomSrc, el.dataset.zoomAlt));
+      });
     }
 
     function render() {
@@ -704,6 +637,7 @@
         progressLabel.textContent = `全部 ${STEPS.length} 個步驟`;
         progressBar.style.width = "100%";
       }
+      bindZoomHandlers();
     }
 
     modeWizardBtn.addEventListener("click", () => { mode = "wizard"; render(); });
