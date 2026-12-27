@@ -996,20 +996,129 @@
     return Math.max(sampleRatio(idxA, idxB), sampleRatio(idxB, idxA));
   }
 
-  function buildAlternativeGmapsUrl(origStop, destStop, polyline, avoidTolls, isLiveOrigin) {
+  // Open-air one-way tunnel exit/plaza anchors (guarantees Google Maps drives through the exact toll tunnel
+  // even when the driver's Android Google Maps still has "Avoid Tolls" ticked from a previous route!)
+  const HK_TUNNEL_PORTALS = {
+    tailam: [
+      { lat: 22.3739, lng: 114.06969, dir: [0, -1] }, // Southbound Kowloon exit viaduct (only reachable via Tai Lam S)
+      { lat: 22.4165, lng: 114.0642, dir: [0, 1] },   // Northbound Yuen Long toll plaza (only reachable via Tai Lam N)
+    ],
+    shingmun: [
+      { lat: 22.38087, lng: 114.16706, dir: [1, 0] }, // Eastbound Sha Tin exit
+      { lat: 22.3804, lng: 114.1325, dir: [-1, 0] },  // Westbound Tsuen Wan exit
+    ],
+    lionrock: [
+      { lat: 22.35928, lng: 114.17519, dir: [0, 1] }, // Northbound Sha Tin plaza
+      { lat: 22.3448, lng: 114.1815, dir: [0, -1] },  // Southbound Kowloon exit
+    ],
+    tatescairn: [
+      { lat: 22.37827, lng: 114.21078, dir: [0, 1] }, // Northbound Sha Tin plaza
+      { lat: 22.33843, lng: 114.20343, dir: [0, -1] },// Southbound Kowloon exit
+    ],
+    tsingsha: [
+      { lat: 22.3614, lng: 114.156, dir: [0, 1] },    // Northbound Sha Tin Heights plaza
+      { lat: 22.3418, lng: 114.1476, dir: [0, -1] },  // Southbound Eagle's Nest exit
+    ],
+    aberdeen: [
+      { lat: 22.2506, lng: 114.17757, dir: [0, -1] }, // Southbound Wong Chuk Hang plaza
+      { lat: 22.2738, lng: 114.1803, dir: [0, 1] },   // Northbound Happy Valley exit
+    ],
+    whc: [{ lat: 22.3016, lng: 114.1574, dir: null }],
+    cht: [{ lat: 22.3022, lng: 114.1811, dir: null }],
+    ehc: [{ lat: 22.299, lng: 114.2335, dir: null }],
+  };
+
+  function snapCoordToPolyline(lat, lng, idx) {
+    const proj = projectPoint(lat, lng, idx);
+    const pt = pointAtProgM(idx, proj.progM);
+    if (!pt) return null;
+    return { lat: pt[0], lng: pt[1], progM: proj.progM, distM: proj.distM, ux: proj.ux, uy: proj.uy };
+  }
+
+  function buildAlternativeGmapsUrl(origStop, destStop, polyline, avoidTolls, isLiveOrigin, opts = {}) {
     const destStr = `${destStop.lat.toFixed(6)},${destStop.lng.toFixed(6)}`;
     const params = [`api=1`, `destination=${destStr}`, `travelmode=driving`];
     if (!isLiveOrigin && origStop) {
       params.splice(1, 0, `origin=${origStop.lat.toFixed(6)},${origStop.lng.toFixed(6)}`);
     }
+
+    const waypoints = [];
     if (Array.isArray(polyline) && polyline.length >= 4) {
       const idx = buildPolylineIndex(polyline);
-      if (idx.totalM > 2500) {
-        const midPt = pointAtProgM(idx, idx.totalM * 0.48);
-        if (midPt) {
-          params.push(`waypoints=${midPt[0].toFixed(6)},${midPt[1].toFixed(6)}`);
+      const tunnels = Array.isArray(opts.tunnels) ? opts.tunnels : [];
+      const otherIdxs = (Array.isArray(opts.otherPolys) ? opts.otherPolys : [])
+        .filter((p) => Array.isArray(p) && p.length >= 2)
+        .map((p) => buildPolylineIndex(p));
+
+      // 1. Place surgical waypoints on the exact open-air driving carriageway of this route's toll tunnels
+      for (const tid of tunnels) {
+        const portals = HK_TUNNEL_PORTALS[tid] || [];
+        let bestSnap = null;
+        let bestScore = -Infinity;
+        for (const p of portals) {
+          const snap = snapCoordToPolyline(p.lat, p.lng, idx);
+          if (!snap || snap.distM > 500) continue;
+          const dirScore = p.dir ? snap.ux * p.dir[0] + snap.uy * p.dir[1] : 0.5;
+          if (p.dir && dirScore < 0.15) continue;
+          const score = dirScore * 1000 - snap.distM;
+          if (score > bestScore) {
+            bestScore = score;
+            bestSnap = snap;
+          }
         }
+        if (bestSnap && !waypoints.some((w) => Math.abs(w.progM - bestSnap.progM) < 1800)) {
+          waypoints.push({ lat: bestSnap.lat, lng: bestSnap.lng, progM: bestSnap.progM });
+        }
+        if (waypoints.length >= 2) break;
       }
+
+      // 2. Pick a distinguishing open-air highway detector waypoint (never a local side street!)
+      //    Needed when route is free (0 tunnel waypoints) OR another alternative shares the same tunnel(s).
+      const needCorridorWp = waypoints.length === 0 || (waypoints.length < 2 && opts.sharesTunnelsWithOther);
+      if (needCorridorWp && idx.totalM > 3000) {
+        const detsById = opts.detCoordById || null;
+        const ordDets = Array.isArray(opts.orderedDetectors) ? opts.orderedDetectors : [];
+        let bestWp = null;
+        let bestDist = -1;
+
+        const evalCandidate = (lat, lng) => {
+          const snap = snapCoordToPolyline(lat, lng, idx);
+          if (!snap || snap.distM > 150) return;
+          const frac = snap.progM / idx.totalM;
+          if (frac < 0.12 || frac > 0.88) return;
+          if (waypoints.some((w) => Math.abs(w.progM - snap.progM) < 2500)) return;
+          let minOtherD = 99999;
+          for (const oi of otherIdxs) {
+            const op = projectPoint(snap.lat, snap.lng, oi);
+            if (op.distM < minOtherD) minOtherD = op.distM;
+          }
+          if (otherIdxs.length === 0) minOtherD = 1000 - Math.abs(frac - 0.5) * 1000;
+          if (minOtherD > bestDist) {
+            bestDist = minOtherD;
+            bestWp = { lat: snap.lat, lng: snap.lng, progM: snap.progM };
+          }
+        };
+
+        if (detsById && ordDets.length > 0) {
+          for (const od of ordDets) {
+            const coord = detsById.get(od[0]);
+            if (coord) evalCandidate(coord[0], coord[1]);
+          }
+        }
+        // Fallback: sample along the polyline itself at the point furthest from other routes
+        if (!bestWp) {
+          for (let k = 2; k <= 8; k++) {
+            const pt = pointAtProgM(idx, idx.totalM * (k / 10));
+            if (pt) evalCandidate(pt[0], pt[1]);
+          }
+        }
+        if (bestWp) waypoints.push(bestWp);
+      }
+    }
+
+    waypoints.sort((a, b) => a.progM - b.progM);
+    if (waypoints.length > 0) {
+      params.push(`waypoints=${waypoints.map((w) => `${w.lat.toFixed(6)},${w.lng.toFixed(6)}`).join("%7C")}`);
     }
     if (avoidTolls) params.push("avoid=tolls");
     return `https://www.google.com/maps/dir/?${params.join("&")}`;
