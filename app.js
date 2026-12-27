@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v75";
+  const APP_VERSION = "v76";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -199,6 +199,7 @@
     quickAnalyzeBtn: document.getElementById("quickAnalyzeBtn"),
     quickClearBtn: document.getElementById("quickClearBtn"),
     quickStatusBox: document.getElementById("quickStatusBox"),
+    quickTripBanner: document.getElementById("quickTripBanner"),
     quickShortLinkHelper: document.getElementById("quickShortLinkHelper"),
     quickOpenShortLinkBtn: document.getElementById("quickOpenShortLinkBtn"),
     originLabel: document.getElementById("originLabel"),
@@ -281,23 +282,40 @@
     toastBanner: document.getElementById("toastBanner"),
   };
 
-  function loadQuickRoute() {
+  function loadQuickState() {
     try {
       const raw = localStorage.getItem(QUICK_ROUTE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.gmaps_url) return parsed;
+        if (parsed && Array.isArray(parsed.routes) && parsed.routes.length > 0) {
+          return {
+            title: String(parsed.title || ""),
+            sourceUrl: String(parsed.sourceUrl || parsed.routes[0]?.gmaps_url || ""),
+            routes: parsed.routes,
+          };
+        }
+        // Backwards compatibility with legacy single-route object
+        if (parsed && parsed.gmaps_url) {
+          return {
+            title: String(parsed.name || ""),
+            sourceUrl: String(parsed.gmaps_url || ""),
+            routes: [parsed],
+          };
+        }
       }
     } catch {}
-    return null;
+    return { title: "", sourceUrl: "", routes: [] };
   }
 
-  let quickRoute = loadQuickRoute();
+  let quickState = loadQuickState();
 
-  function saveQuickRoute() {
+  function saveQuickState() {
     try {
-      if (quickRoute) localStorage.setItem(QUICK_ROUTE_KEY, JSON.stringify(quickRoute));
-      else localStorage.removeItem(QUICK_ROUTE_KEY);
+      if (quickState && Array.isArray(quickState.routes) && quickState.routes.length > 0) {
+        localStorage.setItem(QUICK_ROUTE_KEY, JSON.stringify(quickState));
+      } else {
+        localStorage.removeItem(QUICK_ROUTE_KEY);
+      }
     } catch {}
   }
 
@@ -309,9 +327,9 @@
     if (isQuickMode()) {
       return {
         id: QUICK_TAB_ID,
-        originName: "快速查詢",
-        destName: "貼上連結即睇",
-        routes: quickRoute ? [quickRoute] : [],
+        originName: quickState.title || "快速查詢",
+        destName: quickState.routes.length > 1 ? `共 ${quickState.routes.length} 條路線` : "貼上連結即睇",
+        routes: quickState.routes || [],
       };
     }
     return trips.find((t) => t.id === activeTripId) || trips[0];
@@ -624,7 +642,18 @@
     if (els.routeHeaderBar) els.routeHeaderBar.style.display = qm ? "none" : "flex";
     if (els.quickCheckPanel) els.quickCheckPanel.classList.toggle("show", qm);
     if (!qm) return;
-    if (els.quickClearBtn) els.quickClearBtn.style.display = quickRoute ? "inline-block" : "none";
+    const cnt = (quickState.routes || []).length;
+    if (els.quickClearBtn) els.quickClearBtn.style.display = cnt > 0 ? "inline-block" : "none";
+    if (els.quickTripBanner) {
+      if (cnt > 1 && quickState.title) {
+        const altCnt = cnt - 1;
+        els.quickTripBanner.style.display = "flex";
+        els.quickTripBanner.innerHTML = `<span class="quick-trip-banner-route">📍 ${escapeHtml(quickState.title)}</span><span class="quick-trip-banner-count">原線＋${altCnt} 條替代</span>`;
+      } else {
+        els.quickTripBanner.style.display = "none";
+        els.quickTripBanner.innerHTML = "";
+      }
+    }
   }
 
   function renderTripTabs() {
@@ -675,7 +704,7 @@
         syncDemoButtons();
         renderTripTabs();
         runCheck(true);
-        if (!quickRoute && els.quickUrlInput) {
+        if (!quickState.routes.length && els.quickUrlInput) {
           setTimeout(() => els.quickUrlInput.focus(), 80);
         }
       });
@@ -1736,12 +1765,20 @@
             : null;
         const camCountSuffix = knownCamCount != null ? `(${knownCamCount})` : "";
 
+        const quickRoleTag =
+          isQuickMode() && evaluated.length > 1 && r.quick_role
+            ? r.quick_role === "primary"
+              ? '<span class="quick-role-tag primary">原分享</span>'
+              : '<span class="quick-role-tag alt">替代路線</span>'
+            : "";
+
         return `
           <article class="route-card ${isRec ? "recommended" : ""}">
             <div class="route-card-top">
               <div class="route-left">
                 <div class="route-name-wrap">
                   <span class="route-name">${escapeHtml(r.name)}</span>
+                  ${quickRoleTag}
                   ${isRec ? '<span class="rec-tag">★ 最快推薦</span>' : ""}
                 </div>
                 <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
@@ -2228,7 +2265,7 @@
   async function runQuickLinkCheck(overrideAvoidTolls = null, shareMeta = null) {
     if (quickAnalyzing) return;
     if (shareMeta) lastQuickShareMeta = shareMeta;
-    const rawUrl = (els.quickUrlInput && els.quickUrlInput.value.trim()) || (quickRoute && quickRoute.gmaps_url) || "";
+    const rawUrl = (els.quickUrlInput && els.quickUrlInput.value.trim()) || quickState.sourceUrl || "";
     if (!rawUrl) {
       setQuickStatus("請喺 Google Maps 按「分享 ➔ 今日行邊」，或手動貼上分享連結。", "err");
       return;
@@ -2238,7 +2275,7 @@
     if (els.quickShortLinkHelper) els.quickShortLinkHelper.classList.remove("show");
     if (els.quickAnalyzeBtn) {
       els.quickAnalyzeBtn.disabled = true;
-      els.quickAnalyzeBtn.textContent = "⏳ 正在分析路線及配對 CCTV...";
+      els.quickAnalyzeBtn.textContent = "⏳ 正在分析路線及搜尋替代路線...";
     }
     setQuickStatus("正在解析 Google Maps 連結...", "");
 
@@ -2250,10 +2287,19 @@
         : false;
       const effectiveAvoidTolls =
         typeof overrideAvoidTolls === "boolean" ? overrideAvoidTolls : autoNeedsToll ? false : parsed.avoidTolls;
-      const traced = await Engine.traceDrivingRoute(parsed.stops, effectiveAvoidTolls, (st) => setQuickStatus(st, ""));
-      setQuickStatus("正在配對同向實時車速及高清 CCTV...", "");
+
       const firstStop = parsed.stops[0];
       const lastStop = parsed.stops[parsed.stops.length - 1];
+
+      // Trace primary route + search toll & toll-free alternative routes + fetch enforcement cameras in parallel!
+      setQuickStatus("正在追蹤原路線並同時搜尋收費／免收費替代路線...", "");
+      const [traced, altCandidates, allEnf] = await Promise.all([
+        Engine.traceDrivingRoute(parsed.stops, effectiveAvoidTolls, (st) => setQuickStatus(st, "")),
+        Engine.traceAlternativeRoutes ? Engine.traceAlternativeRoutes(firstStop, lastStop) : Promise.resolve([]),
+        Engine.fetchEnforcementCameras().catch(() => null),
+      ]);
+
+      setQuickStatus("正在配對各路線同向實時車速、快相及高清 CCTV...", "");
       let quickTitle = "";
       if (Engine.resolveStopDisplayName && firstStop && lastStop) {
         const [origLabel, destLabel] = await Promise.all([
@@ -2262,29 +2308,117 @@
         ]);
         if (origLabel && destLabel) quickTitle = `${origLabel} ➔ ${destLabel}`;
       }
-      const compiled = Engine.compileCustomRoute(catalog, traced, {
+
+      const primaryCompiled = Engine.compileCustomRoute(catalog, traced, {
         cleanUrl: parsed.cleanUrl,
         avoidTolls: effectiveAvoidTolls,
-        customName: quickTitle,
+        customName: "",
       });
-      try {
-        const allEnf = await Engine.fetchEnforcementCameras();
-        compiled.enforcement_cams = Engine.matchEnforcementCameras(traced.polyline, allEnf);
-        compiled.enforcement_ver = ENFORCEMENT_MATCH_VER;
-      } catch {}
-      delete compiled._preview;
-      if (quickTitle) {
-        compiled.name = quickTitle;
-        compiled.short_name = quickTitle.slice(0, 14);
+      primaryCompiled.id = `qpri_${Date.now().toString(36)}`;
+      primaryCompiled.quick_role = "primary";
+      if (allEnf) {
+        primaryCompiled.enforcement_cams = Engine.matchEnforcementCameras(traced.polyline, allEnf);
+        primaryCompiled.enforcement_ver = ENFORCEMENT_MATCH_VER;
       }
-      quickRoute = compiled;
-      saveQuickRoute();
+      delete primaryCompiled._preview;
+      tracedPolyCache.set(`${primaryCompiled.id}|${primaryCompiled.gmaps_url || ""}`, traced.polyline);
+
+      // Deduplicate & quality-filter discovered alternative routes (toll + toll-free)
+      const keptRoutes = [primaryCompiled];
+      const keptPolys = [traced.polyline];
+      const primaryDetSet = new Set((primaryCompiled.ordered_detectors || []).map((d) => d[0]));
+
+      const sameDetectorCorridor = (candRoute, existingRoute) => {
+        const tA = [...(candRoute.tunnels || [])].sort().join(",");
+        const tB = [...(existingRoute.tunnels || [])].sort().join(",");
+        if (tA !== tB) return false;
+        const dA = (candRoute.ordered_detectors || []).map((d) => d[0]);
+        const dB = new Set((existingRoute.ordered_detectors || []).map((d) => d[0]));
+        if (dA.length === 0 || dB.size === 0) return candRoute.name === existingRoute.name;
+        const hit = dA.filter((id) => dB.has(id)).length;
+        return hit / Math.min(dA.length, dB.size) >= 0.75;
+      };
+
+      const maxBaseMin = (traced.baseline_minutes || 25) + 20;
+      const maxDistKm = Math.max((traced.distance_km || 10) * 1.45, (traced.distance_km || 10) + 10);
+
+      for (let i = 0; i < (altCandidates || []).length && keptRoutes.length < 4; i++) {
+        const cand = altCandidates[i];
+        if (!cand || !Array.isArray(cand.polyline) || cand.polyline.length < 2) continue;
+        if (cand.baseline_minutes > maxBaseMin || cand.distance_km > maxDistKm) continue;
+        if (keptPolys.some((kp) => Engine.calcPolylineOverlapRatio(cand.polyline, kp) >= 0.72)) continue;
+
+        const prelimTunnels = Engine.detectTunnelsFromText ? Engine.detectTunnelsFromText((cand.stepRoads || []).join(" "), "") : [];
+        const candAvoidTolls = cand.avoidTolls && prelimTunnels.length === 0;
+        const altNavUrl = Engine.buildAlternativeGmapsUrl
+          ? Engine.buildAlternativeGmapsUrl(firstStop, lastStop, cand.polyline, candAvoidTolls, !!parsed.isSinglePlace)
+          : parsed.cleanUrl;
+
+        const altCompiled = Engine.compileCustomRoute(catalog, cand, {
+          cleanUrl: altNavUrl,
+          avoidTolls: candAvoidTolls,
+          customName: "",
+        });
+        altCompiled.id = `qalt_${i}_${Date.now().toString(36)}`;
+        altCompiled.quick_role = "alt";
+        delete altCompiled._preview;
+
+        // Re-check final tunnel/detector corridor uniqueness against all kept routes
+        if (keptRoutes.some((kr) => sameDetectorCorridor(altCompiled, kr))) continue;
+        // Ensure alternative nav URL matches final detected toll status
+        if (Engine.buildAlternativeGmapsUrl) {
+          altCompiled.gmaps_url = Engine.buildAlternativeGmapsUrl(
+            firstStop,
+            lastStop,
+            cand.polyline,
+            (altCompiled.tunnels || []).length === 0,
+            !!parsed.isSinglePlace
+          );
+        }
+        if (allEnf) {
+          altCompiled.enforcement_cams = Engine.matchEnforcementCameras(cand.polyline, allEnf);
+          altCompiled.enforcement_ver = ENFORCEMENT_MATCH_VER;
+        }
+        tracedPolyCache.set(`${altCompiled.id}|${altCompiled.gmaps_url || ""}`, cand.polyline);
+        keptRoutes.push(altCompiled);
+        keptPolys.push(cand.polyline);
+      }
+
+      if (keptRoutes.length === 1) {
+        if (quickTitle) {
+          primaryCompiled.name = quickTitle;
+          primaryCompiled.short_name = quickTitle.slice(0, 14);
+        }
+      } else {
+        // Disambiguate identical auto-generated corridor names if any
+        const seenNames = new Map();
+        for (const r of keptRoutes) {
+          const baseName = r.name || "香港路線";
+          const count = seenNames.get(baseName) || 0;
+          if (count > 0) {
+            const tag = (r.tunnels || []).length === 0 ? "（免費）" : "（收費）";
+            r.name = baseName.includes(tag) ? `${baseName} #${count + 1}` : `${baseName}${tag}`;
+          }
+          seenNames.set(baseName, count + 1);
+        }
+      }
+
+      quickState = {
+        title: quickTitle || primaryCompiled.name,
+        sourceUrl: rawUrl,
+        routes: keptRoutes,
+      };
+      saveQuickState();
       setQuickStatus("", "");
       activeTripId = QUICK_TAB_ID;
       currentDemo = "";
       renderTripTabs();
       await runCheck(true);
-      showToast(`⚡ 已載入：${compiled.name}`);
+      if (keptRoutes.length > 1) {
+        showToast(`⚡ 已載入原路線＋${keptRoutes.length - 1} 條替代路線！`);
+      } else {
+        showToast(`⚡ 已載入：${primaryCompiled.name}`);
+      }
     } catch (err) {
       setQuickStatus(err.message || "解析失敗，請確認貼上嘅係完整 Google Maps 分享連結。", "err");
       if (err && err.code === "SHORT_LINK_NEEDS_EXPAND" && err.shortUrl && els.quickShortLinkHelper) {
@@ -2342,8 +2476,9 @@
 
   if (els.quickClearBtn) {
     els.quickClearBtn.addEventListener("click", () => {
-      quickRoute = null;
-      saveQuickRoute();
+      quickState = { title: "", sourceUrl: "", routes: [] };
+      lastQuickShareMeta = null;
+      saveQuickState();
       if (els.quickUrlInput) els.quickUrlInput.value = "";
       setQuickStatus("", "");
       if (els.quickShortLinkHelper) els.quickShortLinkHelper.classList.remove("show");
