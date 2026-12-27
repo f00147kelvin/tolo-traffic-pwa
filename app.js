@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v77";
+  const APP_VERSION = "v78";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -3419,8 +3419,13 @@
   renderTripTabs();
   startAutoMonitor();
   if (incomingShare && incomingShare.handledQuickShare) {
+    if (quickState.routes.length > 0) renderActiveTripImmediate();
     showToast("📲 已收到分享連結，自動貼入「⚡ 快速查詢」分析中...");
-    runQuickLinkCheck(null, incomingShare.shareMeta || null);
+    runQuickLinkCheck(null, incomingShare.shareMeta || null).finally(() => {
+      if (els.lastCheckedText && els.lastCheckedText.textContent === "載入中...") {
+        runCheck(false);
+      }
+    });
   } else {
     const urlParams = new URLSearchParams(window.location.search);
     if (prefs.autoCheck || urlParams.get("autocheck") === "1") runCheck();
