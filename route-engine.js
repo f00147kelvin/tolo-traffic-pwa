@@ -944,6 +944,69 @@
     }
   }
 
+  async function traceAlternativeRoutes(origStop, destStop) {
+    if (!origStop || !destStop) return [];
+    const stopsParam = `${origStop.lat.toFixed(6)},${origStop.lng.toFixed(6)};${destStop.lat.toFixed(6)},${destStop.lng.toFixed(6)}`;
+    try {
+      const apiUrl = `${DEFAULT_ROUTE_API}?alternatives=1&stops=${encodeURIComponent(stopsParam)}`;
+      const resp = await fetchWithTimeout(apiUrl, 13000);
+      if (!resp.ok) return [];
+      const json = await resp.json();
+      if (!json || !json.ok || !Array.isArray(json.routes)) return [];
+      return json.routes
+        .filter((r) => Array.isArray(r.polyline) && r.polyline.length >= 2)
+        .map((r) => ({
+          engine: json.engine || "valhalla",
+          polyline: r.polyline,
+          distance_km: Number(r.distance_km) || 0,
+          baseline_minutes: Number(r.baseline_minutes) || 15,
+          stepRoads: Array.isArray(r.step_roads) ? r.step_roads : [],
+          avoidTolls: !!r.avoid_tolls,
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  function calcPolylineOverlapRatio(polyA, polyB) {
+    if (!Array.isArray(polyA) || polyA.length < 2 || !Array.isArray(polyB) || polyB.length < 2) return 0;
+    const idxA = buildPolylineIndex(polyA);
+    const idxB = buildPolylineIndex(polyB);
+    if (idxA.totalM <= 0 || idxB.totalM <= 0) return 0;
+    const SAMPLES = 24;
+    const sampleRatio = (srcIdx, dstIdx) => {
+      let near = 0;
+      for (let i = 1; i <= SAMPLES; i++) {
+        const frac = i / (SAMPLES + 1);
+        const pt = pointAtProgM(srcIdx, srcIdx.totalM * frac);
+        if (!pt) continue;
+        const proj = projectPoint(pt[0], pt[1], dstIdx);
+        if (proj.distM <= 260) near += 1;
+      }
+      return near / SAMPLES;
+    };
+    return Math.max(sampleRatio(idxA, idxB), sampleRatio(idxB, idxA));
+  }
+
+  function buildAlternativeGmapsUrl(origStop, destStop, polyline, avoidTolls, isLiveOrigin) {
+    const destStr = `${destStop.lat.toFixed(6)},${destStop.lng.toFixed(6)}`;
+    const params = [`api=1`, `destination=${destStr}`, `travelmode=driving`];
+    if (!isLiveOrigin && origStop) {
+      params.splice(1, 0, `origin=${origStop.lat.toFixed(6)},${origStop.lng.toFixed(6)}`);
+    }
+    if (Array.isArray(polyline) && polyline.length >= 4) {
+      const idx = buildPolylineIndex(polyline);
+      if (idx.totalM > 2500) {
+        const midPt = pointAtProgM(idx, idx.totalM * 0.48);
+        if (midPt) {
+          params.push(`waypoints=${midPt[0].toFixed(6)},${midPt[1].toFixed(6)}`);
+        }
+      }
+    }
+    if (avoidTolls) params.push("avoid=tolls");
+    return `https://www.google.com/maps/dir/?${params.join("&")}`;
+  }
+
   function buildPolylineIndex(polyline) {
     const cumM = [0];
     const segs = [];
@@ -1714,6 +1777,9 @@
     fetchToiletPlaces,
     rankRouteToiletsByDetour,
     traceDrivingRoute,
+    traceAlternativeRoutes,
+    calcPolylineOverlapRatio,
+    buildAlternativeGmapsUrl,
     compileCustomRoute,
     evaluateCustomRoute,
     calcTunnelsToll,
