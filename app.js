@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v74";
+  const APP_VERSION = "v75";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -2223,12 +2223,14 @@
   }
 
   let quickAnalyzing = false;
+  let lastQuickShareMeta = null;
 
-  async function runQuickLinkCheck(overrideAvoidTolls = null) {
+  async function runQuickLinkCheck(overrideAvoidTolls = null, shareMeta = null) {
     if (quickAnalyzing) return;
+    if (shareMeta) lastQuickShareMeta = shareMeta;
     const rawUrl = (els.quickUrlInput && els.quickUrlInput.value.trim()) || (quickRoute && quickRoute.gmaps_url) || "";
     if (!rawUrl) {
-      setQuickStatus("請直接貼上 Google Maps 分享路徑連結。", "err");
+      setQuickStatus("請喺 Google Maps 按「分享 ➔ 今日行邊」，或手動貼上分享連結。", "err");
       return;
     }
 
@@ -2241,7 +2243,7 @@
     setQuickStatus("正在解析 Google Maps 連結...", "");
 
     try {
-      const parsed = await Engine.expandAndParseMapsUrl(rawUrl, (st) => setQuickStatus(st, ""));
+      const parsed = await Engine.expandAndParseMapsUrl(rawUrl, (st) => setQuickStatus(st, ""), lastQuickShareMeta || {});
       const catalog = await ensureHkCatalog();
       const autoNeedsToll = Engine.inferStopsRequireTolls
         ? Engine.inferStopsRequireTolls(catalog, parsed.stops, "")
@@ -2502,12 +2504,44 @@
   function checkIncomingShareImport() {
     const params = new URLSearchParams(window.location.search);
     const imp = params.get("import");
-    if (!imp) return;
+    if (imp) {
+      try {
+        window.history.replaceState({}, "", window.location.pathname);
+      } catch {}
+      const decoded = Engine.decodeTripShare(imp);
+      openImportModalWithDecoded(decoded);
+      return { handledQuickShare: false };
+    }
+
+    // Android PWA / Browser Web Share Target (Google Maps "Share -> 今日行邊" or WhatsApp share)
+    const sharedUrl = (params.get("shared_url") || "").trim();
+    const sharedText = (params.get("shared_text") || "").trim();
+    const sharedTitle = (params.get("shared_title") || "").trim();
+    if (!sharedUrl && !sharedText && !sharedTitle) {
+      return { handledQuickShare: false };
+    }
     try {
       window.history.replaceState({}, "", window.location.pathname);
     } catch {}
-    const decoded = Engine.decodeTripShare(imp);
-    openImportModalWithDecoded(decoded);
+
+    const combined = [sharedUrl, sharedText, sharedTitle].filter(Boolean).join("\n");
+    if (/[?&]import=/.test(combined)) {
+      const decoded = Engine.decodeTripShare(combined);
+      if (decoded) {
+        openImportModalWithDecoded(decoded);
+        return { handledQuickShare: false };
+      }
+    }
+
+    const urlMatch = combined.match(/https?:\/\/[^\s<>"]+/i);
+    const extractedUrl = urlMatch ? urlMatch[0].trim() : combined.trim();
+    activeTripId = QUICK_TAB_ID;
+    currentDemo = "";
+    if (els.quickUrlInput) els.quickUrlInput.value = extractedUrl;
+    return {
+      handledQuickShare: true,
+      shareMeta: { sharedTitle, sharedText, sharedUrl },
+    };
   }
 
   // --- Settings & Demo ---
@@ -3190,9 +3224,14 @@
   });
 
   // Boot
-  checkIncomingShareImport();
+  const incomingShare = checkIncomingShareImport();
   renderTripTabs();
   startAutoMonitor();
-  const urlParams = new URLSearchParams(window.location.search);
-  if (prefs.autoCheck || urlParams.get("autocheck") === "1") runCheck();
+  if (incomingShare && incomingShare.handledQuickShare) {
+    showToast("📲 已收到分享連結，自動貼入「⚡ 快速查詢」分析中...");
+    runQuickLinkCheck(null, incomingShare.shareMeta || null);
+  } else {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (prefs.autoCheck || urlParams.get("autocheck") === "1") runCheck();
+  }
 })();
