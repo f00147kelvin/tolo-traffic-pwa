@@ -689,7 +689,90 @@
     return reverseGeocodeHkSpot(stop.lat, stop.lng, hkCatalog, fallbackLabel);
   }
 
-  async function expandAndParseMapsUrl(rawInput, onStatus) {
+  function getCurrentHkPosition() {
+    return new Promise((resolve) => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        resolve(null);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos?.coords?.latitude;
+          const lng = pos?.coords?.longitude;
+          if (typeof lat === "number" && typeof lng === "number" && lat >= 22.12 && lat <= 22.58 && lng >= 113.8 && lng <= 114.48) {
+            resolve({ lat, lng, label: "現時位置" });
+          } else {
+            resolve(null);
+          }
+        },
+        () => resolve(null),
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+      );
+    });
+  }
+
+  async function parseSinglePlaceFromMapsUrl(fullUrl, options = {}) {
+    let label = "";
+    const placeMatch = fullUrl.match(/\/maps\/place\/([^/?#]+)/i);
+    if (placeMatch && placeMatch[1]) {
+      try {
+        label = decodeURIComponent(placeMatch[1].replace(/\+/g, " ")).trim();
+      } catch {
+        label = placeMatch[1].replace(/\+/g, " ").trim();
+      }
+    }
+    if (!label && options.sharedTitle) {
+      label = String(options.sharedTitle).replace(/\s*[-–|]\s*Google.*$/i, "").trim();
+    }
+    if (!label && options.sharedText) {
+      const firstLine = String(options.sharedText)
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .find((s) => s && !/^https?:\/\//i.test(s));
+      if (firstLine) label = firstLine.replace(/\s*https?:\/\/\S+/g, "").trim();
+    }
+
+    let lat = null;
+    let lng = null;
+    const pinM = fullUrl.match(/!8m2!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || fullUrl.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+    if (pinM) {
+      lat = parseFloat(pinM[1]);
+      lng = parseFloat(pinM[2]);
+    }
+    if (lat == null || lng == null) {
+      try {
+        const u = new URL(fullUrl);
+        const qParam = u.searchParams.get("q") || u.searchParams.get("query") || u.searchParams.get("ll") || "";
+        const qll = qParam.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+        if (qll) {
+          lat = parseFloat(qll[1]);
+          lng = parseFloat(qll[2]);
+        } else if (!label && qParam && !/^https?:\/\//i.test(qParam)) {
+          label = qParam.trim();
+        }
+      } catch {}
+    }
+    if (lat == null || lng == null) {
+      const atM = fullUrl.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (atM) {
+        lat = parseFloat(atM[1]);
+        lng = parseFloat(atM[2]);
+      }
+    }
+    if ((lat == null || lng == null) && label) {
+      const geo = await geocodeHkPlace(label);
+      if (geo) {
+        lat = geo.lat;
+        lng = geo.lng;
+      }
+    }
+    if (typeof lat === "number" && typeof lng === "number" && lat >= 22.12 && lat <= 22.58 && lng >= 113.8 && lng <= 114.48) {
+      return { lat, lng, label: label || `${lat.toFixed(5)},${lng.toFixed(5)}` };
+    }
+    return null;
+  }
+
+  async function expandAndParseMapsUrl(rawInput, onStatus, options = {}) {
     const urlStr = extractFirstUrl(rawInput);
     if (!urlStr) {
       throw Object.assign(new Error("請貼上有效的 Google Maps 分享連結"), { code: "NO_URL" });
@@ -768,7 +851,21 @@
     // Filter to valid Hong Kong bounding box
     const hkStops = stops.filter((s) => s.lat >= 22.12 && s.lat <= 22.58 && s.lng >= 113.8 && s.lng <= 114.48);
     if (hkStops.length < 2) {
-      throw Object.assign(new Error("未能從連結解析起點與終點（請確認係香港地區嘅 Google Maps 路線規劃連結）"), {
+      // Format C: Shared single Google Maps place -> auto-use live HK GPS as Origin!
+      const singleDest = await parseSinglePlaceFromMapsUrl(fullUrl, options);
+      if (singleDest) {
+        if (onStatus) onStatus(`📍 已收到目的地「${singleDest.label.slice(0, 14)}」，正在取得你嘅實時 GPS 位置...`);
+        const gpsOrig = await getCurrentHkPosition();
+        if (!gpsOrig) {
+          throw Object.assign(
+            new Error(`📍 已收到目的地「${singleDest.label.slice(0, 14)}」，但未能取得手機 GPS 定位。請開啟定位權限後再按「即睇路況」，或喺 Google Maps 先按「路線」再分享。`),
+            { code: "GPS_REQUIRED" }
+          );
+        }
+        const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${singleDest.lat.toFixed(6)},${singleDest.lng.toFixed(6)}&travelmode=driving`;
+        return { cleanUrl: navUrl, avoidTolls: false, stops: [gpsOrig, singleDest], isSinglePlace: true };
+      }
+      throw Object.assign(new Error("未能從連結解析起點與終點（請確認係香港地區嘅 Google Maps 路線或地點分享連結）"), {
         code: "PARSE_FAILED",
       });
     }
