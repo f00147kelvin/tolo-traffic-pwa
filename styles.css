@@ -3344,6 +3344,65 @@ body.theme-day .quick-collapsed-info {
   color: #0c4a6e;
 }
 
+body.theme-day .route-evidence-block {
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.45);
+}
+
+body.theme-day .route-evidence-block.bad {
+  background: #fef2f2;
+  border-color: rgba(220, 38, 38, 0.45);
+}
+
+body.theme-day .route-evidence-title {
+  color: #92400e;
+}
+
+body.theme-day .route-evidence-block.bad .route-evidence-title {
+  color: #b91c1c;
+}
+
+body.theme-day .evidence-bullets li,
+body.theme-day .incident-text {
+  color: #1e293b;
+}
+
+body.theme-day .evidence-link {
+  color: #0369a1;
+  text-decoration-color: rgba(3, 105, 161, 0.45);
+}
+
+body.theme-day .evidence-tag {
+  color: #475569;
+  font-weight: 700;
+}
+
+body.theme-day .evidence-primary-item {
+  background: #fef3c7;
+  border-color: rgba(217, 119, 6, 0.55);
+  color: #0f172a;
+}
+
+body.theme-day .route-evidence-block.bad .evidence-primary-item {
+  background: #fee2e2;
+  border-color: rgba(220, 38, 38, 0.5);
+  color: #0f172a;
+}
+
+body.theme-day .primary-star {
+  color: #b45309;
+}
+
+body.theme-day .route-evidence-block.bad .primary-star {
+  color: #b91c1c;
+}
+
+body.theme-day #flipRouteTollBtn {
+  color: #0369a1 !important;
+  border-color: rgba(2, 132, 199, 0.45) !important;
+  background: rgba(2, 132, 199, 0.08);
+}
+
 /* Compact Full-Width 1-Row Route Action Bar (Google Maps | 車位 | 快相 | 公廁) */
 .route-action-bar {
   display: grid;
