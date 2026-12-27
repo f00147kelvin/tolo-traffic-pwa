@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v63";
+  const APP_VERSION = "v64";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
   const QUICK_ROUTE_KEY = "hk_traffic_quick_route_v1";
@@ -1113,6 +1113,7 @@
       return (a.route.toll?.total_hkd || 0) - (b.route.toll?.total_hkd || 0);
     });
 
+    const showBestTag = !isQuickMode() && evaluated.length > 1;
     const bestRouteId = evaluated[0].route.id;
 
     function buildSpeedGridHtml(r) {
@@ -1224,7 +1225,7 @@
 
     els.routesList.innerHTML = evaluated
       .map(({ route: r, badge }) => {
-        const isRec = r.id === bestRouteId;
+        const isRec = showBestTag && r.id === bestRouteId;
         const curLevel = badge.level;
         newLevels[r.id] = curLevel;
 
@@ -1701,12 +1702,26 @@
         typeof overrideAvoidTolls === "boolean" ? overrideAvoidTolls : autoNeedsToll ? false : parsed.avoidTolls;
       const traced = await Engine.traceDrivingRoute(parsed.stops, effectiveAvoidTolls, (st) => setQuickStatus(st, ""));
       setQuickStatus("正在配對同向實時車速及高清 CCTV...", "");
+      const firstStop = parsed.stops[0];
+      const lastStop = parsed.stops[parsed.stops.length - 1];
+      let quickTitle = "";
+      if (Engine.resolveStopDisplayName && firstStop && lastStop) {
+        const [origLabel, destLabel] = await Promise.all([
+          Engine.resolveStopDisplayName(firstStop, catalog, "出發點"),
+          Engine.resolveStopDisplayName(lastStop, catalog, "目的地"),
+        ]);
+        if (origLabel && destLabel) quickTitle = `${origLabel} ➔ ${destLabel}`;
+      }
       const compiled = Engine.compileCustomRoute(catalog, traced, {
         cleanUrl: parsed.cleanUrl,
         avoidTolls: effectiveAvoidTolls,
-        customName: "",
+        customName: quickTitle,
       });
       delete compiled._preview;
+      if (quickTitle) {
+        compiled.name = quickTitle;
+        compiled.short_name = quickTitle.slice(0, 14);
+      }
       quickRoute = compiled;
       saveQuickRoute();
       setQuickStatus("", "");
