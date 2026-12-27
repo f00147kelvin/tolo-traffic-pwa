@@ -32,7 +32,9 @@
     { id: "shingmun", pts: [[22.37853, 114.15767]], r: 240 },
     { id: "lionrock", pts: [[22.35156, 114.17741]], r: 240 },
     { id: "tatescairn", pts: [[22.36069, 114.21110]], r: 260 },
-    { id: "tsingsha", pts: [[22.34950, 114.15603], [22.36002, 114.16346]], r: 240 },
+    // Tsing Sha: real highway passes <= 40 m from these bore points, but the FREE Tai Po Road (Piper's Hill /
+    // Sha Tin Heights) runs only 179-210 m away -> tight 100 m radius so Tai Po Road is never billed as 青沙 $8!
+    { id: "tsingsha", pts: [[22.34950, 114.15603], [22.36002, 114.16346]], r: 100 },
     { id: "aberdeen", pts: [[22.26247, 114.18052]], r: 240 },
     { id: "whc", pts: [[22.29540, 114.15142]], r: 300 },
     { id: "cht", pts: [[22.29181, 114.18200]], r: 300 },
@@ -86,12 +88,22 @@
   function enforceGoogleMapsTollFlag(rawUrl, avoidTolls) {
     const url = String(rawUrl || "").trim();
     if (!url || !/\/maps\/dir\//i.test(url)) return url;
+
+    // Official ?api=1 URLs: toll preference is the avoid=tolls query param (NEVER inject /data= blocks!)
+    if (/[?&]api=1(?:&|$)/i.test(url)) {
+      const cleaned = url.replace(/([?&])avoid=tolls(&|$)/i, (_m, pre, post) => (post ? pre : "")).replace(/[?&]$/, "");
+      return avoidTolls ? `${cleaned}&avoid=tolls` : cleaned;
+    }
+
     const flag = avoidTolls ? "!2b1" : "!2b0";
 
-    // Bare /maps/dir/A/B without /data= -> append minimal valid driving data block
+    // Bare /maps/dir/A/B without /data= -> append minimal valid driving data block (needs >= 2 real stop segments)
     if (!/\/data=/i.test(url)) {
       const [base, rest] = url.split(/(?=[?#])/);
       const cleanBase = base.replace(/\/+$/, "");
+      const segs = (cleanBase.match(/\/maps\/dir\/(.*)$/i) || [])[1] || "";
+      const stopSegs = segs.split("/").filter((s) => s && !s.startsWith("@"));
+      if (stopSegs.length < 2) return url;
       return `${cleanBase}/data=!4m4!4m3!2m1${flag}!3e0${rest || ""}`;
     }
 
@@ -1001,16 +1013,21 @@
     }
   }
 
+  // Free Kowloon <-> Sha Tin crossing over the ridge (大埔公路琵琶山／沙田嶺段, $0, no tunnel).
+  // The server's toll-free query blocks it (tunnel exclusion zones overlap the road), so probe it explicitly.
+  const TAI_PO_ROAD_FREE_WP = [22.362, 114.162];
+
+  function needsKowloonRidgeFreeProbe(a, b) {
+    const south = (p) => p.lat < 22.345 && p.lat > 22.27 && p.lng > 114.12 && p.lng < 114.25; // Kowloon side
+    const north = (p) => p.lat > 22.365 && p.lng > 114.05 && p.lng < 114.30; // Sha Tin / Tai Po / North
+    return (south(a) && north(b)) || (north(a) && south(b));
+  }
+
   async function traceAlternativeRoutes(origStop, destStop) {
     if (!origStop || !destStop) return [];
     const stopsParam = `${origStop.lat.toFixed(6)},${origStop.lng.toFixed(6)};${destStop.lat.toFixed(6)},${destStop.lng.toFixed(6)}`;
-    try {
-      const apiUrl = `${DEFAULT_ROUTE_API}?alternatives=1&stops=${encodeURIComponent(stopsParam)}`;
-      const resp = await fetchWithTimeout(apiUrl, 13000);
-      if (!resp.ok) return [];
-      const json = await resp.json();
-      if (!json || !json.ok || !Array.isArray(json.routes)) return [];
-      return json.routes
+    const mapRoutes = (json, forceFree) =>
+      (json && json.ok && Array.isArray(json.routes) ? json.routes : [])
         .filter((r) => Array.isArray(r.polyline) && r.polyline.length >= 2)
         .map((r) => ({
           engine: json.engine || "valhalla",
@@ -1018,11 +1035,41 @@
           distance_km: Number(r.distance_km) || 0,
           baseline_minutes: Number(r.baseline_minutes) || 15,
           stepRoads: Array.isArray(r.step_roads) ? r.step_roads : [],
-          avoidTolls: !!r.avoid_tolls,
+          avoidTolls: forceFree || !!r.avoid_tolls,
         }));
-    } catch {
-      return [];
-    }
+    const mainP = (async () => {
+      try {
+        const resp = await fetchWithTimeout(`${DEFAULT_ROUTE_API}?alternatives=1&stops=${encodeURIComponent(stopsParam)}`, 13000);
+        if (!resp.ok) return [];
+        return mapRoutes(await resp.json(), false);
+      } catch {
+        return [];
+      }
+    })();
+    const probeP = (async () => {
+      if (!needsKowloonRidgeFreeProbe(origStop, destStop)) return [];
+      try {
+        const viaParam = `${origStop.lat.toFixed(6)},${origStop.lng.toFixed(6)};${TAI_PO_ROAD_FREE_WP[0]},${TAI_PO_ROAD_FREE_WP[1]};${destStop.lat.toFixed(6)},${destStop.lng.toFixed(6)}`;
+        const resp = await fetchWithTimeout(`${DEFAULT_ROUTE_API}?stops=${encodeURIComponent(viaParam)}`, 13000);
+        if (!resp.ok) return [];
+        const json = await resp.json();
+        if (!json || !Array.isArray(json.polyline) || json.polyline.length < 2) return [];
+        // Only keep it if the geometry is truly toll-free (no toll-tunnel bore on the line)
+        if (detectTunnelsFromPolyline(json.polyline).length > 0) return [];
+        return [{
+          engine: json.engine || "valhalla",
+          polyline: json.polyline,
+          distance_km: Number(json.distance_km) || 0,
+          baseline_minutes: Number(json.baseline_minutes) || 15,
+          stepRoads: Array.isArray(json.step_roads) ? json.step_roads : [],
+          avoidTolls: true,
+        }];
+      } catch {
+        return [];
+      }
+    })();
+    const [mainRoutes, probeRoutes] = await Promise.all([mainP, probeP]);
+    return [...probeRoutes, ...mainRoutes];
   }
 
   function calcPolylineOverlapRatio(polyA, polyB) {
@@ -1046,6 +1093,7 @@
   }
 
   function detectTunnelsFromPolyline(idx) {
+    if (Array.isArray(idx)) idx = idx.length >= 2 ? buildPolylineIndex(idx) : null;
     if (!idx || !Array.isArray(idx.segs) || !idx.segs.length) return [];
     const hits = [];
     for (const tb of HK_TUNNEL_BORES) {
@@ -1460,8 +1508,35 @@
 
     // 5. Auto-generate crisp route name & incident keywords
     const distinctRoads = [];
+    // Never name a toll-free / different-tunnel route after a toll tunnel approach road it merely touches
+    // (e.g. Tai Po Road free route brushing 城門隧道公路 at Tai Wai must NOT be called "城隧公路 ➔ ...").
+    const TUNNEL_ROAD_HINTS = [
+      ["shingmun", /城隧|城門隧道/],
+      ["lionrock", /獅子山隧道|獅隧/],
+      ["tatescairn", /大老山/],
+      ["aberdeen", /香港仔隧道|香隧/],
+      ["tailam", /大欖隧道/],
+      ["tsingsha", /青沙|尖山|沙田嶺隧道/],
+    ];
+    const misleadingRoad = (label) => TUNNEL_ROAD_HINTS.some(([tid, re]) => re.test(label) && !tunnels.includes(tid));
     for (const seg of segmentsDef) {
-      if (seg.label && !distinctRoads.includes(seg.label)) distinctRoads.push(seg.label);
+      if (seg.label && !misleadingRoad(seg.label) && !distinctRoads.includes(seg.label)) distinctRoads.push(seg.label);
+    }
+    // Fallback: no TD detectors on route (e.g. Wong Nai Chung Gap Rd / village roads) -> use traced step road names
+    if (distinctRoads.length < 2) {
+      const stepNames = [];
+      for (const raw of traced.stepRoads || []) {
+        const nm = shortenRoadBase(String(raw || "").split(/[;／/]/)[0]);
+        if (nm && nm.length >= 2 && /[路道街橋隧廊幹線公]/.test(nm) && !stepNames.includes(nm)) stepNames.push(nm);
+      }
+      if (distinctRoads.length === 0 && stepNames.length >= 2) {
+        distinctRoads.push(stepNames[0], stepNames[stepNames.length - 1]);
+      } else if (distinctRoads.length === 1 && stepNames.length >= 1) {
+        const other = stepNames.find((s) => s !== distinctRoads[0]);
+        if (other) distinctRoads.push(other);
+      } else if (distinctRoads.length === 0 && stepNames.length === 1) {
+        distinctRoads.push(stepNames[0]);
+      }
     }
     const autoName =
       distinctRoads.length >= 2
