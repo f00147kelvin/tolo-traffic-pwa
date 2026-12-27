@@ -570,6 +570,7 @@
   const DEFAULT_EXPAND_API = "https://hk-traffic-api.vercel.app/api/expand";
   const DEFAULT_ROUTE_API = "https://hk-traffic-api.vercel.app/api/route";
   const DEFAULT_PARKING_API = "https://hk-traffic-api.vercel.app/api/parking";
+  const DEFAULT_CAMERAS_API = "https://hk-traffic-api.vercel.app/api/cameras";
 
   async function tryExpandShortMapsUrl(shortUrl) {
     const proxies = [
@@ -1354,11 +1355,76 @@
     return json;
   }
 
+  let enforcementCamsCache = null;
+
+  async function fetchEnforcementCameras() {
+    if (enforcementCamsCache) return enforcementCamsCache;
+    const apiBase = localStorage.getItem("hk_traffic_cameras_api") || DEFAULT_CAMERAS_API;
+    const resp = await fetchWithTimeout(apiBase, 12000);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const json = await resp.json();
+    if (!json || !json.ok || !Array.isArray(json.cameras)) {
+      throw new Error(json?.error || "未能載入運輸署相機資料");
+    }
+    enforcementCamsCache = json.cameras;
+    return enforcementCamsCache;
+  }
+
+  function parse8DirVec(label, boundCode) {
+    const s = String(label || "");
+    const D = 0.7071;
+    if (/東北行|NORTHEAST/i.test(s)) return [D, D];
+    if (/東南行|SOUTHEAST/i.test(s)) return [D, -D];
+    if (/西北行|NORTHWEST/i.test(s)) return [-D, D];
+    if (/西南行|SOUTHWEST/i.test(s)) return [-D, -D];
+    if (/北行|NORTH/i.test(s) || boundCode === "N") return [0, 1];
+    if (/南行|SOUTH/i.test(s) || boundCode === "S") return [0, -1];
+    if (/東行|EAST/i.test(s) || boundCode === "E") return [1, 0];
+    if (/西行|WEST/i.test(s) || boundCode === "W") return [-1, 0];
+    return null;
+  }
+
+  function matchEnforcementCameras(polyline, allCameras) {
+    if (!Array.isArray(polyline) || polyline.length < 2 || !Array.isArray(allCameras)) return [];
+    const idx = buildPolylineIndex(polyline);
+    const hits = [];
+    for (const c of allCameras) {
+      const [kind, label, bound, lat, lng, limit] = c;
+      const proj = projectPoint(lat, lng, idx);
+      if (proj.distM > 65) continue;
+      const vec = parse8DirVec(label, bound);
+      if (vec) {
+        const dot = proj.ux * vec[0] + proj.uy * vec[1];
+        if (dot < 0.2) continue;
+      }
+      hits.push({
+        kind: kind === "rlc" ? "rlc" : "sec",
+        label: String(label || "").trim(),
+        km: Math.round((proj.progM / 1000) * 10) / 10,
+        progM: proj.progM,
+        lat,
+        lng,
+        limit: Number(limit) || 0,
+      });
+    }
+    hits.sort((a, b) => a.progM - b.progM);
+    // Deduplicate cameras of same kind within 35m along route
+    const dedup = [];
+    for (const h of hits) {
+      const prev = dedup[dedup.length - 1];
+      if (prev && prev.kind === h.kind && Math.abs(prev.progM - h.progM) < 35) continue;
+      dedup.push({ kind: h.kind, label: h.label, km: h.km, lat: h.lat, lng: h.lng, limit: h.limit });
+    }
+    return dedup;
+  }
+
   window.HKRouteEngine = {
     expandAndParseMapsUrl,
     resolveStopDisplayName,
     extractDestCoord,
     fetchNearbyParking,
+    fetchEnforcementCameras,
+    matchEnforcementCameras,
     traceDrivingRoute,
     compileCustomRoute,
     evaluateCustomRoute,
