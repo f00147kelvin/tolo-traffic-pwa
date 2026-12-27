@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v70";
+  const APP_VERSION = "v71";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -1144,7 +1144,7 @@
     const web = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}`;
     if (isAndroid()) {
       return {
-        href: `intent://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`,
+        href: `intent:cbll=${lat.toFixed(6)},${lng.toFixed(6)}#Intent;scheme=google.streetview;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`,
         use_blank: false,
       };
     }
@@ -2800,6 +2800,14 @@
           savePrefs(prefs);
           tollCountdownSec = TOLL_AUTO_REFRESH_SEC;
           renderTollBoard(true);
+          if (openParkingRouteIds.size > 0 && latestEvaluated && latestEvaluated.length > 0) {
+            const byId = new Map(latestEvaluated.map(({ route: r }) => [r.id, r]));
+            openParkingRouteIds.forEach((rid) => {
+              const rObj = byId.get(rid);
+              const pEl = els.routesList.querySelector(`[data-parking-panel-id="${CSS.escape ? CSS.escape(rid) : rid}"]`);
+              if (rObj && pEl) renderParkingSection(rObj, pEl, false);
+            });
+          }
         });
       });
     }
