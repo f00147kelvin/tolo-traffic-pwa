@@ -627,6 +627,65 @@
     return null;
   }
 
+  async function reverseGeocodeHkSpot(lat, lng, hkCatalog, fallbackLabel) {
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat.toFixed(6)}&lon=${lng.toFixed(6)}&zoom=16&accept-language=zh-HK,zh-TW,zh`;
+      const resp = await fetchWithTimeout(url, 3200);
+      if (resp.ok) {
+        const j = await resp.json();
+        const a = j && j.address ? j.address : {};
+        const pick =
+          a.building ||
+          a.amenity ||
+          a.shop ||
+          a.tourism ||
+          a.leisure ||
+          a.residential ||
+          a.neighbourhood ||
+          a.village ||
+          a.suburb ||
+          a.road ||
+          a.town ||
+          a.city_district ||
+          "";
+        if (pick) return String(pick).trim().slice(0, 14);
+        if (j && j.display_name) {
+          const first = String(j.display_name).split(",")[0].trim();
+          if (first) return first.slice(0, 14);
+        }
+      }
+    } catch {}
+    // Fast local fallback using nearest HK TD detector/CCTV road name
+    const dets = (hkCatalog && hkCatalog.detectors) || [];
+    let bestD = Infinity;
+    let bestName = "";
+    for (const d of dets) {
+      const dist = haversineM(lat, lng, d[3], d[4]);
+      if (dist < bestD) {
+        bestD = dist;
+        bestName = shortenSpotName(d[1] || "");
+      }
+    }
+    if (bestName && bestD <= 2500) return bestName.slice(0, 12);
+    return fallbackLabel;
+  }
+
+  async function resolveStopDisplayName(stop, hkCatalog, fallbackLabel) {
+    if (!stop) return fallbackLabel;
+    const raw = String(stop.label || "").trim();
+    const isCoord = !raw || /^-?\d+\.\d+\s*,\s*-?\d+\.\d+$/.test(raw);
+    if (!isCoord) {
+      const cleaned = raw
+        .replace(/,\s*Hong Kong$/i, "")
+        .replace(/^香港\s*/, "")
+        .replace(/\s*\([^)]*\)\s*$/, "")
+        .split(",")[0]
+        .trim();
+      return (cleaned || raw).slice(0, 14);
+    }
+    return reverseGeocodeHkSpot(stop.lat, stop.lng, hkCatalog, fallbackLabel);
+  }
+
   async function expandAndParseMapsUrl(rawInput, onStatus) {
     const urlStr = extractFirstUrl(rawInput);
     if (!urlStr) {
@@ -1229,6 +1288,7 @@
 
   window.HKRouteEngine = {
     expandAndParseMapsUrl,
+    resolveStopDisplayName,
     traceDrivingRoute,
     compileCustomRoute,
     evaluateCustomRoute,
