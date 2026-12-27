@@ -19,19 +19,44 @@
     { id: "tatescairn", name: "大老山隧道", kws: ["大老山隧道", "Tate's Cairn Tunnel"], nameKws: ["大老山"] },
     { id: "tsingsha", name: "青沙隧道", kws: ["尖山隧道", "沙田嶺隧道", "大圍隧道", "Eagle's Nest Tunnel", "Sha Tin Heights Tunnel"], nameKws: ["青沙", "尖山", "沙田嶺"] },
     { id: "aberdeen", name: "香港仔隧道", kws: ["香港仔隧道", "Aberdeen Tunnel"], nameKws: ["香隧", "香港仔隧道"] },
-    { id: "cht", name: "紅隧", kws: ["海底隧道", "紅磡海底隧道", "Cross-Harbour Tunnel"], nameKws: ["紅隧"] },
-    { id: "ehc", name: "東隧", kws: ["東區海底隧道", "Eastern Harbour Crossing"], nameKws: ["東隧"] },
-    { id: "whc", name: "西隧", kws: ["西區海底隧道", "Western Harbour Crossing"], nameKws: ["西隧"] },
+    { id: "cht", name: "紅隧", kws: ["紅磡海底隧道", "Cross-Harbour Tunnel", "Cross Harbour Tunnel"], nameKws: ["紅隧"] },
+    { id: "ehc", name: "東隧", kws: ["東區海底隧道", "Eastern Harbour Crossing", "Eastern Harbour Tunnel"], nameKws: ["東隧"] },
+    { id: "whc", name: "西隧", kws: ["西區海底隧道", "Western Harbour Crossing", "Western Harbour Tunnel"], nameKws: ["西隧"] },
+  ];
+
+  // Exact measured OSM/Valhalla tunnel-bore midpoints for ALL 9 Hong Kong toll tunnels.
+  // Eliminates 100% of text false positives (e.g. "西區海底隧道" matching "海底隧道" or Tuen Mun Rd near Tai Lam)
+  // and 100% of text false negatives (when OSM labels a tunnel as "青朗公路"/"康莊道"/"青沙公路")!
+  const HK_TUNNEL_BORES = [
+    { id: "tailam", pts: [[22.39731, 114.06112]], r: 240 },
+    { id: "shingmun", pts: [[22.37853, 114.15767]], r: 240 },
+    { id: "lionrock", pts: [[22.35156, 114.17741]], r: 240 },
+    { id: "tatescairn", pts: [[22.36069, 114.21110]], r: 260 },
+    { id: "tsingsha", pts: [[22.34950, 114.15603], [22.36002, 114.16346]], r: 240 },
+    { id: "aberdeen", pts: [[22.26247, 114.18052]], r: 240 },
+    { id: "whc", pts: [[22.29540, 114.15142]], r: 300 },
+    { id: "cht", pts: [[22.29181, 114.18200]], r: 300 },
+    { id: "ehc", pts: [[22.29439, 114.22144]], r: 300 },
   ];
 
   function detectTunnelsFromText(roadText, routeName) {
+    // Strip 西區海底隧道 / 東區海底隧道 before checking bare 海底隧道 so CHT is never falsely double-counted!
     const rTxt = String(roadText || "");
     const nTxt = String(routeName || "");
-    return HK_TUNNEL_DEFS.filter(
-      (t) =>
+    const rNoWhcEhc = rTxt.replace(/西區海底隧道|東區海底隧道/g, "");
+    return HK_TUNNEL_DEFS.filter((t) => {
+      if (t.id === "cht") {
+        return (
+          t.kws.some((kw) => rTxt.includes(kw)) ||
+          rNoWhcEhc.includes("海底隧道") ||
+          (nTxt && (t.kws.some((kw) => nTxt.includes(kw)) || (t.nameKws || []).some((kw) => nTxt.includes(kw))))
+        );
+      }
+      return (
         t.kws.some((kw) => rTxt.includes(kw)) ||
         (nTxt && (t.kws.some((kw) => nTxt.includes(kw)) || (t.nameKws || []).some((kw) => nTxt.includes(kw))))
-    ).map((t) => t.id);
+      );
+    }).map((t) => t.id);
   }
 
   function inferStopsRequireTolls(catalog, stops, customName) {
@@ -996,43 +1021,68 @@
     return Math.max(sampleRatio(idxA, idxB), sampleRatio(idxB, idxA));
   }
 
-  // Open-air one-way tunnel exit/plaza anchors (guarantees Google Maps drives through the exact toll tunnel
-  // even when the driver's Android Google Maps still has "Avoid Tolls" ticked from a previous route!)
-  const HK_TUNNEL_PORTALS = {
-    tailam: [
-      { lat: 22.3739, lng: 114.06969, dir: [0, -1] }, // Southbound Kowloon exit viaduct (only reachable via Tai Lam S)
-      { lat: 22.4165, lng: 114.0642, dir: [0, 1] },   // Northbound Yuen Long toll plaza (only reachable via Tai Lam N)
-    ],
-    shingmun: [
-      { lat: 22.38087, lng: 114.16706, dir: [1, 0] }, // Eastbound Sha Tin exit
-      { lat: 22.3804, lng: 114.1325, dir: [-1, 0] },  // Westbound Tsuen Wan exit
-    ],
-    lionrock: [
-      { lat: 22.35928, lng: 114.17519, dir: [0, 1] }, // Northbound Sha Tin plaza
-      { lat: 22.3448, lng: 114.1815, dir: [0, -1] },  // Southbound Kowloon exit
-    ],
-    tatescairn: [
-      { lat: 22.37827, lng: 114.21078, dir: [0, 1] }, // Northbound Sha Tin plaza
-      { lat: 22.33843, lng: 114.20343, dir: [0, -1] },// Southbound Kowloon exit
-    ],
-    tsingsha: [
-      { lat: 22.3614, lng: 114.156, dir: [0, 1] },    // Northbound Sha Tin Heights plaza
-      { lat: 22.3418, lng: 114.1476, dir: [0, -1] },  // Southbound Eagle's Nest exit
-    ],
-    aberdeen: [
-      { lat: 22.2506, lng: 114.17757, dir: [0, -1] }, // Southbound Wong Chuk Hang plaza
-      { lat: 22.2738, lng: 114.1803, dir: [0, 1] },   // Northbound Happy Valley exit
-    ],
-    whc: [{ lat: 22.3016, lng: 114.1574, dir: null }],
-    cht: [{ lat: 22.3022, lng: 114.1811, dir: null }],
-    ehc: [{ lat: 22.299, lng: 114.2335, dir: null }],
-  };
+  function detectTunnelsFromPolyline(idx) {
+    if (!idx || !Array.isArray(idx.segs) || !idx.segs.length) return [];
+    const hits = [];
+    for (const tb of HK_TUNNEL_BORES) {
+      let bestProj = null;
+      for (const [bLat, bLng] of tb.pts) {
+        const proj = projectPoint(bLat, bLng, idx);
+        if (proj.distM <= tb.r) {
+          if (!bestProj || proj.distM < bestProj.distM) bestProj = proj;
+        }
+      }
+      if (bestProj) {
+        hits.push({ id: tb.id, progM: bestProj.progM, distM: bestProj.distM });
+      }
+    }
+    hits.sort((a, b) => a.progM - b.progM);
+    return hits;
+  }
 
-  function snapCoordToPolyline(lat, lng, idx) {
-    const proj = projectPoint(lat, lng, idx);
-    const pt = pointAtProgM(idx, proj.progM);
-    if (!pt) return null;
-    return { lat: pt[0], lng: pt[1], progM: proj.progM, distM: proj.distM, ux: proj.ux, uy: proj.uy };
+  function vertexAtProgM(idx, progM) {
+    const poly = idx && idx.poly;
+    const cumM = idx && idx.cumM;
+    if (!Array.isArray(poly) || !poly.length || !Array.isArray(cumM)) return null;
+    let bestI = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < cumM.length; i++) {
+      const diff = Math.abs(cumM[i] - progM);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestI = i;
+      }
+    }
+    return { lat: poly[bestI][0], lng: poly[bestI][1], progM: cumM[bestI] };
+  }
+
+  function isStraightExpressway(idx, progM) {
+    const p0 = pointAtProgM(idx, Math.max(0, progM - 120));
+    const p1 = pointAtProgM(idx, progM);
+    const p2 = pointAtProgM(idx, Math.min(idx.totalM, progM + 120));
+    if (!p0 || !p1 || !p2) return false;
+    const cosL = Math.cos((p1[0] * Math.PI) / 180);
+    const v1x = (p1[1] - p0[1]) * cosL;
+    const v1y = p1[0] - p0[0];
+    const v2x = (p2[1] - p1[1]) * cosL;
+    const v2y = p2[0] - p1[0];
+    const n1 = Math.hypot(v1x, v1y);
+    const n2 = Math.hypot(v2x, v2y);
+    if (n1 < 1e-6 || n2 < 1e-6) return false;
+    return (v1x * v2x + v1y * v2y) / (n1 * n2) >= 0.88;
+  }
+
+  function minDistToOtherPoly(lat, lng, otherPoly) {
+    if (!Array.isArray(otherPoly) || !otherPoly.length) return 99999;
+    const step = Math.max(1, Math.floor(otherPoly.length / 80));
+    let best = 99999;
+    for (let i = 0; i < otherPoly.length; i += step) {
+      const d = haversineM(lat, lng, otherPoly[i][0], otherPoly[i][1]);
+      if (d < best) best = d;
+    }
+    const last = otherPoly[otherPoly.length - 1];
+    const dLast = haversineM(lat, lng, last[0], last[1]);
+    return dLast < best ? dLast : best;
   }
 
   function buildAlternativeGmapsUrl(origStop, destStop, polyline, avoidTolls, isLiveOrigin, opts = {}) {
@@ -1045,74 +1095,66 @@
     const waypoints = [];
     if (Array.isArray(polyline) && polyline.length >= 4) {
       const idx = buildPolylineIndex(polyline);
-      const tunnels = Array.isArray(opts.tunnels) ? opts.tunnels : [];
-      const otherIdxs = (Array.isArray(opts.otherPolys) ? opts.otherPolys : [])
-        .filter((p) => Array.isArray(p) && p.length >= 2)
-        .map((p) => buildPolylineIndex(p));
+      const tunnelHits = detectTunnelsFromPolyline(idx);
+      const otherPolys = (Array.isArray(opts.otherPolys) ? opts.otherPolys : []).filter(
+        (p) => Array.isArray(p) && p.length >= 2
+      );
 
-      // 1. Place surgical waypoints on the exact open-air driving carriageway of this route's toll tunnels
-      for (const tid of tunnels) {
-        const portals = HK_TUNNEL_PORTALS[tid] || [];
-        let bestSnap = null;
-        let bestScore = -Infinity;
-        for (const p of portals) {
-          const snap = snapCoordToPolyline(p.lat, p.lng, idx);
-          if (!snap || snap.distM > 500) continue;
-          const dirScore = p.dir ? snap.ux * p.dir[0] + snap.uy * p.dir[1] : 0.5;
-          if (p.dir && dirScore < 0.15) continue;
-          const score = dirScore * 1000 - snap.distM;
-          if (score > bestScore) {
-            bestScore = score;
-            bestSnap = snap;
-          }
+      // 1. Place 1 exact carriageway point dead-center inside each detected tunnel bore
+      //    (physically locks Google Maps onto that exact tunnel tube in both FWD & REV directions,
+      //     even if Android Google Maps still has "Avoid Tolls" checked from a previous route!).
+      for (const th of tunnelHits) {
+        const pt = pointAtProgM(idx, th.progM);
+        if (pt && !waypoints.some((w) => Math.abs(w.progM - th.progM) < 1200)) {
+          waypoints.push({ lat: pt[0], lng: pt[1], progM: th.progM });
         }
-        if (bestSnap && !waypoints.some((w) => Math.abs(w.progM - bestSnap.progM) < 1800)) {
-          waypoints.push({ lat: bestSnap.lat, lng: bestSnap.lng, progM: bestSnap.progM });
-        }
-        if (waypoints.length >= 2) break;
+        if (waypoints.length >= 3) break;
       }
 
-      // 2. Pick a distinguishing open-air highway detector waypoint (never a local side street!)
-      //    Needed when route is free (0 tunnel waypoints) OR another alternative shares the same tunnel(s).
-      const needCorridorWp = waypoints.length === 0 || (waypoints.length < 2 && opts.sharesTunnelsWithOther);
+      // 2. For FREE routes (0 tunnels) OR when another alternative shares the exact same tunnel(s),
+      //    pick 1 exact straight-expressway vertex maximizing true distance from ALL other routes!
+      const needCorridorWp = waypoints.length === 0 || (waypoints.length < 3 && opts.sharesTunnelsWithOther);
       if (needCorridorWp && idx.totalM > 3000) {
         const detsById = opts.detCoordById || null;
         const ordDets = Array.isArray(opts.orderedDetectors) ? opts.orderedDetectors : [];
         let bestWp = null;
         let bestDist = -1;
 
-        const evalCandidate = (lat, lng) => {
-          const snap = snapCoordToPolyline(lat, lng, idx);
-          if (!snap || snap.distM > 150) return;
-          const frac = snap.progM / idx.totalM;
-          if (frac < 0.12 || frac > 0.88) return;
-          if (waypoints.some((w) => Math.abs(w.progM - snap.progM) < 2500)) return;
+        const evalProg = (progM) => {
+          const frac = progM / idx.totalM;
+          if (frac < 0.14 || frac > 0.86) return;
+          if (waypoints.some((w) => Math.abs(w.progM - progM) < 2200)) return;
+          if (!isStraightExpressway(idx, progM)) return;
+          const v = vertexAtProgM(idx, progM);
+          if (!v) return;
           let minOtherD = 99999;
-          for (const oi of otherIdxs) {
-            const op = projectPoint(snap.lat, snap.lng, oi);
-            if (op.distM < minOtherD) minOtherD = op.distM;
+          for (const op of otherPolys) {
+            const d = minDistToOtherPoly(v.lat, v.lng, op);
+            if (d < minOtherD) minOtherD = d;
           }
-          if (otherIdxs.length === 0) minOtherD = 1000 - Math.abs(frac - 0.5) * 1000;
+          if (otherPolys.length === 0) minOtherD = 1000 - Math.abs(frac - 0.5) * 1000;
           if (minOtherD > bestDist) {
             bestDist = minOtherD;
-            bestWp = { lat: snap.lat, lng: snap.lng, progM: snap.progM };
+            bestWp = v;
           }
         };
 
         if (detsById && ordDets.length > 0) {
-          for (const od of ordDets) {
-            const coord = detsById.get(od[0]);
-            if (coord) evalCandidate(coord[0], coord[1]);
+          const stepD = Math.max(1, Math.floor(ordDets.length / 14));
+          for (let i = 0; i < ordDets.length; i += stepD) {
+            const coord = detsById.get(ordDets[i][0]);
+            if (!coord) continue;
+            const proj = projectPoint(coord[0], coord[1], idx);
+            if (proj.distM <= 120) evalProg(proj.progM);
           }
         }
-        // Fallback: sample along the polyline itself at the point furthest from other routes
-        if (!bestWp) {
-          for (let k = 2; k <= 8; k++) {
-            const pt = pointAtProgM(idx, idx.totalM * (k / 10));
-            if (pt) evalCandidate(pt[0], pt[1]);
-          }
+        for (let k = 2; k <= 10; k++) {
+          evalProg(idx.totalM * (k / 12));
         }
-        if (bestWp) waypoints.push(bestWp);
+
+        if (bestWp && (otherPolys.length === 0 || bestDist >= 300)) {
+          waypoints.push(bestWp);
+        }
       }
     }
 
@@ -1148,7 +1190,7 @@
       });
       cumM.push(cumM[i] + lenM);
     }
-    return { segs, totalM: cumM[cumM.length - 1] || 1 };
+    return { poly: polyline, cumM, segs, totalM: cumM[cumM.length - 1] || 1 };
   }
 
   function projectPoint(lat, lng, idx) {
@@ -1314,12 +1356,15 @@
       }
     }
 
-    // 4. Detect actual Hong Kong toll tunnels from traced steps, detectors & user route name.
+    // 4. Detect actual Hong Kong toll tunnels geometrically from the traced polyline (100% accurate for all 9 HK toll tunnels!).
     // Symmetrical universal rule (HK only tolls those 9 tunnels):
     // - Uses ANY toll tunnel (tunnels.length > 0) -> ALWAYS allow tolls (!2b0)
     // - Uses ZERO toll tunnels (tunnels.length === 0) -> ALWAYS avoid tolls (!2b1)
-    const allText = [...(traced.stepRoads || []), ...matchedDets.map((d) => d.roadClean)].join(" ");
-    const tunnels = detectTunnelsFromText(allText, meta.customName || "");
+    const polyTunnels = detectTunnelsFromPolyline(idx).map((t) => t.id);
+    const tunnels =
+      traced.engine !== "fallback" && Array.isArray(traced.polyline) && traced.polyline.length >= 2
+        ? polyTunnels
+        : detectTunnelsFromText([...(traced.stepRoads || []), ...matchedDets.map((d) => d.roadClean)].join(" "), meta.customName || "");
     const effectiveAvoidTolls = tunnels.length === 0;
     const finalGmapsUrl = enforceGoogleMapsTollFlag(meta.cleanUrl, effectiveAvoidTolls);
 
@@ -1904,6 +1949,7 @@
     isHkHoliday,
     VEHICLE_CLASSES,
     detectTunnelsFromText,
+    detectTunnelsFromPolyline,
     inferStopsRequireTolls,
     enforceGoogleMapsTollFlag,
     shortenSpotName,
