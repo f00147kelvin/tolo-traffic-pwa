@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v72";
+  const APP_VERSION = "v73";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -1064,6 +1064,7 @@
   const enforcementCamCache = new Map();
   const openToiletRouteIds = new Set();
   const toiletRouteCache = new Map();
+  const toiletModeByRoute = new Map(); // route.id -> "shortest" | "along"
   const tracedPolyCache = new Map();
 
   const BUILTIN_ROUTE_STOPS = {
@@ -1154,15 +1155,15 @@
 
   async function renderToiletSection(route, blockEl, btnEl) {
     if (!blockEl) return;
-    const cacheKey = `${route.id}|${route.gmaps_url || ""}`;
-    let list = toiletRouteCache.get(cacheKey);
-    if (!list) {
-      blockEl.innerHTML = `<div class="parking-loading">⏳ 正在搜尋沿途公廁並計算實際兜路分鐘（由最短排起）...</div>`;
+    const cacheKey = `v2|${route.id}|${route.gmaps_url || ""}`;
+    let data = toiletRouteCache.get(cacheKey);
+    if (!data) {
+      blockEl.innerHTML = `<div class="parking-loading">⏳ 正在搜尋全段公廁並計算實際兜路分鐘...</div>`;
       try {
         const poly = await getPolylineForRoute(route);
         if (!poly) throw new Error("未能取得路線軌跡");
-        list = await Engine.rankRouteToiletsByDetour(poly);
-        toiletRouteCache.set(cacheKey, list);
+        data = await Engine.rankRouteToiletsByDetour(poly);
+        toiletRouteCache.set(cacheKey, data);
       } catch (err) {
         blockEl.innerHTML = `<div class="parking-empty">⚠️ 暫時未能載入沿途公廁資料（${escapeHtml(String(err?.message || err))}）<button class="mini-action-btn primary toilet-retry-btn" type="button" style="margin-left:8px;">🔄 重試</button></div>`;
         const retryBtn = blockEl.querySelector(".toilet-retry-btn");
@@ -1176,43 +1177,67 @@
       btnEl.textContent = isOpen ? `🚻 收起公廁 ▴` : `🚻 公廁 ▾`;
     }
 
-    const headHtml = `
-      <div class="parking-head">
-        <span class="toilet-section-title">🚻 沿途公廁（按額外兜路最短排起 · 最多 8 個）</span>
+    const mode = toiletModeByRoute.get(route.id) || "shortest";
+    const list = mode === "along" ? data.along || [] : data.shortest || [];
+    const zoneNames = ["前段", "中前段", "中後段", "尾段"];
+
+    const modeBarHtml = `
+      <div class="toilet-mode-row">
+        <button class="toilet-mode-btn ${mode === "shortest" ? "active" : ""}" type="button" data-tmode="shortest">🚻 公廁（兜路最少）</button>
+        <button class="toilet-mode-btn ${mode === "along" ? "active" : ""}" type="button" data-tmode="along">🚻 公廁（沿途各段）</button>
       </div>`;
 
+    let bodyHtml = "";
     if (!list || list.length === 0) {
-      blockEl.innerHTML = `${headHtml}<div class="parking-empty">此路線附近暫未找到合適嘅沿途公廁。</div>`;
-      return;
+      bodyHtml = `<div class="parking-empty">此路線附近暫未找到合適嘅公廁。</div>`;
+    } else {
+      const destCoord = Engine.extractDestCoord ? Engine.extractDestCoord(route) : null;
+      const circledNums = ["①", "②", "③", "④"];
+      const itemsHtml = list
+        .slice(0, 4)
+        .map((item, idx) => {
+          const num = circledNums[idx] || `${idx + 1}.`;
+          const extraMin = Math.max(1, Number(item.extra_min) || 1);
+          const detCls = extraMin <= 2 ? "ok" : extraMin <= 5 ? "warn" : "bad";
+          const zoneTag =
+            mode === "along" && typeof item.zone === "number" && zoneNames[item.zone]
+              ? `<span class="toilet-zone-tag">${zoneNames[item.zone]}</span>`
+              : "";
+          const openTag = item.open ? `<span class="toilet-open-tag">${escapeHtml(item.open)}</span>` : "";
+          const svLink = buildStreetViewHref(item.t[0], item.t[1]);
+          const navLink = buildToiletWaypointNavHref(item.t[0], item.t[1], destCoord);
+          return `
+            <div class="enf-cam-item">
+              <div class="enf-cam-left">
+                <div class="enf-cam-top">${num} ${zoneTag}<span class="toilet-detour-badge dt-${detCls}">🚻 兜路約 +${extraMin} 分</span>${openTag}</div>
+                <div class="enf-cam-label">${escapeHtml(item.name)}</div>
+                ${item.addr ? `<div class="parking-meta">${escapeHtml(item.addr)}</div>` : ""}
+              </div>
+              <div class="enf-cam-actions">
+                <a class="enf-act-btn sv" href="${escapeHtml(svLink.href)}" ${svLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>👁️ 街景</a>
+                <a class="enf-act-btn map" href="${escapeHtml(navLink.href)}" ${navLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>🧭 經此去</a>
+              </div>
+            </div>`;
+        })
+        .join("");
+      bodyHtml = `<div class="parking-list">${itemsHtml}</div>`;
     }
 
-    const destCoord = Engine.extractDestCoord ? Engine.extractDestCoord(route) : null;
-    const circledNums = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧"];
-    const itemsHtml = list
-      .slice(0, 8)
-      .map((item, idx) => {
-        const num = circledNums[idx] || `${idx + 1}.`;
-        const extraMin = Math.max(1, Number(item.extra_min) || 1);
-        const detCls = extraMin <= 2 ? "ok" : extraMin <= 5 ? "warn" : "bad";
-        const openTag = item.open ? `<span class="toilet-open-tag">${escapeHtml(item.open)}</span>` : "";
-        const svLink = buildStreetViewHref(item.t[0], item.t[1]);
-        const navLink = buildToiletWaypointNavHref(item.t[0], item.t[1], destCoord);
-        return `
-          <div class="enf-cam-item">
-            <div class="enf-cam-left">
-              <div class="enf-cam-top">${num} <span class="toilet-detour-badge dt-${detCls}">🚻 兜路約 +${extraMin} 分</span>${openTag}</div>
-              <div class="enf-cam-label">${escapeHtml(item.name)}</div>
-              ${item.addr ? `<div class="parking-meta">${escapeHtml(item.addr)}</div>` : ""}
-            </div>
-            <div class="enf-cam-actions">
-              <a class="enf-act-btn sv" href="${escapeHtml(svLink.href)}" ${svLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>👁️ 街景</a>
-              <a class="enf-act-btn map" href="${escapeHtml(navLink.href)}" ${navLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>🧭 經此去</a>
-            </div>
-          </div>`;
-      })
-      .join("");
+    const noteTxt =
+      mode === "along"
+        ? "沿住起點 ➔ 終點各路段各揀 1 個兜路最短嘅公廁／油站（最多 4 個，該段冇就唔顯示）；撳「🧭 經此去」在 Google Maps 睇實時兜路時間。"
+        : "全段按額外兜路分鐘由短至長揀出最多 4 個公廁／油站；撳「🧭 經此去」自動加中途站並在 Google Maps 睇實時兜路時間。";
 
-    blockEl.innerHTML = `${headHtml}<div class="parking-list">${itemsHtml}</div><div class="enf-footnote">已綜合全港食環署公廁及沿途油站廁所，按正常路況額外行車分鐘排序；撳「🧭 經此去」會自動加入中途站並喺 Google Maps 睇實時兜路時間。</div>`;
+    blockEl.innerHTML = `${modeBarHtml}${bodyHtml}<div class="enf-footnote">${noteTxt}</div>`;
+
+    blockEl.querySelectorAll("[data-tmode]").forEach((mBtn) => {
+      mBtn.addEventListener("click", () => {
+        const nextMode = mBtn.dataset.tmode === "along" ? "along" : "shortest";
+        if (nextMode === mode) return;
+        toiletModeByRoute.set(route.id, nextMode);
+        renderToiletSection(route, blockEl, btnEl);
+      });
+    });
   }
 
   function formatConciseCamLabel(raw) {
