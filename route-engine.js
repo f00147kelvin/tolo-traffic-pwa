@@ -571,6 +571,7 @@
   const DEFAULT_ROUTE_API = "https://hk-traffic-api.vercel.app/api/route";
   const DEFAULT_PARKING_API = "https://hk-traffic-api.vercel.app/api/parking";
   const DEFAULT_CAMERAS_API = "https://hk-traffic-api.vercel.app/api/cameras";
+  const DEFAULT_TOILETS_API = "https://hk-traffic-api.vercel.app/api/toilets";
 
   async function tryExpandShortMapsUrl(shortUrl) {
     const proxies = [
@@ -1516,6 +1517,79 @@
     return dedup;
   }
 
+  let toiletPlacesCache = null;
+
+  async function fetchToiletPlaces() {
+    if (toiletPlacesCache) return toiletPlacesCache;
+    const apiBase = localStorage.getItem("hk_traffic_toilets_api") || DEFAULT_TOILETS_API;
+    const resp = await fetchWithTimeout(apiBase, 12000);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const json = await resp.json();
+    if (!json || !json.ok || !Array.isArray(json.places)) {
+      throw new Error(json?.error || "未能載入公廁及油站資料");
+    }
+    toiletPlacesCache = json.places;
+    return toiletPlacesCache;
+  }
+
+  async function rankRouteToiletsByDetour(polyline) {
+    if (!Array.isArray(polyline) || polyline.length < 2) return [];
+    const allPlaces = await fetchToiletPlaces();
+    const idx = buildPolylineIndex(polyline);
+
+    // 1. Pre-filter candidates within 1.5 km perpendicular distance of route (excluding immediate origin 150m)
+    const near = [];
+    for (const p of allPlaces) {
+      const [name, addr, lat, lng, openHr] = p;
+      const proj = projectPoint(lat, lng, idx);
+      if (proj.distM > 1500) continue;
+      if (proj.progM < 150 && idx.totalM > 1500) continue;
+      near.push({ name, addr: addr || "", lat, lng, open: openHr || "", distM: proj.distM, progM: proj.progM });
+    }
+    if (near.length === 0) return [];
+
+    // 2. Pick up to 16 best spatial candidates (closest to route, avoiding clusters within 120m)
+    near.sort((a, b) => a.distM - b.distM);
+    const picked = [];
+    for (const c of near) {
+      if (picked.some((e) => haversineM(e.lat, e.lng, c.lat, c.lng) < 120)) continue;
+      const pA = pointAtProgM(idx, Math.max(0, c.progM - 1800));
+      const pB = pointAtProgM(idx, Math.min(idx.totalM, c.progM + 1800));
+      if (!pA || !pB) continue;
+      picked.push({
+        a: [Math.round(pA[0] * 1e5) / 1e5, Math.round(pA[1] * 1e5) / 1e5],
+        t: [c.lat, c.lng],
+        b: [Math.round(pB[0] * 1e5) / 1e5, Math.round(pB[1] * 1e5) / 1e5],
+        name: c.name,
+        addr: c.addr,
+        open: c.open,
+        km: Math.round((c.progM / 1000) * 10) / 10,
+      });
+      if (picked.length >= 16) break;
+    }
+
+    // 3. Call Hong Kong Vercel Valhalla/OSRM matrix API to rank by REAL driving detour minutes (max 8)
+    const apiBase = localStorage.getItem("hk_traffic_toilets_api") || DEFAULT_TOILETS_API;
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const resp = await fetch(apiBase, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: picked }),
+        signal: ctrl.signal,
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      if (!json || !json.ok || !Array.isArray(json.results)) {
+        throw new Error(json?.error || "未能計算兜路時間");
+      }
+      return json.results.slice(0, 8);
+    } finally {
+      clearTimeout(tid);
+    }
+  }
+
   window.HKRouteEngine = {
     expandAndParseMapsUrl,
     resolveStopDisplayName,
@@ -1523,6 +1597,8 @@
     fetchNearbyParking,
     fetchEnforcementCameras,
     matchEnforcementCameras,
+    fetchToiletPlaces,
+    rankRouteToiletsByDetour,
     traceDrivingRoute,
     compileCustomRoute,
     evaluateCustomRoute,
