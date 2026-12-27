@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v64";
+  const APP_VERSION = "v65";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
   const QUICK_ROUTE_KEY = "hk_traffic_quick_route_v1";
@@ -196,7 +196,6 @@
     quickUrlInput: document.getElementById("quickUrlInput"),
     quickPasteBtn: document.getElementById("quickPasteBtn"),
     quickAnalyzeBtn: document.getElementById("quickAnalyzeBtn"),
-    quickFlipTollBtn: document.getElementById("quickFlipTollBtn"),
     quickClearBtn: document.getElementById("quickClearBtn"),
     quickStatusBox: document.getElementById("quickStatusBox"),
     quickShortLinkHelper: document.getElementById("quickShortLinkHelper"),
@@ -625,15 +624,6 @@
     if (els.quickCheckPanel) els.quickCheckPanel.classList.toggle("show", qm);
     if (!qm) return;
     if (els.quickClearBtn) els.quickClearBtn.style.display = quickRoute ? "inline-block" : "none";
-    if (els.quickFlipTollBtn) {
-      if (quickRoute) {
-        const hasToll = (quickRoute.tunnels || []).length > 0;
-        els.quickFlipTollBtn.textContent = hasToll ? "🆓 改行免費路" : "💰 改行收費隧道";
-        els.quickFlipTollBtn.style.display = "inline-block";
-      } else {
-        els.quickFlipTollBtn.style.display = "none";
-      }
-    }
   }
 
   function renderTripTabs() {
@@ -1782,17 +1772,6 @@
       } catch {}
       els.quickUrlInput.focus();
       showToast("請長按左邊輸入框貼上 Google Maps 連結");
-    });
-  }
-
-  if (els.quickFlipTollBtn) {
-    els.quickFlipTollBtn.addEventListener("click", () => {
-      if (!quickRoute) return;
-      const curHasToll = (quickRoute.tunnels || []).length > 0;
-      if (els.quickUrlInput && !els.quickUrlInput.value.trim()) {
-        els.quickUrlInput.value = quickRoute.gmaps_url || "";
-      }
-      runQuickLinkCheck(curHasToll);
     });
   }
 
