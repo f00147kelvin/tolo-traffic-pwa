@@ -85,8 +85,15 @@
 
   function enforceGoogleMapsTollFlag(rawUrl, avoidTolls) {
     const url = String(rawUrl || "").trim();
-    if (!url || !/\/maps\/dir\/.+\/data=/i.test(url)) return url;
+    if (!url || !/\/maps\/dir\//i.test(url)) return url;
     const flag = avoidTolls ? "!2b1" : "!2b0";
+
+    // Bare /maps/dir/A/B without /data= -> append minimal valid driving data block
+    if (!/\/data=/i.test(url)) {
+      const [base, rest] = url.split(/(?=[?#])/);
+      const cleanBase = base.replace(/\/+$/, "");
+      return `${cleanBase}/data=!4m4!4m3!2m1${flag}!3e0${rest || ""}`;
+    }
 
     // Case 1: Already has !2b0 or !2b1 -> swap in place (container element counts stay identical)
     if (/!2b[01](?=[!?#&]|$)/.test(url)) {
@@ -490,42 +497,59 @@
     };
   }
 
-  function calcTunnelsToll(tunnels, hktDate) {
+  function calcTunnelsToll(tunnels, hktDate, vehicleType = "private_car") {
     const list = Array.isArray(tunnels) ? tunnels : [];
     if (list.length === 0) {
       return { total_hkd: 0, label: "免隧道費 $0", detail: "$0" };
     }
+    const vType = VEHICLE_CLASSES.some((v) => v.id === vehicleType) ? vehicleType : "private_car";
     let total = 0;
     const parts = [];
     for (const tid of list) {
+      let fee = 0;
+      let nm = "";
       if (tid === "tailam") {
-        const tl = calcTaiLamToll(hktDate);
-        total += tl.toll;
-        parts.push(`大欖$${tl.toll}`);
+        nm = "大欖";
+        if (vType === "taxi") fee = 28;
+        else if (vType === "goods" || vType === "bus") fee = 43;
+        else {
+          const base = calcTaiLamToll(hktDate).toll;
+          fee = vType === "motorcycle" ? Math.round(base * 0.4 * 10) / 10 : base;
+        }
       } else if (tid === "shingmun") {
-        total += 8;
-        parts.push("城隧$8");
+        nm = "城隧";
+        fee = 8;
       } else if (tid === "lionrock") {
-        total += 8;
-        parts.push("獅隧$8");
+        nm = "獅隧";
+        fee = 8;
       } else if (tid === "tatescairn") {
-        total += 20;
-        parts.push("大老山$20");
+        nm = "大老山";
+        fee = vType === "motorcycle" ? 15 : vType === "goods" || vType === "bus" ? 24 : 20;
       } else if (tid === "tsingsha") {
-        total += 8;
-        parts.push("青沙$8");
+        nm = "青沙";
+        fee = 8;
       } else if (tid === "aberdeen") {
-        total += 8;
-        parts.push("香隧$8");
+        nm = "香隧";
+        fee = 8;
       } else if (tid === "cht" || tid === "ehc" || tid === "whc") {
-        const fee = calcHarbourToll(tid, hktDate);
-        total += fee;
-        const nm = tid === "cht" ? "紅隧" : tid === "ehc" ? "東隧" : "西隧";
-        parts.push(`${nm}$${fee}`);
+        nm = tid === "cht" ? "紅隧" : tid === "ehc" ? "東隧" : "西隧";
+        if (vType === "taxi") fee = 25;
+        else if (vType === "goods" || vType === "bus") fee = 50;
+        else {
+          const base = calcHarbourToll(tid, hktDate);
+          fee = vType === "motorcycle" ? Math.round(base * 0.4 * 10) / 10 : base;
+        }
+      } else {
+        continue;
       }
+      total = Math.round((total + fee) * 10) / 10;
+      parts.push(`${nm}${formatHkd(fee)}`);
     }
-    const label = parts.length === 1 ? `隧道 $${total}（${parts[0]}）` : `隧道 $${total}（${parts.join("+")}）`;
-    return { total_hkd: total, label, detail: `$${total}` };
+    const totalTxt = formatHkd(total);
+    const vObj = vType !== "private_car" ? VEHICLE_CLASSES.find((v) => v.id === vType) : null;
+    const vTag = vObj ? `${vObj.icon}` : "";
+    const label = parts.length === 1 ? `${vTag}隧道 ${totalTxt}（${parts[0]}）` : `${vTag}隧道 ${totalTxt}（${parts.join("+")}）`;
+    return { total_hkd: total, label, detail: totalTxt };
   }
 
   function haversineM(lat1, lng1, lat2, lng2) {
@@ -545,14 +569,14 @@
       .split("近")[0]
       .trim();
     return base
-      .replace(/^大埔公路沙田段$/, "沙田大埔道")
-      .replace(/^大埔公路-沙田段$/, "沙田大埔道")
-      .replace(/^城門隧道公路$/, "城隧公路")
-      .replace(/^北大嶼山公路$/, "北大嶼山")
-      .replace(/^青嶼幹線$/, "青嶼幹線")
-      .replace(/^將軍澳藍田隧道$/, "將藍隧道")
-      .replace(/^將軍澳隧道公路$/, "將隧公路")
-      .slice(0, 7);
+      .replace(/^大埔公路[- ]?沙田段.*$/, "沙田大埔道")
+      .replace(/^城門隧道公路.*$/, "城隧公路")
+      .replace(/^北大嶼山公路.*$/, "北大嶼山")
+      .replace(/^青嶼幹線.*$/, "青嶼幹線")
+      .replace(/^將軍澳[- ]?藍田隧道.*$/, "將藍隧道")
+      .replace(/^將軍澳隧道公路.*$/, "將隧公路")
+      .replace(/行車天橋$/, "天橋")
+      .slice(0, 8);
   }
 
   function shortenSpotName(roadTc) {
@@ -1096,14 +1120,13 @@
     tatescairn: [22.3783, 114.2108], // 大老山公路沙田收費廣場 (open air, 2km north of Tate's Cairn Peak)
     tsingsha: [22.36002, 114.16346], // 青沙公路沙田嶺收費廣場 (open air between bores)
     aberdeen: [22.2506, 114.17757],  // 香港仔隧道黃竹坑收費廣場 (open air, 1.4km south of Mt Nicholson)
-    whc: [22.30051, 114.15614],      // 西區海底隧道九龍收費廣場 (open air)
-    cht: [22.29896, 114.1808],       // 紅磡海底隧道九龍收費廣場 (open air)
-    ehc: [22.29877, 114.22982],      // 東區海底隧道藍田收費廣場 (open air)
+    whc: [22.3036, 114.1586],        // 西區海底隧道九龍收費廣場 (open air motorway, north of WKCD)
+    cht: [22.303, 114.181],          // 紅磡海底隧道九龍收費廣場 (open air motorway, north of Salisbury Rd)
+    ehc: [22.3002, 114.2328],        // 東區海底隧道藍田收費廣場 (open air motorway, clear of ventilation bldg)
   };
 
-  // All 18 Hong Kong mountain & underwater tunnel exclusion zones (9 toll + 9 free tunnels!)
-  // Ensures NO corridor waypoint ever lands on top of a mountain park (e.g. 青康路山頂休憩處 above Cheung Tsing Tunnel
-  // or 標高點 358 above Lion Rock Tunnel)!
+  // All 18 Hong Kong mountain & underwater tunnel exclusion zones (9 toll + 9 free tunnels) + major viaducts!
+  // Ensures NO corridor waypoint ever lands on a mountain peak, hilltop park, or underneath an elevated bridge/viaduct!
   const HK_TUNNEL_BORE_EXCLUSIONS = [
     [22.39731, 114.06112, 1300], // Tai Lam mountain bore
     [22.37853, 114.15767, 900],  // Shing Mun mountain bore
@@ -1114,9 +1137,12 @@
     [22.2954, 114.15142, 700],   // WHC underwater bore
     [22.29181, 114.182, 700],    // CHT underwater bore
     [22.29439, 114.22144, 800],  // EHC underwater bore
-    // Major FREE Hong Kong tunnels (prevent hilltop park/overpass snapping!)
+    // Major FREE Hong Kong tunnels & high viaducts (prevent hilltop park / under-bridge street snapping!)
     [22.345, 114.0985, 950],     // Cheung Tsing Tunnel (Tsing Yi)
     [22.337, 114.093, 850],      // Nam Wan Tunnel (Tsing Yi)
+    [22.3235, 114.1225, 1300],   // Stonecutters Bridge viaduct
+    [22.3375, 114.1115, 750],    // Tsing Yi South Bridge viaduct
+    [22.3325, 114.146, 650],     // West Kowloon Hwy elevated section
     [22.3465, 113.949, 2200],    // Tuen Mun-Chek Lap Kok Tunnel
     [22.49, 114.165, 2200],      // Lung Shan Tunnel
     [22.3175, 114.247, 750],     // Tseung Kwan O Tunnel
@@ -1154,7 +1180,7 @@
         const plaza = HK_TUNNEL_OPEN_PLAZAS[th.id];
         if (!plaza) continue;
         const proj = projectPoint(plaza[0], plaza[1], idx);
-        if (proj.distM > 550) continue;
+        if (proj.distM > 650) continue;
         const v = vertexAtProgM(idx, proj.progM);
         if (v && !waypoints.some((w) => Math.abs(w.progM - v.progM) < 1600)) {
           waypoints.push(v);
@@ -1162,11 +1188,11 @@
         if (waypoints.length >= 2) break;
       }
 
-      // 2. ALWAYS check for a distant open-air expressway corridor waypoint!
+      // 2. Add at most 1 open-air expressway corridor waypoint ONLY when waypoints.length < 2:
+      //    - If 2 toll tunnels are already locked (e.g. Tsing Sha + WHC), do NOT add a 3rd flyover waypoint!
       //    - Required when FREE route (0 tunnels) OR sharing tunnels with another route
-      //    - ALSO required whenever this route takes a major approach highway >= 1800m away from other routes
-      //      (e.g. Yuen Long -> San Tin/Tolo Highway -> Lion Rock Tunnel vs Tai Lam Tunnel -> Kowloon!).
-      if (waypoints.length < 3 && idx.totalM > 3000) {
+      //    - Also added on long trips (>= 22km) when approach highway diverges >= 3000m (e.g. San Tin/Tolo -> Lion Rock).
+      if (waypoints.length < 2 && idx.totalM > 3000) {
         const detsById = opts.detCoordById || null;
         const ordDets = Array.isArray(opts.orderedDetectors) ? opts.orderedDetectors : [];
         let bestWp = null;
@@ -1205,8 +1231,9 @@
         }
 
         const mustAdd = waypoints.length === 0 || opts.sharesTunnelsWithOther;
-        const threshold = mustAdd ? 300 : 1800;
-        if (bestWp && (otherPolys.length === 0 || bestDist >= threshold)) {
+        const allowLongDiverge = waypoints.length === 1 && idx.totalM >= 22000;
+        const threshold = mustAdd ? 300 : 3000;
+        if (bestWp && (mustAdd || allowLongDiverge) && (otherPolys.length === 0 || bestDist >= threshold)) {
           waypoints.push(bestWp);
         }
       }
