@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v69";
+  const APP_VERSION = "v70";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -1118,6 +1118,39 @@
     return matched;
   }
 
+  function formatConciseCamLabel(raw) {
+    let s = String(raw || "").trim();
+    s = s.replace(/\s*[（(][^）)]*(?:行|方向|向[^）)]*)[）)]\s*/g, " ").trim();
+    s = s.replace(/鄰近燈柱\s*[A-Za-z0-9\-]+\s*[（(]([^）)]+)[）)]/g, " · $1");
+    s = s.replace(/鄰近燈柱\s*([A-Za-z0-9\-]+)/g, " · 燈柱 $1");
+    s = s.replace(/\s*(?:鄰近|近)\s*/g, " · ");
+    s = s.replace(/\s*與\s*([^交]+?)交界/g, " 交界 $1");
+    s = s.replace(/\s*·\s*·\s*/g, " · ").replace(/^\s*·\s*|\s*·\s*$/g, "").replace(/\s{2,}/g, " ").trim();
+    return s || String(raw || "").trim();
+  }
+
+  function buildMapPinHref(lat, lng) {
+    const web = `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
+    if (isAndroid()) {
+      return {
+        href: `intent://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`,
+        use_blank: false,
+      };
+    }
+    return { href: web, use_blank: true };
+  }
+
+  function buildStreetViewHref(lat, lng) {
+    const web = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}`;
+    if (isAndroid()) {
+      return {
+        href: `intent://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`,
+        use_blank: false,
+      };
+    }
+    return { href: web, use_blank: true };
+  }
+
   async function renderCamSection(route, blockEl, btnEl) {
     if (!blockEl) return;
     const cacheKey = `${ENFORCEMENT_MATCH_VER}|${route.id}|${route.gmaps_url || ""}`;
@@ -1162,13 +1195,19 @@
           c.kind === "sec"
             ? `<span class="enf-badge sec">📷 快相${c.limit ? ` ${c.limit}` : ""}</span>`
             : `<span class="enf-badge rlc">🚦 衝紅燈</span>`;
+        const shortLabel = formatConciseCamLabel(c.label);
+        const mapLink = buildMapPinHref(c.lat, c.lng);
+        const svLink = buildStreetViewHref(c.lat, c.lng);
         return `
           <div class="enf-cam-item">
             <div class="enf-cam-left">
               <div class="enf-cam-top">${num} ${badgeHtml}</div>
-              <div class="enf-cam-label">${escapeHtml(c.label)}</div>
+              <div class="enf-cam-label">${escapeHtml(shortLabel)}</div>
             </div>
-            <div class="enf-cam-km">${c.km.toFixed(1)} km</div>
+            <div class="enf-cam-actions">
+              <a class="enf-act-btn map" href="${escapeHtml(mapLink.href)}" ${mapLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>📍 地圖</a>
+              <a class="enf-act-btn sv" href="${escapeHtml(svLink.href)}" ${svLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>👁️ 街景</a>
+            </div>
           </div>`;
       })
       .join("");
