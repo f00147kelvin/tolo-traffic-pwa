@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = "v89";
-  const QUICK_ROUTE_VER = 89;
+  const APP_VERSION = "v90";
+  const QUICK_ROUTE_VER = 90;
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -639,6 +639,7 @@
         route_speeds: json.route_speeds && typeof json.route_speeds === "object" ? json.route_speeds : {},
         camera_speeds: json.camera_speeds && typeof json.camera_speeds === "object" ? json.camera_speeds : {},
         all_speeds: json.all_speeds && typeof json.all_speeds === "object" ? json.all_speeds : {},
+        updated_at: json.updated_at || "",
         updated_at_display: json.updated_at_display || "",
       };
       lastLiveFeedCache = parsed;
@@ -1597,10 +1598,16 @@
   }
 
   function renderResult(data) {
+    const staleFeedMin =
+      !data.is_demo && !data.is_offline && data.sync_iso && Number.isFinite(Date.parse(data.sync_iso))
+        ? Math.floor((Date.now() - Date.parse(data.sync_iso)) / 60000)
+        : 0;
     els.lastCheckedText.innerHTML = data.is_demo
       ? "模擬模式"
       : data.is_offline
       ? `⚠️ 網絡中斷 · ${data.sync_display ? `顯示 ${escapeHtml(data.sync_display)} 舊資料` : "顯示基準車程"}`
+      : staleFeedMin >= 20
+      ? `⚠️ 數據延遲 ${staleFeedMin} 分鐘（${escapeHtml(data.sync_display || "")}）${prefs.autoMonitor ? ` · <span id="countdownSpan">${monitorCountdown}s</span>` : ""}`
       : prefs.autoMonitor
       ? `<span class="monitor-dot"></span>${data.checked_at_display} 更新 · <span id="countdownSpan">${monitorCountdown}s</span>`
       : `${data.checked_at_display} 更新`;
@@ -2030,6 +2037,7 @@
         is_offline: !liveFeed.ok || !!liveFeed.stale,
         checked_at_display: formatHm(hktNow),
         sync_display: liveFeed.updated_at_display,
+        sync_iso: liveFeed.updated_at || "",
         routes,
         incidents: liveFeed.incidents,
       });
