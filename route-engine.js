@@ -1101,17 +1101,29 @@
     ehc: [22.29877, 114.22982],      // 東區海底隧道藍田收費廣場 (open air)
   };
 
-  // Mountain & underwater tunnel exclusion zones (never pick a corridor waypoint inside any tunnel bore!)
+  // All 18 Hong Kong mountain & underwater tunnel exclusion zones (9 toll + 9 free tunnels!)
+  // Ensures NO corridor waypoint ever lands on top of a mountain park (e.g. 青康路山頂休憩處 above Cheung Tsing Tunnel
+  // or 標高點 358 above Lion Rock Tunnel)!
   const HK_TUNNEL_BORE_EXCLUSIONS = [
     [22.39731, 114.06112, 1300], // Tai Lam mountain bore
-    [22.37853, 114.15767, 850],  // Shing Mun mountain bore
-    [22.35156, 114.17741, 700],  // Lion Rock mountain bore
+    [22.37853, 114.15767, 900],  // Shing Mun mountain bore
+    [22.35156, 114.17741, 750],  // Lion Rock mountain bore
     [22.36069, 114.2111, 1350],  // Tate's Cairn mountain bore
-    [22.3495, 114.15603, 750],   // Eagle's Nest mountain bore
-    [22.26247, 114.18052, 850],  // Aberdeen mountain bore
-    [22.2954, 114.15142, 650],   // WHC underwater bore
-    [22.29181, 114.182, 650],    // CHT underwater bore
-    [22.29439, 114.22144, 750],  // EHC underwater bore
+    [22.3495, 114.15603, 800],   // Eagle's Nest mountain bore
+    [22.26247, 114.18052, 900],  // Aberdeen mountain bore
+    [22.2954, 114.15142, 700],   // WHC underwater bore
+    [22.29181, 114.182, 700],    // CHT underwater bore
+    [22.29439, 114.22144, 800],  // EHC underwater bore
+    // Major FREE Hong Kong tunnels (prevent hilltop park/overpass snapping!)
+    [22.345, 114.0985, 950],     // Cheung Tsing Tunnel (Tsing Yi)
+    [22.337, 114.093, 850],      // Nam Wan Tunnel (Tsing Yi)
+    [22.3465, 113.949, 2200],    // Tuen Mun-Chek Lap Kok Tunnel
+    [22.49, 114.165, 2200],      // Lung Shan Tunnel
+    [22.3175, 114.247, 750],     // Tseung Kwan O Tunnel
+    [22.303, 114.242, 1100],     // Tseung Kwan O - Lam Tin Tunnel
+    [22.323, 114.1985, 750],     // Kai Tak Tunnel
+    [22.2905, 113.9305, 700],    // Scenic Hill Tunnel
+    [22.2845, 114.178, 1350],    // Central-Wan Chai Bypass Tunnel
   ];
 
   function isInsideTunnelBore(lat, lng) {
