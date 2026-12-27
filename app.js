@@ -1,6 +1,6 @@
 (() => {
-  const APP_VERSION = "v83";
-  const QUICK_ROUTE_VER = 83;
+  const APP_VERSION = "v84";
+  const QUICK_ROUTE_VER = 84;
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -1103,14 +1103,13 @@
           cameras: cams,
         });
       } else if (ref.is_custom) {
-        // Auto-heal toll detection for already-saved custom routes (e.g. routes passing through WHC/CHT/EHC/Tai Lam that previously had !2b1)
+        // Auto-heal toll detection ONLY for legacy saved routes missing the tunnels array
+        // (never overwrite a verified geometric tunnels=[] $0 free route!)
         let effectiveRef = ref;
-        if ((!ref.tunnels || ref.tunnels.length === 0) && Engine.detectTunnelsFromText) {
+        if (!Array.isArray(ref.tunnels) && Engine.detectTunnelsFromText) {
           const detText = (ref.ordered_detectors || []).map((d) => d[1] || "").join(" ");
           const healedTunnels = Engine.detectTunnelsFromText(detText, ref.name || "");
-          if (healedTunnels.length > 0) {
-            effectiveRef = { ...ref, tunnels: healedTunnels, avoid_tolls: false };
-          }
+          effectiveRef = { ...ref, tunnels: healedTunnels, avoid_tolls: healedTunnels.length === 0 };
         }
         const ev = Engine.evaluateCustomRoute(effectiveRef, liveFeed.all_speeds, hktDate, bust);
         const hasToll = (effectiveRef.tunnels || []).length > 0;
@@ -1752,7 +1751,7 @@
         const curLevel = badge.level;
         newLevels[r.id] = curLevel;
 
-        if (!data.is_demo && Object.prototype.hasOwnProperty.call(prevLevels, r.id)) {
+        if (!data.is_demo && !data.is_preliminary && Object.prototype.hasOwnProperty.call(prevLevels, r.id)) {
           const prevLevel = prevLevels[r.id];
           if (curLevel > prevLevel) {
             const firstInc = (badge.incidents || [])[0];
@@ -1958,7 +1957,7 @@
       : `${APP_VERSION} · 全港運輸署實時 CCTV 每 2 分鐘更新 · 撳圖放大`;
 
     latestEvaluated = evaluated;
-    if (!data.is_demo) {
+    if (!data.is_demo && !data.is_preliminary) {
       lastLevelsByTrip[activeTripId] = newLevels;
       if (escalations.length > 0) {
         showEscalationPopup(escalations, evaluated);
@@ -1982,6 +1981,7 @@
     const routes = buildRoutesForTrip(trip, feed, hktNow);
     renderResult({
       is_demo: false,
+      is_preliminary: !feed.ok,
       checked_at_display: formatHm(hktNow),
       sync_display: feed.updated_at_display,
       routes,
@@ -2487,6 +2487,7 @@
         }
       }
 
+      delete lastLevelsByTrip[QUICK_TAB_ID];
       quickState = {
         ver: QUICK_ROUTE_VER,
         title: quickTitle || primaryCompiled.name,
