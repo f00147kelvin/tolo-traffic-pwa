@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v66";
+  const APP_VERSION = "v67";
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
   const QUICK_ROUTE_KEY = "hk_traffic_quick_route_v1";
@@ -1059,6 +1059,115 @@
 
   const openParkingRouteIds = new Set();
   const parkingCache = new Map();
+  const openCamRouteIds = new Set();
+  const enforcementCamCache = new Map();
+
+  const BUILTIN_ROUTE_STOPS = {
+    tolo: [
+      { lat: 22.430695, lng: 114.037303 },
+      { lat: 22.4955, lng: 114.1285 },
+      { lat: 22.4265, lng: 114.2055 },
+      { lat: 22.374391, lng: 114.173452 },
+    ],
+    tailam_shingmun: [
+      { lat: 22.430674, lng: 114.037327 },
+      { lat: 22.4232, lng: 114.0643 },
+      { lat: 22.3821, lng: 114.1422 },
+      { lat: 22.374391, lng: 114.173452 },
+    ],
+    tailam_taiporoad: [
+      { lat: 22.43069, lng: 114.037329 },
+      { lat: 22.4232, lng: 114.0643 },
+      { lat: 22.353589, lng: 114.157281 },
+      { lat: 22.374391, lng: 114.173452 },
+    ],
+    tmr_taiporoad: [
+      { lat: 22.43069, lng: 114.037329 },
+      { lat: 22.3694, lng: 114.0012 },
+      { lat: 22.353589, lng: 114.157281 },
+      { lat: 22.374391, lng: 114.173452 },
+    ],
+  };
+
+  async function resolveEnforcementCamsForRoute(route) {
+    if (!route) return [];
+    if (Array.isArray(route.enforcement_cams)) return route.enforcement_cams;
+    const cacheKey = `${route.id}|${route.gmaps_url || ""}`;
+    if (enforcementCamCache.has(cacheKey)) return enforcementCamCache.get(cacheKey);
+
+    const allCams = await Engine.fetchEnforcementCameras();
+    let stops = null;
+    if (!route.is_custom && BUILTIN_ROUTE_STOPS[route.id]) {
+      stops = BUILTIN_ROUTE_STOPS[route.id];
+    } else if (Array.isArray(route.eta_stops) && route.eta_stops.length >= 2) {
+      stops = route.eta_stops.map(([lat, lng]) => ({ lat, lng }));
+    } else if (route.gmaps_url) {
+      const parsed = await Engine.expandAndParseMapsUrl(route.gmaps_url);
+      stops = parsed.stops;
+    }
+    if (!stops || stops.length < 2) return [];
+    const avoidTolls = typeof route.avoid_tolls === "boolean" ? route.avoid_tolls : !(route.tunnels && route.tunnels.length > 0);
+    const traced = await Engine.traceDrivingRoute(stops, avoidTolls);
+    const matched = Engine.matchEnforcementCameras(traced.polyline, allCams);
+    enforcementCamCache.set(cacheKey, matched);
+    return matched;
+  }
+
+  async function renderCamSection(route, blockEl, btnEl) {
+    if (!blockEl) return;
+    const cacheKey = `${route.id}|${route.gmaps_url || ""}`;
+    const hasImmediate = Array.isArray(route.enforcement_cams) || enforcementCamCache.has(cacheKey);
+    if (!hasImmediate) {
+      blockEl.innerHTML = `<div class="parking-loading">⏳ 正在比對運輸署全港固定快相及衝紅燈相機（只計同方向）...</div>`;
+    }
+    let cams = [];
+    try {
+      cams = await resolveEnforcementCamsForRoute(route);
+    } catch (err) {
+      blockEl.innerHTML = `<div class="parking-empty">⚠️ 暫時未能載入快相機資料（${escapeHtml(String(err?.message || err))}）<button class="mini-action-btn primary cam-retry-btn" type="button" style="margin-left:8px;">🔄 重試</button></div>`;
+      const retryBtn = blockEl.querySelector(".cam-retry-btn");
+      if (retryBtn) retryBtn.addEventListener("click", () => renderCamSection(route, blockEl, btnEl));
+      return;
+    }
+
+    if (btnEl) {
+      const isOpen = openCamRouteIds.has(route.id);
+      btnEl.textContent = isOpen ? `📸 收起快相(${cams.length}) ▴` : `📸 快相(${cams.length}) ▾`;
+    }
+
+    const secCnt = cams.filter((c) => c.kind === "sec").length;
+    const rlcCnt = cams.filter((c) => c.kind === "rlc").length;
+    const headHtml = `
+      <div class="parking-head">
+        <span class="cam-section-title">📸 沿途執法相機（起點 ➔ 終點 · 快相 ${secCnt} · 衝燈 ${rlcCnt}）</span>
+      </div>`;
+
+    if (cams.length === 0) {
+      blockEl.innerHTML = `${headHtml}<div class="parking-empty">此路線同方向暫無運輸署固定快相機箱或衝紅燈攝影機（仍請留意限速及臨時執法）。</div>`;
+      return;
+    }
+
+    const circledNums = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫", "⑬", "⑭", "⑮", "⑯", "⑰", "⑱", "⑲", "⑳"];
+    const itemsHtml = cams
+      .map((c, idx) => {
+        const num = circledNums[idx] || `${idx + 1}.`;
+        const badgeHtml =
+          c.kind === "sec"
+            ? `<span class="enf-badge sec">📷 快相${c.limit ? ` ${c.limit}` : ""}</span>`
+            : `<span class="enf-badge rlc">🚦 衝紅燈</span>`;
+        return `
+          <div class="enf-cam-item">
+            <div class="enf-cam-left">
+              <div class="enf-cam-top">${num} ${badgeHtml}</div>
+              <div class="enf-cam-label">${escapeHtml(c.label)}</div>
+            </div>
+            <div class="enf-cam-km">${c.km.toFixed(1)} km</div>
+          </div>`;
+      })
+      .join("");
+
+    blockEl.innerHTML = `${headHtml}<div class="parking-list">${itemsHtml}</div><div class="enf-footnote">資料來源：香港運輸署固定快相機箱及衝紅燈系統（不含警方臨時雷射槍及隧道管內鏡頭）。</div>`;
+  }
 
   function mapVehicleToParkingType(vId) {
     if (vId === "motorcycle") return "motorCycle";
@@ -1367,6 +1476,14 @@
             : "";
 
         const isParkingOpen = openParkingRouteIds.has(r.id);
+        const isCamOpen = openCamRouteIds.has(r.id);
+        const camCacheKey = `${r.id}|${r.gmaps_url || ""}`;
+        const knownCamCount = Array.isArray(r.enforcement_cams)
+          ? r.enforcement_cams.length
+          : enforcementCamCache.has(camCacheKey)
+          ? enforcementCamCache.get(camCacheKey).length
+          : null;
+        const camCountSuffix = knownCamCount != null ? `(${knownCamCount})` : "";
 
         return `
           <article class="route-card ${isRec ? "recommended" : ""}">
@@ -1379,7 +1496,8 @@
                 <span class="toll-chip">${escapeHtml(r.toll.label)}</span>
                 <div class="nav-actions">
                   <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
-                  <button class="nav-link detail-toggle-btn ${isParkingOpen ? "open" : ""}" type="button" data-parking-route-id="${escapeHtml(r.id)}" aria-expanded="${isParkingOpen ? "true" : "false"}">${isParkingOpen ? "🅿️ 收起車位 ▴" : "🅿️ 終點車位 ▾"}</button>
+                  <button class="nav-link detail-toggle-btn ${isParkingOpen ? "open" : ""}" type="button" data-parking-route-id="${escapeHtml(r.id)}" aria-expanded="${isParkingOpen ? "true" : "false"}">${isParkingOpen ? "🅿️ 收起車位 ▴" : "🅿️ 車位 ▾"}</button>
+                  <button class="nav-link cam-toggle-btn ${isCamOpen ? "open" : ""}" type="button" data-cam-route-id="${escapeHtml(r.id)}" aria-expanded="${isCamOpen ? "true" : "false"}">${isCamOpen ? `📸 收起快相${camCountSuffix} ▴` : `📸 快相${camCountSuffix} ▾`}</button>
                 </div>
               </div>
               <div class="route-right">
@@ -1392,6 +1510,7 @@
             </div>
             ${cctvHtml}
             <div class="route-parking-block ${isParkingOpen ? "open" : ""}" data-parking-panel-id="${escapeHtml(r.id)}"></div>
+            <div class="route-cam-block ${isCamOpen ? "open" : ""}" data-cam-panel-id="${escapeHtml(r.id)}"></div>
             ${buildEvidenceHtml(r, badge)}
           </article>`;
       })
@@ -1440,10 +1559,39 @@
         else openParkingRouteIds.delete(rid);
         btn.classList.toggle("open", nowOpen);
         btn.setAttribute("aria-expanded", nowOpen ? "true" : "false");
-        btn.textContent = nowOpen ? "🅿️ 收起車位 ▴" : "🅿️ 終點車位 ▾";
+        btn.textContent = nowOpen ? "🅿️ 收起車位 ▴" : "🅿️ 車位 ▾";
         panelEl.classList.toggle("open", nowOpen);
         if (nowOpen) {
           renderParkingSection(routeObj, panelEl, false);
+        }
+      });
+    });
+
+    els.routesList.querySelectorAll("[data-cam-route-id]").forEach((btn) => {
+      const rid = btn.dataset.camRouteId;
+      const routeObj = routeById.get(rid);
+      const panelEl = els.routesList.querySelector(`[data-cam-panel-id="${CSS.escape ? CSS.escape(rid) : rid}"]`);
+      if (openCamRouteIds.has(rid) && routeObj && panelEl) {
+        renderCamSection(routeObj, panelEl, btn);
+      }
+      btn.addEventListener("click", () => {
+        if (!routeObj || !panelEl) return;
+        const nowOpen = !openCamRouteIds.has(rid);
+        if (nowOpen) openCamRouteIds.add(rid);
+        else openCamRouteIds.delete(rid);
+        btn.classList.toggle("open", nowOpen);
+        btn.setAttribute("aria-expanded", nowOpen ? "true" : "false");
+        const ck = `${rid}|${routeObj.gmaps_url || ""}`;
+        const cnt = Array.isArray(routeObj.enforcement_cams)
+          ? routeObj.enforcement_cams.length
+          : enforcementCamCache.has(ck)
+          ? enforcementCamCache.get(ck).length
+          : null;
+        const sfx = cnt != null ? `(${cnt})` : "";
+        btn.textContent = nowOpen ? `📸 收起快相${sfx} ▴` : `📸 快相${sfx} ▾`;
+        panelEl.classList.toggle("open", nowOpen);
+        if (nowOpen) {
+          renderCamSection(routeObj, panelEl, btn);
         }
       });
     });
@@ -1745,6 +1893,10 @@
         avoidTolls: effectiveTraceAvoidTolls,
         customName,
       });
+      try {
+        const allEnf = await Engine.fetchEnforcementCameras();
+        compiled.enforcement_cams = Engine.matchEnforcementCameras(traced.polyline, allEnf);
+      } catch {}
 
       pendingCompiledRoute = compiled;
       const pv = compiled._preview || {};
@@ -1836,6 +1988,10 @@
         avoidTolls: effectiveAvoidTolls,
         customName: quickTitle,
       });
+      try {
+        const allEnf = await Engine.fetchEnforcementCameras();
+        compiled.enforcement_cams = Engine.matchEnforcementCameras(traced.polyline, allEnf);
+      } catch {}
       delete compiled._preview;
       if (quickTitle) {
         compiled.name = quickTitle;
