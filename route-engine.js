@@ -1537,15 +1537,15 @@
     const allPlaces = await fetchToiletPlaces();
     const idx = buildPolylineIndex(polyline);
 
-    // 1. Pre-filter candidates within 1.5 km perpendicular distance of route & bucket into 4 sequential journey zones (0..3)
-    const buckets = [[], [], [], []];
+    // 1. Pre-filter candidates within 1.5 km perpendicular distance & bucket into 8 sequential journey zones (0..7)
+    const buckets = Array.from({ length: 8 }, () => []);
     for (const p of allPlaces) {
       const [name, addr, lat, lng, openHr] = p;
       const proj = projectPoint(lat, lng, idx);
       if (proj.distM > 1500) continue;
       if (proj.progM < 150 && idx.totalM > 1500) continue;
       const frac = idx.totalM > 0 ? proj.progM / idx.totalM : 0;
-      const zone = Math.min(3, Math.max(0, Math.floor(frac * 4)));
+      const zone = Math.min(7, Math.max(0, Math.floor(frac * 8)));
       buckets[zone].push({
         name,
         addr: addr || "",
@@ -1558,9 +1558,9 @@
       });
     }
 
-    // 2. Pick up to 5 closest distinct candidates per zone (up to 20 total) so BOTH global shortest AND 4-zone coverage are well represented!
+    // 2. Pick up to 3 closest distinct candidates per zone (up to 24 total) for 1-shot matrix calculation
     const picked = [];
-    for (let z = 0; z < 4; z++) {
+    for (let z = 0; z < 8; z++) {
       const list = buckets[z].sort((a, b) => a.distM - b.distM);
       let countZ = 0;
       for (const c of list) {
@@ -1579,12 +1579,12 @@
           km: Math.round((c.progM / 1000) * 10) / 10,
         });
         countZ += 1;
-        if (countZ >= 5) break;
+        if (countZ >= 3) break;
       }
     }
     if (picked.length === 0) return { shortest: [], along: [] };
 
-    // 3. Call Hong Kong Vercel Valhalla/OSRM matrix API once -> gets BOTH shortest (max 4) & along-route zones (max 4)!
+    // 3. Call Hong Kong Vercel Valhalla/OSRM matrix API once -> gets BOTH shortest (max 8) & along-route 8 zones (max 8)!
     const apiBase = localStorage.getItem("hk_traffic_toilets_api") || DEFAULT_TOILETS_API;
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), 12000);
@@ -1599,8 +1599,8 @@
       const json = await resp.json();
       if (!json || !json.ok) throw new Error(json?.error || "未能計算兜路時間");
       return {
-        shortest: Array.isArray(json.shortest) ? json.shortest.slice(0, 4) : (json.results || []).slice(0, 4),
-        along: Array.isArray(json.along) ? json.along.slice(0, 4) : [],
+        shortest: Array.isArray(json.shortest) ? json.shortest.slice(0, 8) : (json.results || []).slice(0, 8),
+        along: Array.isArray(json.along) ? json.along.slice(0, 8) : [],
       };
     } finally {
       clearTimeout(tid);
