@@ -1,5 +1,5 @@
 (() => {
-  const APP_VERSION = "v71";
+  const APP_VERSION = "v72";
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -1062,6 +1062,9 @@
   const parkingCache = new Map();
   const openCamRouteIds = new Set();
   const enforcementCamCache = new Map();
+  const openToiletRouteIds = new Set();
+  const toiletRouteCache = new Map();
+  const tracedPolyCache = new Map();
 
   const BUILTIN_ROUTE_STOPS = {
     tolo: [
@@ -1092,15 +1095,10 @@
     ],
   };
 
-  async function resolveEnforcementCamsForRoute(route) {
-    if (!route) return [];
-    if (Array.isArray(route.enforcement_cams) && route.enforcement_ver === ENFORCEMENT_MATCH_VER) {
-      return route.enforcement_cams;
-    }
-    const cacheKey = `${ENFORCEMENT_MATCH_VER}|${route.id}|${route.gmaps_url || ""}`;
-    if (enforcementCamCache.has(cacheKey)) return enforcementCamCache.get(cacheKey);
-
-    const allCams = await Engine.fetchEnforcementCameras();
+  async function getPolylineForRoute(route) {
+    if (!route) return null;
+    const polyKey = `${route.id}|${route.gmaps_url || ""}`;
+    if (tracedPolyCache.has(polyKey)) return tracedPolyCache.get(polyKey);
     let stops = null;
     if (!route.is_custom && BUILTIN_ROUTE_STOPS[route.id]) {
       stops = BUILTIN_ROUTE_STOPS[route.id];
@@ -1110,12 +1108,111 @@
       const parsed = await Engine.expandAndParseMapsUrl(route.gmaps_url);
       stops = parsed.stops;
     }
-    if (!stops || stops.length < 2) return [];
+    if (!stops || stops.length < 2) return null;
     const avoidTolls = typeof route.avoid_tolls === "boolean" ? route.avoid_tolls : !(route.tunnels && route.tunnels.length > 0);
     const traced = await Engine.traceDrivingRoute(stops, avoidTolls);
-    const matched = Engine.matchEnforcementCameras(traced.polyline, allCams);
+    if (traced && Array.isArray(traced.polyline) && traced.polyline.length >= 2) {
+      tracedPolyCache.set(polyKey, traced.polyline);
+      return traced.polyline;
+    }
+    return null;
+  }
+
+  async function resolveEnforcementCamsForRoute(route) {
+    if (!route) return [];
+    if (Array.isArray(route.enforcement_cams) && route.enforcement_ver === ENFORCEMENT_MATCH_VER) {
+      return route.enforcement_cams;
+    }
+    const cacheKey = `${ENFORCEMENT_MATCH_VER}|${route.id}|${route.gmaps_url || ""}`;
+    if (enforcementCamCache.has(cacheKey)) return enforcementCamCache.get(cacheKey);
+
+    const [allCams, poly] = await Promise.all([Engine.fetchEnforcementCameras(), getPolylineForRoute(route)]);
+    if (!poly) return [];
+    const matched = Engine.matchEnforcementCameras(poly, allCams);
     enforcementCamCache.set(cacheKey, matched);
     return matched;
+  }
+
+  function buildToiletWaypointNavHref(toiletLat, toiletLng, destCoord) {
+    const tStr = `${toiletLat.toFixed(6)},${toiletLng.toFixed(6)}`;
+    let pathAndQuery;
+    if (destCoord && destCoord.lat && destCoord.lng) {
+      const dStr = `${destCoord.lat.toFixed(6)},${destCoord.lng.toFixed(6)}`;
+      // Omit origin= so Google Maps uses driver's live current location -> Toilet (waypoint) -> Destination!
+      pathAndQuery = `www.google.com/maps/dir/?api=1&destination=${dStr}&waypoints=${tStr}&travelmode=driving`;
+    } else {
+      pathAndQuery = `www.google.com/maps/dir/?api=1&destination=${tStr}&travelmode=driving`;
+    }
+    if (isAndroid()) {
+      return {
+        href: `intent://${pathAndQuery}#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`,
+        use_blank: false,
+      };
+    }
+    return { href: `https://${pathAndQuery}`, use_blank: true };
+  }
+
+  async function renderToiletSection(route, blockEl, btnEl) {
+    if (!blockEl) return;
+    const cacheKey = `${route.id}|${route.gmaps_url || ""}`;
+    let list = toiletRouteCache.get(cacheKey);
+    if (!list) {
+      blockEl.innerHTML = `<div class="parking-loading">⏳ 正在搜尋沿途公廁並計算實際兜路分鐘（由最短排起）...</div>`;
+      try {
+        const poly = await getPolylineForRoute(route);
+        if (!poly) throw new Error("未能取得路線軌跡");
+        list = await Engine.rankRouteToiletsByDetour(poly);
+        toiletRouteCache.set(cacheKey, list);
+      } catch (err) {
+        blockEl.innerHTML = `<div class="parking-empty">⚠️ 暫時未能載入沿途公廁資料（${escapeHtml(String(err?.message || err))}）<button class="mini-action-btn primary toilet-retry-btn" type="button" style="margin-left:8px;">🔄 重試</button></div>`;
+        const retryBtn = blockEl.querySelector(".toilet-retry-btn");
+        if (retryBtn) retryBtn.addEventListener("click", () => renderToiletSection(route, blockEl, btnEl));
+        return;
+      }
+    }
+
+    if (btnEl) {
+      const isOpen = openToiletRouteIds.has(route.id);
+      btnEl.textContent = isOpen ? `🚻 收起公廁 ▴` : `🚻 公廁 ▾`;
+    }
+
+    const headHtml = `
+      <div class="parking-head">
+        <span class="toilet-section-title">🚻 沿途公廁（按額外兜路最短排起 · 最多 8 個）</span>
+      </div>`;
+
+    if (!list || list.length === 0) {
+      blockEl.innerHTML = `${headHtml}<div class="parking-empty">此路線附近暫未找到合適嘅沿途公廁。</div>`;
+      return;
+    }
+
+    const destCoord = Engine.extractDestCoord ? Engine.extractDestCoord(route) : null;
+    const circledNums = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧"];
+    const itemsHtml = list
+      .slice(0, 8)
+      .map((item, idx) => {
+        const num = circledNums[idx] || `${idx + 1}.`;
+        const extraMin = Math.max(1, Number(item.extra_min) || 1);
+        const detCls = extraMin <= 2 ? "ok" : extraMin <= 5 ? "warn" : "bad";
+        const openTag = item.open ? `<span class="toilet-open-tag">${escapeHtml(item.open)}</span>` : "";
+        const svLink = buildStreetViewHref(item.t[0], item.t[1]);
+        const navLink = buildToiletWaypointNavHref(item.t[0], item.t[1], destCoord);
+        return `
+          <div class="enf-cam-item">
+            <div class="enf-cam-left">
+              <div class="enf-cam-top">${num} <span class="toilet-detour-badge dt-${detCls}">🚻 兜路約 +${extraMin} 分</span>${openTag}</div>
+              <div class="enf-cam-label">${escapeHtml(item.name)}</div>
+              ${item.addr ? `<div class="parking-meta">${escapeHtml(item.addr)}</div>` : ""}
+            </div>
+            <div class="enf-cam-actions">
+              <a class="enf-act-btn sv" href="${escapeHtml(svLink.href)}" ${svLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>👁️ 街景</a>
+              <a class="enf-act-btn map" href="${escapeHtml(navLink.href)}" ${navLink.use_blank ? 'target="_blank" rel="noopener"' : ""}>🧭 經此去</a>
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    blockEl.innerHTML = `${headHtml}<div class="parking-list">${itemsHtml}</div><div class="enf-footnote">已綜合全港食環署公廁及沿途油站廁所，按正常路況額外行車分鐘排序；撳「🧭 經此去」會自動加入中途站並喺 Google Maps 睇實時兜路時間。</div>`;
   }
 
   function formatConciseCamLabel(raw) {
@@ -1523,6 +1620,7 @@
 
         const isParkingOpen = openParkingRouteIds.has(r.id);
         const isCamOpen = openCamRouteIds.has(r.id);
+        const isToiletOpen = openToiletRouteIds.has(r.id);
         const camCacheKey = `${ENFORCEMENT_MATCH_VER}|${r.id}|${r.gmaps_url || ""}`;
         const knownCamCount =
           Array.isArray(r.enforcement_cams) && r.enforcement_ver === ENFORCEMENT_MATCH_VER
@@ -1545,6 +1643,7 @@
                   <a class="nav-link primary" href="${escapeHtml(r.nav_links.google_maps)}" ${r.nav_links.use_blank === false ? "" : 'target="_blank" rel="noopener"'}>🧭 Google Maps</a>
                   <button class="nav-link detail-toggle-btn ${isParkingOpen ? "open" : ""}" type="button" data-parking-route-id="${escapeHtml(r.id)}" aria-expanded="${isParkingOpen ? "true" : "false"}">${isParkingOpen ? "🅿️ 收起車位 ▴" : "🅿️ 車位 ▾"}</button>
                   <button class="nav-link cam-toggle-btn ${isCamOpen ? "open" : ""}" type="button" data-cam-route-id="${escapeHtml(r.id)}" aria-expanded="${isCamOpen ? "true" : "false"}">${isCamOpen ? `📸 收起快相${camCountSuffix} ▴` : `📸 快相${camCountSuffix} ▾`}</button>
+                  <button class="nav-link toilet-toggle-btn ${isToiletOpen ? "open" : ""}" type="button" data-toilet-route-id="${escapeHtml(r.id)}" aria-expanded="${isToiletOpen ? "true" : "false"}">${isToiletOpen ? "🚻 收起公廁 ▴" : "🚻 公廁 ▾"}</button>
                 </div>
               </div>
               <div class="route-right">
@@ -1557,6 +1656,7 @@
             </div>
             <div class="route-parking-block ${isParkingOpen ? "open" : ""}" data-parking-panel-id="${escapeHtml(r.id)}"></div>
             <div class="route-cam-block ${isCamOpen ? "open" : ""}" data-cam-panel-id="${escapeHtml(r.id)}"></div>
+            <div class="route-toilet-block ${isToiletOpen ? "open" : ""}" data-toilet-panel-id="${escapeHtml(r.id)}"></div>
             ${cctvHtml}
             ${buildEvidenceHtml(r, badge)}
           </article>`;
@@ -1640,6 +1740,28 @@
         panelEl.classList.toggle("open", nowOpen);
         if (nowOpen) {
           renderCamSection(routeObj, panelEl, btn);
+        }
+      });
+    });
+
+    els.routesList.querySelectorAll("[data-toilet-route-id]").forEach((btn) => {
+      const rid = btn.dataset.toiletRouteId;
+      const routeObj = routeById.get(rid);
+      const panelEl = els.routesList.querySelector(`[data-toilet-panel-id="${CSS.escape ? CSS.escape(rid) : rid}"]`);
+      if (openToiletRouteIds.has(rid) && routeObj && panelEl) {
+        renderToiletSection(routeObj, panelEl, btn);
+      }
+      btn.addEventListener("click", () => {
+        if (!routeObj || !panelEl) return;
+        const nowOpen = !openToiletRouteIds.has(rid);
+        if (nowOpen) openToiletRouteIds.add(rid);
+        else openToiletRouteIds.delete(rid);
+        btn.classList.toggle("open", nowOpen);
+        btn.setAttribute("aria-expanded", nowOpen ? "true" : "false");
+        btn.textContent = nowOpen ? "🚻 收起公廁 ▴" : "🚻 公廁 ▾";
+        panelEl.classList.toggle("open", nowOpen);
+        if (nowOpen) {
+          renderToiletSection(routeObj, panelEl, btn);
         }
       });
     });
