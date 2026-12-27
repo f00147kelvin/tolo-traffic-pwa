@@ -1,5 +1,6 @@
 (() => {
-  const APP_VERSION = "v82";
+  const APP_VERSION = "v83";
+  const QUICK_ROUTE_VER = 83;
   const ENFORCEMENT_MATCH_VER = 2;
   const APP_DOWNLOAD_URL = "https://f00147kelvin.github.io/tolo-traffic-pwa/";
   const QUICK_TAB_ID = "__quick__";
@@ -297,6 +298,7 @@
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.routes) && parsed.routes.length > 0) {
           return {
+            ver: Number(parsed.ver) || 0,
             title: String(parsed.title || ""),
             sourceUrl: String(parsed.sourceUrl || parsed.routes[0]?.gmaps_url || ""),
             routes: parsed.routes,
@@ -305,6 +307,7 @@
         // Backwards compatibility with legacy single-route object
         if (parsed && parsed.gmaps_url) {
           return {
+            ver: 0,
             title: String(parsed.name || ""),
             sourceUrl: String(parsed.gmaps_url || ""),
             routes: [parsed],
@@ -312,7 +315,7 @@
         }
       }
     } catch {}
-    return { title: "", sourceUrl: "", routes: [] };
+    return { ver: QUICK_ROUTE_VER, title: "", sourceUrl: "", routes: [] };
   }
 
   let quickState = loadQuickState();
@@ -738,6 +741,12 @@
         currentDemo = "";
         syncDemoButtons();
         renderTripTabs();
+        if (quickState.routes.length > 0 && quickState.ver !== QUICK_ROUTE_VER && quickState.sourceUrl) {
+          if (els.quickUrlInput && !els.quickUrlInput.value) els.quickUrlInput.value = quickState.sourceUrl;
+          showToast("🔄 正自動升級舊版快速查詢路線為最新露天中途點＋免隧道費版本...");
+          runQuickLinkCheck(null);
+          return;
+        }
         runCheck(true);
         if (!quickState.routes.length && els.quickUrlInput) {
           setTimeout(() => els.quickUrlInput.focus(), 80);
@@ -2479,6 +2488,7 @@
       }
 
       quickState = {
+        ver: QUICK_ROUTE_VER,
         title: quickTitle || primaryCompiled.name,
         sourceUrl: rawUrl,
         routes: keptRoutes,
@@ -2554,7 +2564,7 @@
   }
 
   function clearQuickCheck() {
-    quickState = { title: "", sourceUrl: "", routes: [] };
+    quickState = { ver: QUICK_ROUTE_VER, title: "", sourceUrl: "", routes: [] };
     lastQuickShareMeta = null;
     quickInputExpanded = true;
     saveQuickState();
@@ -3464,6 +3474,16 @@
     if (quickState.routes.length > 0) renderActiveTripImmediate();
     showToast("📲 已收到分享連結，自動貼入「⚡ 快速查詢」分析中...");
     runQuickLinkCheck(null, incomingShare.shareMeta || null).finally(() => {
+      if (els.lastCheckedText && els.lastCheckedText.textContent === "載入中...") {
+        runCheck(false);
+      }
+    });
+  } else if (isQuickMode() && quickState.routes.length > 0 && quickState.ver !== QUICK_ROUTE_VER && quickState.sourceUrl) {
+    // Auto-upgrade stale quick-check routes cached from older engine versions (e.g. v80 tunnel-bore waypoints)
+    if (els.quickUrlInput && !els.quickUrlInput.value) els.quickUrlInput.value = quickState.sourceUrl;
+    renderActiveTripImmediate();
+    showToast("🔄 正自動升級快速查詢路線為最新露天中途點＋免隧道費版本...");
+    runQuickLinkCheck(null).finally(() => {
       if (els.lastCheckedText && els.lastCheckedText.textContent === "載入中...") {
         runCheck(false);
       }
