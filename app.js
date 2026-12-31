@@ -627,30 +627,40 @@
     if (!window.location.protocol.startsWith("http")) {
       return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
     }
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 9000);
-    try {
-      const resp = await fetch(`./live-feed.json?t=${Date.now()}`, { cache: "no-store", signal: ctrl.signal });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const json = await resp.json();
-      const parsed = {
-        ok: true,
-        incidents: Array.isArray(json.incidents) ? json.incidents : [],
-        route_speeds: json.route_speeds && typeof json.route_speeds === "object" ? json.route_speeds : {},
-        camera_speeds: json.camera_speeds && typeof json.camera_speeds === "object" ? json.camera_speeds : {},
-        all_speeds: json.all_speeds && typeof json.all_speeds === "object" ? json.all_speeds : {},
-        updated_at: json.updated_at || "",
-        updated_at_display: json.updated_at_display || "",
-      };
-      lastLiveFeedCache = parsed;
-      return parsed;
-    } catch {
-      // Network down (tunnel / car park): reuse last data but FLAG it as stale so the UI never pretends it's fresh
-      if (lastLiveFeedCache) return { ...lastLiveFeedCache, stale: true };
-      return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
-    } finally {
-      clearTimeout(timer);
+    const sources = [
+      "https://hk-traffic-api.vercel.app/api/live-feed",
+      `./live-feed.json?t=${Date.now()}`,
+    ];
+    for (const url of sources) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const resp = await fetch(url, { cache: "no-store", signal: ctrl.signal });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        if (!json || (!json.speeds_ok && !Object.keys(json.all_speeds || {}).length)) {
+          throw new Error("Empty feed");
+        }
+        const parsed = {
+          ok: true,
+          incidents: Array.isArray(json.incidents) ? json.incidents : [],
+          route_speeds: json.route_speeds && typeof json.route_speeds === "object" ? json.route_speeds : {},
+          camera_speeds: json.camera_speeds && typeof json.camera_speeds === "object" ? json.camera_speeds : {},
+          all_speeds: json.all_speeds && typeof json.all_speeds === "object" ? json.all_speeds : {},
+          updated_at: json.updated_at || "",
+          updated_at_display: json.updated_at_display || "",
+        };
+        lastLiveFeedCache = parsed;
+        return parsed;
+      } catch {
+        // Try next source
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    // Network down (tunnel / car park): reuse last data but FLAG it as stale so the UI never pretends it's fresh
+    if (lastLiveFeedCache) return { ...lastLiveFeedCache, stale: true };
+    return { ok: false, incidents: [], route_speeds: {}, camera_speeds: {}, all_speeds: {}, updated_at_display: "" };
   }
 
   async function ensureHkCatalog() {
